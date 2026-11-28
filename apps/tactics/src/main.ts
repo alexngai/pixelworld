@@ -183,7 +183,8 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
   saveProfile(profile);
   // a run resumed after a reload (D-188): its rigs and wallet as they were
   const run: Run = resume ? { squad, rigs: resume.rigs, reputation: resume.reputation, cores: resume.cores, store: resume.store } : newRun(squad);
-  let seed = (Math.random() * 2 ** 31) >>> 0;
+  // a board's link may name its seed (D-203): the same fight again, where the search finds it in time
+  let seed = Number(params.get("seed")) >>> 0 || (Math.random() * 2 ** 31) >>> 0;
   const crew = { name: opts.name ?? "You", squad: squad.name };
   const campaign = opts.board ? null : opts.room ? await coopCampaign(opts.room, { world: city.world, ...crew }) : soloCampaign(cityPool, crew, seed, resume?.front);
   // the boards the front's sites are places in: a room's own (a newer survey may have changed this page's)
@@ -469,6 +470,10 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
   };
 
   if (!campaign) {
+    // the link names the seed, so a reload or a link shared makes this fight again
+    const q = new URLSearchParams(location.search);
+    q.set("seed", String(seed));
+    history.replaceState(null, "", `?${q}`);
     const r = await play(opts.board!, (progress) => make(opts.board!, progress));
     if (!r) await screen(`<h2>${opts.board!.name}</h2><p>No fight could be made on this block.</p><button data-go="next">Move on</button>`);
     played.push({ site: opts.board!, outcome: r?.o ?? null });

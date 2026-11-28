@@ -7,7 +7,6 @@ import {
   HIGH_GROUND_M,
   isBurning,
   DIRS,
-  DIR_NAMES,
   FIGHTERS,
   INVADERS,
   SQUAD,
@@ -425,6 +424,15 @@ export class Fight {
     return { di: { x: pi.x - o.x, y: pi.y - o.y }, dj: { x: pj.x - o.x, y: pj.y - o.y } };
   }
 
+  /** A direction on the board as an arrow on the screen (D-203): the way it runs in the city view as it lies now, not a compass word. */
+  private arrowOf(dir: number): string {
+    const { di, dj } = this.screenAxes();
+    const [bx, by] = DIRS[dir]!;
+    const x = di.x * bx + dj.x * by;
+    const y = di.y * bx + dj.y * by;
+    return y > 0 ? (x > 0 ? "↘" : "↙") : x < 0 ? "↖" : "↗";
+  }
+
   /** The camera turned (Q, E): lay everything out for the new side at once, not at the next frame. */
   relayout(): void {
     this.clearView();
@@ -802,11 +810,7 @@ export class Fight {
     if (this.view.camera.rotation !== this.framedRotation) this.frameBoard(false);
     this.clearView();
     this.glass.frame();
-    if (!this.tip.hidden && this.tipAt >= 0) {
-      const p = this.centre(this.tipAt);
-      const q = this.view.camera.project(p.x, p.y, planeAt(this.c, this.tipAt));
-      this.tip.style.transform = `translate(${Math.round(q.x + 26)}px, ${Math.round(q.y - 10)}px)`;
-    }
+    if (!this.tip.hidden && this.tipAt >= 0) this.placeTip();
     // the timeline
     for (let guard = 0; guard < 64; guard++) {
       if (!this.current) {
@@ -1356,7 +1360,7 @@ export class Fight {
           : st
             ? `${st.name.replace(/^building\./, "").replace(/\./g, " ")} · ${c.evacuated[sid] ? "empty" : `${st.people} people`}${st.topple ? ` · topples ${st.topple}` : ""}`
             : "nothing";
-        return `<div class="threat"><b>${n}</b> ${f.name} <span class="hp">${pips(c.hp[u]!, f.hp)}</span> → ${weaponsOf(c, u)[0]!.name} ${DIR_NAMES[c.aim[u]!]}: ${at}</div>`;
+        return `<div class="threat"><b>${n}</b> ${f.name} <span class="hp">${pips(c.hp[u]!, f.hp)}</span> → ${weaponsOf(c, u)[0]!.name} ${this.arrowOf(c.aim[u]!)} ${at}</div>`;
       })
       .join("");
     const arrivals = arriving(c)
@@ -1559,7 +1563,7 @@ export class Fight {
       if (arms.some((w) => w.damage > 0)) lines.push(`a point more striking from ${HIGH_GROUND_M} m above`);
       if (!squad && c.aim[u]! >= 0) {
         const { unit: v, structure: sid } = strikeTarget(c, u, aimOf(c, u));
-        lines.push(`aims ${DIR_NAMES[c.aim[u]!]} at ${v >= 0 ? FIGHTERS[c.roster[v]!].name : sid >= 0 ? `a building (${a.structures[sid]!.people} people)` : "nothing"}; strikes ${this.order(c).get(u) ?? "—"}${["st", "nd", "rd"][(this.order(c).get(u) ?? 4) - 1] ?? "th"}`);
+        lines.push(`aims ${this.arrowOf(c.aim[u]!)} at ${v >= 0 ? FIGHTERS[c.roster[v]!].name : sid >= 0 ? `a building (${a.structures[sid]!.people} people)` : "nothing"}; strikes ${this.order(c).get(u) ?? "—"}${["st", "nd", "rd"][(this.order(c).get(u) ?? 4) - 1] ?? "th"}`);
       }
     }
     const sid = a.struct[k]!;
@@ -1591,6 +1595,32 @@ export class Fight {
     this.tip.innerHTML = lines.join("<br>");
     this.tip.hidden = false;
     this.tipAt = k;
+  }
+
+  /**
+   * The cell's tooltip beside it, kept on the screen and off the map (D-203):
+   * to its left when there's no room on its right, and beside the large map
+   * when that's open (the cell is looked at there).
+   */
+  private placeTip(): void {
+    const canvas = this.view.canvas;
+    const [W, H] = [canvas.clientWidth, canvas.clientHeight];
+    const [tw, th] = [this.tip.offsetWidth, this.tip.offsetHeight];
+    const box = canvas.getBoundingClientRect();
+    const r = this.map.el.getBoundingClientRect();
+    const m = { left: r.left - box.left, right: r.right - box.left, top: r.top - box.top, bottom: r.bottom - box.top };
+    const p = this.centre(this.tipAt);
+    const q = this.view.camera.project(p.x, p.y, planeAt(this.c, this.tipAt));
+    let [x, y] = [q.x + 26, q.y - 10];
+    if (this.map.isBig) [x, y] = [m.right + 10 + tw <= W - 8 ? m.right + 10 : m.left - 10 - tw, m.top];
+    else {
+      if (x + tw > W - 8) x = q.x - 26 - tw;
+      // off the small map in its corner
+      if (x < m.right && x + tw > m.left && y < m.bottom && y + th > m.top) x = Math.min(x, m.left - 10 - tw);
+    }
+    x = Math.max(8, Math.min(W - tw - 8, x));
+    y = Math.max(8, Math.min(H - th - 8, y));
+    this.tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   }
 
   /** The first rig still to act's cell (where the cursor starts). */
@@ -1925,15 +1955,25 @@ export class Fight {
         const d = cloneCombat(this.c);
         this.hint = [];
         const words: string[] = [];
-        for (const x of h.plan) {
+        h.plan.forEach((x, n) => {
           const f = FIGHTERS[d.roster[x.unit]!];
-          if (x.dest !== d.pos[x.unit]) this.hint.push({ from: this.ij(d.pos[x.unit]!), to: this.ij(x.dest), kind: "move" });
+          const moved = x.dest !== d.pos[x.unit];
+          if (moved) this.hint.push({ from: this.ij(d.pos[x.unit]!), to: this.ij(x.dest), kind: "move" });
           moveUnit(d, x.unit, x.dest);
           const t = x.strike ? strikeCell(d, x.unit, x.strike) : -1;
-          if (t >= 0) this.hint.push({ from: this.ij(x.dest), to: this.ij(x.strike?.to ?? t), kind: "info", style: arrowStyle(weaponsOf(d, x.unit)[x.strike!.weapon]!.kind) });
-          words.push(`${f.name}: ${x.strike ? weaponsOf(d, x.unit)[x.strike.weapon]!.name : "stand"}`);
+          const w = x.strike ? weaponsOf(d, x.unit)[x.strike.weapon]! : null;
+          // a hoist's arrow from the unit lifted to where it's set down (D-203), a strike's from the rig to what it hits
+          if (t >= 0) this.hint.push({ from: this.ij(w!.kind === "hoist" ? t : x.dest), to: this.ij(x.strike?.to ?? t), kind: "info", style: arrowStyle(w!.kind) });
+          // in words, in order, naming what each strike is at: "2. Crane moves, hoist ↗ the Wrecker" (yours named so)
+          let what = "holds fire";
+          if (x.strike && w) {
+            const { unit: v, structure: sid } = strikeTarget(d, x.unit, x.strike, t);
+            const who = v >= 0 ? `${teamOf(d, v) === SQUAD ? "your " : "the "}${FIGHTERS[d.roster[v]!].name.toLowerCase()}` : sid >= 0 ? "the building" : "";
+            what = `${w.name} ${this.arrowOf(x.strike.dir)}${who ? ` ${who}` : ""}`;
+          }
+          words.push(`${n + 1}. ${f.name}${moved ? " moves," : ""} ${what}`);
           if (x.strike) strike(d, x.unit, x.strike);
-        }
+        });
         const holds = { fight: "keeps the whole fight winnable", round: "holds this round (no turn keeps every later round safe)", best: "loses the fewest (no turn loses nobody)" }[h.holds];
         this.say(`Hint, a turn that ${holds}: ${words.join(" · ")} (green arrows: moves; yellow: strikes).`);
         this.paint();
@@ -2023,7 +2063,6 @@ export class Fight {
     this.hint = [];
     this.say("The invaders strike…");
     this.paint();
-    const before = cloneCombat(this.c);
     // each invader in turn, so the eye can follow
     for (let u = 0; u < this.c.roster.length; u++) {
       if (teamOf(this.c, u) !== INVADERS || this.c.hp[u]! <= 0 || this.c.aim[u]! < 0) continue;
@@ -2043,7 +2082,8 @@ export class Fight {
     endRound(this.c, log);
     await this.steps(this.animate(log));
     this.sync();
-    const o = outcome(before, this.c);
+    // a round held: nobody lost from the turn's start, the squad's own blows counted too (as the room's replay counts it, D-186)
+    const o = outcome(this.turnStart, this.c);
     if (o.perfect) this.roundsHeld++;
     const squad = this.c.roster.some((_, u) => teamOf(this.c, u) === SQUAD && this.c.hp[u]! > 0);
     if (this.routed() || !squad || this.c.round >= this.rounds) return this.over(squad);

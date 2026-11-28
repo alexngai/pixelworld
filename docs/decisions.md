@@ -208,6 +208,8 @@ Status values:
 | D-199 | Bonus objectives, after Into the Breach: one or two a fight, drawn from its board, each reachable with the block held, paying reputation | Accepted |
 | D-200 | Fixes from the first playtest: rooftop arrivals land, the strike list names what's hit, no block without a fight, a routed fight ends, the pointer picks what's drawn, buildings' heights shown above their ground | Accepted |
 | D-201 | The board made legible: heights on the board, what the rig in hand can't climb, lines of fire, the map showing all of it | Accepted |
+| D-202 | A round held counts the squad's own losses | Accepted |
+| D-203 | Quick fixes from the second playtest: the map's move cells stand out, directions as screen arrows, a hint that names its targets, tooltips kept clear, a seed in board links | Accepted |
 
 ---
 
@@ -2867,4 +2869,35 @@ The point is more room for visual interest; both halves are wanted.
   - Heights are in the rules' metres, about 0.55 of a building's real height (D-200), until the rules use real heights.
   - Where a push or a hoist would carry a unit still shows only for the strike pointed at (D-191).
   - A cell's tooltip can still cover the board near it.
+
+### D-202: A round held counts the squad's own losses (accepted)
+- **Why:** the second playtest ended a Paris fight on "Block lost" beside "3 of 3 rounds without loss". In round 3 the dozer's blade killed a crawler but pushed it into a residential building first, and 14 people died. A block is held when nobody is lost from the fight's start, but a round was counted held when nobody was lost during the invaders' turn alone, measured after the squad had acted. So losses from the squad's own strikes never counted against the round, and each round held pays ★1.
+- **What:** a round is held when nobody is lost from the turn's start, the squad's own strikes counted too. This holds on the page and in the room's replay (`FightRun`, D-186), which must agree, since the room pays from it.
+- **Tested:** a unit test has a wrecker ram a brute into a full building with nothing else happening. The fight is lost and no round is counted held.
+
+### D-203: Quick fixes from the second playtest: the map's move cells stand out, directions as screen arrows, a hint that names its targets, tooltips kept clear, a seed in board links (accepted)
+- **Why:** the second playtest, played from the screen alone with the large map as its main view, ran into these:
+  - About six times it clicked a "green" cell and got "Out of reach": the map's ≤6 m height band was the same green as a move.
+  - The strike list's compass words ("spit west") didn't match the map, which turns with the view.
+  - The crane and the wrecker look alike from above.
+  - The hint's hoist and blade arrows were misread.
+  - Tooltips were hidden behind the large map or cut off at the screen's edge.
+  - A board's link made a different fight on each load.
+- **What:**
+  - **The map, choosing a move:** every cell the rig can't reach is dimmed. The ≤6 m band is grey instead of green, on the map and on the board's roof edges (D-201). Each rig carries its initial (C, W, P, D, L) on the map.
+  - **Directions as arrows:** the strike list and a unit's tooltip give a strike's direction as an arrow on the screen, as the city view lies now (↗ ↘ ↙ ↖), not a compass word. On the map, turned an eighth from the view, ↗ runs right.
+  - **The hint:**
+    - Its words are numbered in order, and each names what the strike is at, e.g. "1. Wrecker moves, holds fire · 2. Crane moves, hoist ↘ your pumper · 3. Pumper moves, water cannon ↙ the brute". A rig of your own is named "your".
+    - A hoist's arrow runs from the unit lifted to where it's set down, not from the crane.
+  - **Tooltips:**
+    - Beside the cell, or on its left when there's no room on its right.
+    - Off the small map, and beside the large map when that's open.
+    - Always on the screen.
+  - **A seed in board links:** a single board's link takes `seed`, and the page writes the seed it used into the link. A reload or a shared link makes the same fight, as long as the search finds it before its time runs out (the search is cut off by time, so a slower machine may stop at another fight).
+- **Tested:** in a Paris fight:
+  - the link gained its seed;
+  - the strike list read "Brute → slam ↗ residential";
+  - the hint read as above;
+  - choosing the wrecker dimmed the map but for its moves, with each rig's initial on it;
+  - a cell's tooltip, hovered on the large map, sat beside it, not over it.
 

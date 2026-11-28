@@ -315,6 +315,16 @@ export class TacticalMap {
         g.fill();
       }
     }
+    // choosing a move (D-203): what the rig can't reach dimmed, so the green cells stand out
+    if (s.marks.some((m) => m.kind === "move")) {
+      const open = new Set(s.marks.filter((m) => m.kind === "move" || m.kind === "select").map((m) => m.j * a.w + m.i));
+      g.fillStyle = "rgba(8,7,14,0.5)";
+      for (let k = 0; k < a.w * a.h; k++)
+        if (!open.has(k)) {
+          rect(k);
+          g.fill();
+        }
+    }
     // the board's marks, the pointer's and the keyboard's cells
     for (const m of s.marks) {
       const k = m.j * a.w + m.i;
@@ -468,6 +478,17 @@ export class TacticalMap {
         g.font = font(r * 1.15);
         g.fillText(FIGHTERS[c.roster[u]!].name[0]!, p.cx, p.cy + 0.5);
       }
+      // a rig's initial on its disc (D-203): the crane and the wrecker look alike from above
+      if (squad && art && this.art) {
+        const b = this.big ? 15 : 11;
+        g.fillStyle = "#7fc8ff";
+        g.fillRect(p.cx + r * 0.55, p.cy + r * 0.45, b, b);
+        g.fillStyle = "#0e0d16";
+        g.font = font(b * 0.85);
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText(FIGHTERS[c.roster[u]!].name[0]!, p.cx + r * 0.55 + b / 2, p.cy + r * 0.45 + b / 2 + 0.5);
+      }
       // on a roof: how high, in its height's colour
       if (a.struct[c.pos[u]!]! >= 0 && c.structHp[a.struct[c.pos[u]!]!]! > 0) {
         const m = Math.round(riseAt(c, c.pos[u]!));
@@ -516,7 +537,8 @@ export class TacticalMap {
 
 /** Height bands (D-163): low roofs, what a rig climbs onto (15 m), mid-rise, towers. */
 const BANDS = [
-  { upTo: 6, colour: "#8fe39a", name: "≤6 m" },
+  // grey, not green: green is where a rig can move (D-203)
+  { upTo: 6, colour: "#c3c7d1", name: "≤6 m" },
   { upTo: 15, colour: "#6fd3c6", name: "≤15 m rigs climb" },
   { upTo: 40, colour: "#9fb2ff", name: "≤40 m" },
   { upTo: Infinity, colour: "#d39cff", name: "taller" },

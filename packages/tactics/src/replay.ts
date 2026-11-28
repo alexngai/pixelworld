@@ -34,12 +34,15 @@ export class FightRun {
   readonly turns: Action[][] = [[]];
   /** The fight's result, once it's over. */
   result: Replayed | null = null;
+  /** The fight as this turn began: a round is held when nobody is lost from it, the squad's own blows counted too. */
+  private turnStart: Combat;
 
   constructor(
     readonly start: Combat,
     readonly rounds: number,
   ) {
     this.c = cloneCombat(start);
+    this.turnStart = cloneCombat(start);
   }
 
   /** A rig's action (a move, then a strike or none), if the rules allow it now: false, and nothing changed, when not. */
@@ -67,10 +70,9 @@ export class FightRun {
   endTurn(): Replayed | null {
     const c = this.c;
     if (this.result) return this.result;
-    const before = cloneCombat(c);
     resolveInvaders(c);
     endRound(c);
-    if (outcome(before, c).perfect) this.roundsHeld++;
+    if (outcome(this.turnStart, c).perfect) this.roundsHeld++;
     const invaders = c.roster.some((_, u) => teamOf(c, u) === INVADERS && c.hp[u]! > 0) || c.schedule.slice(c.round).some((r) => r.length);
     const squad = c.roster.some((_, u) => teamOf(c, u) === SQUAD && c.hp[u]! > 0);
     if (!invaders || !squad || c.round >= this.rounds) {
@@ -78,6 +80,7 @@ export class FightRun {
       return (this.result = { held: squad && o.lost <= 0.5 && o.rigsDown === 0, lost: o.lost, roundsHeld: this.roundsHeld, rounds: c.round, squadDown: !squad });
     }
     planInvaders(c);
+    this.turnStart = cloneCombat(c);
     this.acted.clear();
     this.turns.push([]);
     return null;

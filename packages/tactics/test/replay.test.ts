@@ -91,3 +91,20 @@ describe("a fight replayed (D-186)", () => {
     expect(replayFight(c, played(c, 2), 2)).not.toBeNull();
   });
 });
+
+describe("a round held (D-202)", () => {
+  it("counts the squad's own blows: a rig pushing an invader into a full building doesn't hold the round", () => {
+    const a = arena(["......", "..#...", "......", "......"]);
+    const cell = (x: number, y: number) => y * a.w + x;
+    const start = newCombat(a, [
+      { kind: "wrecker", at: cell(2, 3) },
+      { kind: "brute", at: cell(2, 2) },
+    ]);
+    // the brute aims at nothing: whatever is lost, the wrecker's ram loses it
+    start.aim[1] = -1;
+    const r = replayFight(start, [[{ unit: 0, dest: cell(2, 3), strike: { weapon: 0, dir: 0, range: 1 } }]], 1);
+    expect(r?.lost).toBeGreaterThan(0);
+    expect(r?.held).toBe(false);
+    expect(r?.roundsHeld).toBe(0);
+  });
+});
