@@ -202,6 +202,6 @@ export class CityMap {
       g.fillText(p.name, px + 12, py);
     }
     const baking = this.el.querySelector<HTMLElement>(".baking")!;
-    baking.textContent = tiles.length ? "" : "· baking the city from above…";
+    baking.textContent = tiles.length ? "" : "· baking…";
   }
 }

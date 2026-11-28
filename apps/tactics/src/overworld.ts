@@ -51,17 +51,53 @@ export function drawFront(g: CanvasRenderingContext2D, at: (x: number, y: number
   g.globalAlpha = 1;
   g.textAlign = "center";
   g.textBaseline = "middle";
-  f.districts.forEach((d, j) => {
+  // keep district pills clear of threat pins, the top-left caption, and each other
+  const dpr = window.devicePixelRatio || 1;
+  const W = g.canvas.width / dpr;
+  const H = g.canvas.height / dpr;
+  type Box = [number, number, number, number];
+  const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+  const taken: Box[] = [[0, 0, 360, 36]];
+  for (const t of f.threats) {
+    const [px, py] = at(...middle(pool[t.site]!));
+    const r = t.joint ? 17 : 14;
+    taken.push([px - r, py - r, px + r, py + r]);
+  }
+  const order = f.districts.map((_, j) => j).sort((a, b) => f.pressure[b]! - f.pressure[a]!);
+  g.font = "bold 11px ui-monospace, Menlo, monospace";
+  for (const j of order) {
+    const d = f.districts[j]!;
     const p = f.pressure[j]!;
     const [x, y] = at(d.x, d.y);
     const text = `${d.name} · ${PRESSURE[p]}`;
-    g.font = "bold 11px ui-monospace, Menlo, monospace";
     const w = g.measureText(text).width + 10;
-    g.fillStyle = "rgba(14,13,22,0.75)";
-    g.fillRect(x - w / 2, y - 22, w, 16);
+    const h = 16;
+    const tries: readonly [number, number][] = [
+      [0, -14],
+      [0, 18],
+      [0, -34],
+      [0, 36],
+      [w / 2 + 18, 0],
+      [-w / 2 - 18, 0],
+      [0, -52],
+      [0, 54],
+    ];
+    let best: Box = [x - w / 2, y - 22, x + w / 2, y - 22 + h];
+    let bestCost = Infinity;
+    for (const [dx, dy] of tries) {
+      const cx = Math.max(4 + w / 2, Math.min(W - 4 - w / 2, x + dx));
+      const cy = Math.max(4 + h / 2, Math.min(H - 4 - h / 2, y + dy));
+      const box: Box = [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2];
+      const cost = taken.reduce((s, b) => s + overlap(box, b), 0) + (Math.abs(cx - (x + dx)) + Math.abs(cy - (y + dy))) * 2;
+      if (cost < bestCost) [best, bestCost] = [box, cost];
+      if (cost === 0) break;
+    }
+    taken.push([best[0] - 2, best[1] - 2, best[2] + 2, best[3] + 2]);
+    g.fillStyle = "rgba(14,13,22,0.82)";
+    g.fillRect(best[0], best[1], w, h);
     g.fillStyle = p ? TINT[p]! : "#a99f86";
-    g.fillText(text, x, y - 14);
-  });
+    g.fillText(text, (best[0] + best[2]) / 2, (best[1] + best[3]) / 2);
+  }
   f.threats.forEach((t, n) => {
     const [x, y] = at(...middle(pool[t.site]!));
     g.beginPath();

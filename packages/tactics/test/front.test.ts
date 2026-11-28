@@ -16,6 +16,8 @@ describe("the city's front (D-179)", () => {
     expect(districtsOf(SITES)).toEqual(d);
     expect(d.flatMap((x) => x.sites).sort((a, b) => a - b)).toEqual(SITES.map((_, i) => i));
     expect(new Set(d.map((x) => x.name)).size).toBe(d.length);
+    // leading "the " stripped from "By the Bridge" -> "Bridge"
+    expect(d.every((x) => !/^the /i.test(x.name))).toBe(true);
     // every district reached from the first along neighbours
     const seen = new Set([0]);
     for (const j of seen) for (const n of d[j]!.neighbours) seen.add(n);

@@ -117,7 +117,7 @@ export const FRONT = {
 
 const random = (f: Front) => (f.rand = (Math.imul(f.rand, 1664525) + 1013904223) >>> 0) / 4294967296;
 const d2 = (a: { x: number; y: number }, b: { x: number; y: number }) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
-const PLACE = /\b(?:near|by) (.+)$/i;
+const PLACE = /\b(?:near|by) (?:the )?(.+)$/i;
 const COMPASS = ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"];
 
 /**

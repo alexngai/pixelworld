@@ -361,7 +361,7 @@ export class Fight {
         .then(() => this.veilUnder())
         .catch(() => {});
     const f = s.puzzle.fight;
-    const traps = f && f.firstTurns > f.safeFirstTurns ? ` Careful: ${f.firstTurns - f.safeFirstTurns} of the ${f.firstTurns} first turns that lose nobody lose a later round.` : "";
+    const traps = f && f.firstTurns > f.safeFirstTurns ? " Careful: some clean first turns leave you trapped in a later round." : "";
     this.say(`Hold the block for ${this.rounds} rounds. Click a rig to move it.${traps}`);
   }
 

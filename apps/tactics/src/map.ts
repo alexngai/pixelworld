@@ -186,8 +186,9 @@ export class TacticalMap {
     const a = c.arena;
     const { gw, gh, at } = this.grid();
     const cs = this.cell;
+    const leg = this.big ? LEGEND : LEGEND_SMALL;
     const W = gw * cs + 2 * PAD;
-    const H = gh * cs + 2 * PAD + (this.big ? LEGEND : 0);
+    const H = gh * cs + 2 * PAD + leg;
     const dpr = window.devicePixelRatio || 1;
     if (this.el.width !== Math.round(W * dpr) || this.el.height !== Math.round(H * dpr)) {
       this.el.width = Math.round(W * dpr);
@@ -517,19 +518,22 @@ export class TacticalMap {
       }
       g.globalAlpha = 1;
     }
-    // the height colours, on the large map
-    if (this.big) {
-      g.font = "11px ui-monospace, Menlo, monospace";
+    // the height colours: full labels on the large map, compact swatches on the small map
+    {
+      g.font = `${this.big ? 11 : 9.5}px ui-monospace, Menlo, monospace`;
       g.textAlign = "left";
       g.textBaseline = "middle";
       let x = PAD;
-      const y = H - LEGEND / 2;
+      const y = H - leg / 2;
+      const sw = this.big ? 10 : 7;
+      const gap = this.big ? 12 : 7;
       for (const b of BANDS) {
+        const label = this.big ? b.name : b.short;
         g.fillStyle = b.colour;
-        g.fillRect(x, y - 4, 10, 8);
+        g.fillRect(x, y - sw / 2 + 1, sw, sw - 2);
         g.fillStyle = "#c9bfa3";
-        g.fillText(b.name, x + 14, y);
-        x += 14 + g.measureText(b.name).width + 12;
+        g.fillText(label, x + sw + 3, y + 0.5);
+        x += sw + 3 + g.measureText(label).width + gap;
       }
     }
   }
@@ -538,11 +542,12 @@ export class TacticalMap {
 /** Height bands (D-163): low roofs, what a rig climbs onto (15 m), mid-rise, towers. */
 const BANDS = [
   // grey, not green: green is where a rig can move (D-203)
-  { upTo: 6, colour: "#c3c7d1", name: "≤6 m" },
-  { upTo: 15, colour: "#6fd3c6", name: "≤15 m rigs climb" },
-  { upTo: 40, colour: "#9fb2ff", name: "≤40 m" },
-  { upTo: Infinity, colour: "#d39cff", name: "taller" },
+  { upTo: 6, colour: "#c3c7d1", name: "≤6 m", short: "≤6" },
+  { upTo: 15, colour: "#6fd3c6", name: "≤15 m rigs climb", short: "≤15 climb" },
+  { upTo: 40, colour: "#9fb2ff", name: "≤40 m", short: "≤40" },
+  { upTo: Infinity, colour: "#d39cff", name: "taller", short: "40+" },
 ] as const;
 /** A height's band (D-163), by the metres a roof stands above its ground (`riseAt`). */
 export const band = (m: number) => BANDS.find((b) => m <= b.upTo)!;
 const LEGEND = 22;
+const LEGEND_SMALL = 18;
