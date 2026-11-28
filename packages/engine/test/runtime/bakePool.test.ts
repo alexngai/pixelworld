@@ -114,4 +114,32 @@ describe("a pool of bake workers", () => {
     expect([svc.workers, made.length]).toEqual([1, 1]);
     svc.dispose();
   });
+
+  it("bakes in another projection once told (D-205): the bakers hear it, and a tile under way before is let go", async () => {
+    const seen: (number | undefined)[] = [];
+    const { svc, made } = await pool(1, (t) => {
+      seen.push(t.tx);
+      return { slice };
+    });
+    const done: string[] = [];
+    svc.onTile = (r) => done.push(`${r.tx},${r.ty}`);
+    const t = (tx: number) => ({ rotation: 0 as const, tx, ty: 0 });
+    svc.want([t(0)]);
+    await tick();
+    const turned = { x: [14, -18, 0], y: [13, 11, -8], d: [1.2, 0.7, 1 / 3] } as const;
+    svc.setProjection(turned);
+    expect(made[0]!.sent.at(-1)).toEqual({ type: "projection", projection: turned });
+    made[0]!.answer(); // the tile asked for before: let go
+    await tick();
+    expect(done).toEqual([]);
+    // asked for again, it bakes in the new projection and is done
+    svc.want([t(0)]);
+    await tick();
+    made[0]!.answer();
+    await tick();
+    expect(done).toEqual(["0,0"]);
+    svc.setProjection(undefined);
+    expect(made[0]!.sent.at(-1)).toEqual({ type: "projection" });
+    svc.dispose();
+  });
 });

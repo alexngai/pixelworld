@@ -41,8 +41,8 @@ export class TileGrid {
     /** Tall objects rise above the terrain: room for them in the estimates. */
     private readonly objects: boolean,
     heightRangeFor: (x0: number, y0: number, x1: number, y1: number) => [number, number],
-    /** How the view lays the world out (D-195). */
-    private readonly projection: Projection = ISO_PROJECTION,
+    /** How the view lays the world out (D-195); the view's `setProjection` changes it (D-205). */
+    public projection: Projection = ISO_PROJECTION,
   ) {
     this.tilesX = Math.ceil(cellsX / tileSize);
     this.tilesY = Math.ceil(cellsY / tileSize);

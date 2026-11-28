@@ -1,6 +1,6 @@
 import { topDownProjection, type BakedImage } from "@pixelworlds/bake";
 import { footprintBounds, generateModel, modelBoxes, resolveAsset, type Box } from "@pixelworlds/generators";
-import { ISO_PROJECTION, project, resolveProjection, sameProjection, type Projection, type Rotation } from "@pixelworlds/grid";
+import { ISO_PROJECTION, project, projectionKey, resolveProjection, sameProjection, yawProjection, type Projection, type ProjectionPreset, type Rotation } from "@pixelworlds/grid";
 import {
   BakeService,
   Camera,
@@ -26,7 +26,7 @@ import { ViewCameraImpl } from "./camera";
 import { GameClock } from "./clock";
 import { Controllers } from "./controller";
 import { EditLog, TileEdits } from "./edits";
-import { Entities } from "./entities";
+import { Entities, viewTurn } from "./entities";
 import { Layers } from "./layers";
 import { checkGenerators, pluginsKey, registerOnMainThread, viewPlugins } from "./plugins";
 import { BakedTiles, CameraMotion, Prefetches, TileGrid, bakeOrder, shiftView, type PrefetchArea, type TileInView } from "./tiles";
@@ -140,21 +140,29 @@ export async function createWorldView(opts: WorldViewOptions): Promise<WorldView
   const projection = resolveProjection(opts.projection);
   const iso = sameProjection(projection, ISO_PROJECTION);
   const heroes = render.heroes === false ? [] : await loadHeroes(w);
-  // keyed by the package, style, bake code and the plugins' code, once they are registered here (D-072)
-  const cacheKeyReady = mainThread.then(async () => tileCacheKey(w, keyed ? await pluginsKey(plugins.descriptors) : [], undefined, projection));
-  cacheKeyReady.catch(() => {}); // awaited below
+  // keyed by the package, style, bake code and the plugins' code, once they are registered here (D-072); and by the
+  // projection, which `setProjection` may change (D-205): one key function for each
+  const pluginKeys = mainThread.then(async () => (keyed ? await pluginsKey(plugins.descriptors) : []));
+  pluginKeys.catch(() => {}); // awaited below
+  const keyFns = new Map<string, TileKeyFn>();
+  const keyFor = (plugs: string[], p: Projection): TileKeyFn => {
+    const id = projectionKey(p);
+    let f = keyFns.get(id);
+    if (!f) keyFns.set(id, (f = tileCacheKey(w, plugs, undefined, p)));
+    return f;
+  };
   // objects taken out at runtime (D-124): each tile's bake leaves out those it reaches, and is kept under them;
   // terrain edited (D-147): each tile's slice holds the edits it reaches, and is kept under those
   const edits = new EditLog(w.objects?.instances.length ?? 0, cellEditor(w));
   const tileEdits = new TileEdits((i) => objectTiles(w, i), tileCells(w));
-  const prepare = async (t: TileRequest): Promise<PreparedTile> => {
+  const prepare = async (t: TileRequest, p: Projection = ISO_PROJECTION): Promise<PreparedTile> => {
     const removed = tileEdits.removedFor(t.tx, t.ty);
     // buildings cut down (D-159): those cut always (D-168), and the cutaway's own in its variant (D-167); none on the ground alone or the bare variant
     const cut = t.ground || t.bare ? "" : tileEdits.cutFor(t.tx, t.ty, t.rotation, !!t.cutaway);
     if (keyed) {
       // a ground request is answered with the whole tile where that is kept
       const cells = tileEdits.cellsFor(t.tx, t.ty);
-      const key = (await cacheKeyReady)(t.ground ? { rotation: t.rotation, tx: t.tx, ty: t.ty } : t, removed, cells, cut);
+      const key = keyFor(await pluginKeys, p)(t.ground ? { rotation: t.rotation, tx: t.tx, ty: t.ty } : t, removed, cells, cut);
       const hit = (await (await start)?.get(key)) ?? (await cache?.get(key));
       if (hit) return { cached: hit, ...(t.ground ? { whole: true } : {}), removed, ...(cells ? { cells } : {}), ...(cut ? { cut } : {}) };
     }
@@ -172,10 +180,14 @@ export async function createWorldView(opts: WorldViewOptions): Promise<WorldView
     service.dispose();
     throw e;
   });
-  const view = new View(opts, projection, w, compositor, service, cache, await cacheKeyReady, edits, tileEdits);
+  const plugs = await pluginKeys;
+  const view = new View(opts, projection, w, compositor, service, cache, (p) => keyFor(plugs, p), edits, tileEdits);
   await view.start(opts);
   return view;
 }
+
+/** A tile's cache key (`tileCacheKey`). */
+type TileKeyFn = (t: TileRequest, removed?: readonly number[], cells?: string, cut?: string) => string;
 
 class View implements WorldView {
   readonly canvas: HTMLCanvasElement;
@@ -199,7 +211,9 @@ class View implements WorldView {
   /** The tiles cuts reach drawn as their cutaway variants (D-167). */
   private cutawayOn = true;
   private gpuBytes = 0;
-  private readonly depthRange: [number, number];
+  private depthRange: [number, number];
+  /** The cache key of a tile in the projection shown (D-205: `setProjection` changes it). */
+  private cacheKey: TileKeyFn;
   private night = false;
   private nightRgba: Uint8Array | null = null;
   private fixedSize: { width: number; height: number } | null;
@@ -256,13 +270,14 @@ class View implements WorldView {
     private readonly compositor: Compositor,
     private readonly service: BakeService,
     private readonly cache: TileStore | null,
-    private readonly cacheKey: (t: TileRequest, removed?: readonly number[], cells?: string, cut?: string) => string,
+    private readonly keyFor: (p: Projection) => TileKeyFn,
     editLog: EditLog,
     private readonly tileEdits: TileEdits,
   ) {
     const baking = opts.baking ?? {};
     this.canvas = opts.canvas;
     this.cam = new Camera(1, 1, projection);
+    this.cacheKey = keyFor(projection);
     this.world = worldInfo(w);
     this.rs = w.renderScale;
     this.fixedSize = opts.size ?? null;
@@ -329,7 +344,7 @@ class View implements WorldView {
       heightAt: (x, y) => this.query.heightAt(x, y),
       invalidate,
       redraw: () => (this.dirty = true),
-    });
+    }, viewTurn(projection));
     this.entities = this.entityList;
     this.layerList = new Layers((layer) => this.layerContext(layer.id), invalidate);
     this.layers = this.layerList;
@@ -359,14 +374,7 @@ class View implements WorldView {
       }
     }
     this.baked = new BakedTiles(this.tiles);
-    this.depthRange = worldDepthRange(
-      manifest.cellsX * this.rs,
-      manifest.cellsY * this.rs,
-      w.floor * this.rs,
-      Math.max(w.heightRange[1], this.tiles.maxTop) * this.rs,
-      undefined,
-      this.cam.projection,
-    );
+    this.depthRange = this.depthRangeFor(projection);
     this.night = opts.palette === "night" && !!w.style.night;
     this.applyPalette();
 
@@ -453,6 +461,45 @@ class View implements WorldView {
     this.lastT = performance.now();
     this.fpsT = this.lastT;
     this.raf = requestAnimationFrame(this.frame);
+  }
+
+  /** The world's depth range in a projection, with room for its tallest objects. */
+  private depthRangeFor(p: Projection): [number, number] {
+    const m = this.w.manifest;
+    return worldDepthRange(m.cellsX * this.rs, m.cellsY * this.rs, this.w.floor * this.rs, Math.max(this.w.heightRange[1], this.tiles.maxTop) * this.rs, undefined, p);
+  }
+
+  /**
+   * Lay the world out another way from now on (D-205): another projection,
+   * such as one turned by a yaw (`yawProjection`). Every tile and sprite
+   * bakes again in it (kept in the cache apart from the others'); the
+   * camera's focus, rotation and zoom stay. Entities' headings are baked from
+   * the new yaw.
+   */
+  setProjection(p: ProjectionPreset | Projection): void {
+    const next = resolveProjection(p);
+    if (this.stopped || sameProjection(next, this.cam.projection)) return;
+    this.cam.projection = next;
+    this.tiles.projection = next;
+    this.depthRange = this.depthRangeFor(next);
+    this.cacheKey = this.keyFor(next);
+    this.service.setProjection(sameProjection(next, ISO_PROJECTION) ? undefined : next);
+    // everything drawn in the old one let go (a bake still under way is dropped when it comes back)
+    for (const key of [...this.gpu.keys()]) this.drop(key);
+    this.stale.clear();
+    this.baked.clear();
+    this.idleAsked.clear();
+    this.idleDone.clear();
+    this.near = [];
+    this.wanted = [];
+    this.revealBoxes = [];
+    this.loneEpoch++;
+    for (const img of this.loneImages.values()) if (img) this.compositor.release(img);
+    this.loneImages.clear();
+    this.loneBaking.clear();
+    // headings to the nearest of an entity's count from the view's yaw, as the unturned views' are from east
+    this.entityList.reproject(viewTurn(next));
+    this.invalidate();
   }
 
   // ---------------------------------------------------------------- state
@@ -668,7 +715,7 @@ class View implements WorldView {
     this.near = order;
     this.motion.update(this.camera.x, this.camera.y, clock.realDt);
     const asked = this.prefetches.size
-      ? this.prefetches.wanted(`${r}:${info.view.width}x${info.view.height}`, (area) => this.prefetchTiles(r, area))
+      ? this.prefetches.wanted(`${r}:${info.view.width}x${info.view.height}:${projectionKey(cam.projection)}`, (area) => this.prefetchTiles(r, area))
       : [];
     // the ground of visible tiles not drawn yet, first: quick, so the view is never blank
     const ground = this.groundFirst
@@ -1001,6 +1048,8 @@ class View implements WorldView {
   private loneList: readonly { object: number; alpha: number }[] = [];
   private readonly loneImages = new Map<string, GpuImage | null>();
   private readonly loneBaking = new Set<string>();
+  /** Counts `setProjection`s: an image baked before one is let go. */
+  private loneEpoch = 0;
 
   private setLoneGhosts(list: readonly { object: number; alpha: number }[] | null): void {
     this.loneList = list ?? [];
@@ -1023,6 +1072,7 @@ class View implements WorldView {
   /** One object on its own, on its ground (a slice round it, as `bakeObject` takes), in a rotation. */
   private async bakeLone(object: number, r: Rotation, key: string): Promise<void> {
     this.loneBaking.add(key);
+    const epoch = this.loneEpoch;
     const o = this.w.objects?.instances[object];
     let img: GpuImage | null = null;
     if (o) {
@@ -1036,8 +1086,10 @@ class View implements WorldView {
       const s = store.slice(x0, y0, x1, y1);
       const slice = { x0: s.x0, y0: s.y0, width: s.grid.width, height: s.grid.height, layers: s.grid.layers(), micro: s.grid.micro };
       const baked = await this.service.bakeLone(r, [object], slice);
+      if (epoch !== this.loneEpoch) return; // baked in the projection before (D-205)
       if (baked && !this.stopped) img = this.compositor.upload(baked);
     }
+    if (epoch !== this.loneEpoch) return;
     this.loneBaking.delete(key);
     this.loneImages.set(key, img);
     this.dirty = true;
@@ -1056,11 +1108,23 @@ class View implements WorldView {
     y0: number,
     x1: number,
     y1: number,
-    opts: { px?: number; tilt?: number; shadows?: boolean; cache?: boolean; sun?: [number, number, number] } = {},
+    opts: { px?: number; tilt?: number; shadows?: boolean; cache?: boolean; sun?: [number, number, number]; angle?: number } = {},
   ): Promise<TopDownImage | null> {
     const { manifest, store } = this.w;
     const px = opts.px ?? 8;
-    const owned = { x0: Math.floor(x0), y0: Math.floor(y0), x1: Math.ceil(x1), y1: Math.ceil(y1) };
+    // a rectangle turned about its middle (D-205): what it covers in the world, the cells its corners reach
+    const angle = opts.angle ?? 0;
+    const [cx, cy] = [(x0 + x1) / 2, (y0 + y1) / 2];
+    const [cos, sin] = [Math.cos((angle * Math.PI) / 180), Math.sin((angle * Math.PI) / 180)];
+    const corners = [x0, x1].flatMap((x) => [y0, y1].map((y) => [cx + (x - cx) * cos - (y - cy) * sin, cy + (x - cx) * sin + (y - cy) * cos] as const));
+    const owned = angle
+      ? {
+          x0: Math.floor(Math.min(...corners.map((p) => p[0]))),
+          y0: Math.floor(Math.min(...corners.map((p) => p[1]))),
+          x1: Math.ceil(Math.max(...corners.map((p) => p[0]))),
+          y1: Math.ceil(Math.max(...corners.map((p) => p[1]))),
+        }
+      : { x0: Math.floor(x0), y0: Math.floor(y0), x1: Math.ceil(x1), y1: Math.ceil(y1) };
     // a margin of context: what casts shadows in, scatter the same as the tiles', and with a tilt, the tall buildings south of it that lean in
     // ponytail: towers taken as at most 150 steps above the ground; a taller one south of a tilted bake leans in cut off
     const m = 4 + Math.ceil(((opts.tilt ?? 0) * 150) / px);
@@ -1083,25 +1147,28 @@ class View implements WorldView {
     // kept with the tiles (D-158): the tile key's world, style and bake code (all but its last part, the tile's own), the
     // area's, and the edits its slice holds: objects taken out, terrain edited (D-147)
     const cells = store.editsIn(sx0, sy0, sx1, sy1);
-    const key = opts.cache && this.cache ? [this.cacheKey({ rotation: 0, tx: 0, ty: 0 }).split("|").slice(0, -1).join("|"), `top:${owned.x0},${owned.y0},${owned.x1},${owned.y1}:${px}:${tilt}:${shadows ? 1 : 0}${opts.sun ? `:${opts.sun.join("/")}` : ""}`, ...(removed.length ? [`edits:${removed.join(",")}`] : []), ...(cells ? [`cells:${cells}`] : [])].join("|") : null;
+    const key = opts.cache && this.cache ? [this.cacheKey({ rotation: 0, tx: 0, ty: 0 }).split("|").slice(0, -1).join("|"), `top:${owned.x0},${owned.y0},${owned.x1},${owned.y1}:${px}:${tilt}:${shadows ? 1 : 0}${opts.sun ? `:${opts.sun.join("/")}` : ""}${angle ? `:${x0},${y0},${x1},${y1}@${angle}` : ""}`, ...(removed.length ? [`edits:${removed.join(",")}`] : []), ...(cells ? [`cells:${cells}`] : [])].join("|") : null;
     const kept = key ? await this.cache!.get(key) : null;
-    if (kept) return { width: kept.width, height: kept.height, rgba: paletteImage(kept, this.w.palette), image: kept, px, x: owned.x0, y: owned.y0 };
+    const at = angle ? { x: x0, y: y0, angle } : { x: owned.x0, y: owned.y0 };
+    if (kept) return { width: kept.width, height: kept.height, rgba: paletteImage(kept, this.w.palette), image: kept, px, ...at };
+    // in render units: px per render cell, and per render step; turned back by the angle, so the rectangle lies along the image
+    const projection = yawProjection(topDownProjection(px / rs, tilt / rs), -angle);
     // the whole slice drawn (an object anchored in the margin reaches into the rectangle too), then cut to the rectangle
     const whole = await this.service.bakeArea({
       owned: { x0: sx0, y0: sy0, x1: sx1, y1: sy1 },
       slice,
       ...(removed.length ? { removed: [...removed] } : {}),
-      // in render units: px per render cell, and per render step
-      projection: topDownProjection(px / rs, tilt / rs),
+      projection,
       shadows,
       ...(opts.sun ? { sun: opts.sun } : {}),
     });
     if (!whole) return null;
-    // screen x = px·x and y = px·y on the ground (h = 0): the rectangle's pixels of the image
-    const left = Math.round(owned.x0 * px);
-    const top = Math.round(owned.y0 * px);
-    const width = Math.round(owned.x1 * px) - left;
-    const height = Math.round(owned.y1 * px) - top;
+    // screen x = px·x and y = px·y on the ground (h = 0): the rectangle's pixels of the image; turned, from where its middle lands
+    const mid = project(cx * rs, cy * rs, 0, 0, projection);
+    const left = angle ? Math.round(mid.sx + (x0 - cx) * px) : Math.round(owned.x0 * px);
+    const top = angle ? Math.round(mid.sy + (y0 - cy) * px) : Math.round(owned.y0 * px);
+    const width = angle ? Math.round((x1 - x0) * px) : Math.round(owned.x1 * px) - left;
+    const height = angle ? Math.round((y1 - y0) * px) : Math.round(owned.y1 * px) - top;
     const pixels = new Uint8Array(width * height * 4);
     for (let j = 0; j < height; j++) {
       const sj = top + j - whole.top;
@@ -1112,7 +1179,7 @@ class View implements WorldView {
     }
     const image = { left, top, width, height, depthBase: whole.depthBase, pixels };
     if (key) void this.cache!.put(key, image);
-    return { width, height, rgba: paletteImage(image, this.w.palette), image, px, x: owned.x0, y: owned.y0 };
+    return { width, height, rgba: paletteImage(image, this.w.palette), image, px, ...at };
   }
 
   async bakeSpriteTopDown(boxes: Box[], opts: { px?: number; sun?: [number, number, number] } = {}): Promise<TopDownSprite | null> {
@@ -1126,6 +1193,7 @@ class View implements WorldView {
     const state: ViewState = {
       camera: { x: c.x, y: c.y, h: c.h, rotation: c.rotation, zoom: c.zoom },
       layers: this.layerList.serialize(),
+      projection: this.cam.projection,
     };
     const controller = this.controllerHost.current;
     if (controller?.serialize) state.controller = { id: controller.id, state: controller.serialize() };
@@ -1134,6 +1202,7 @@ class View implements WorldView {
 
   restore(state: ViewState): void {
     const c = state.camera;
+    if (state.projection) this.setProjection(state.projection);
     this.camera.rotation = c.rotation;
     this.camera.zoom = c.zoom;
     this.camera.setFocus(c.x, c.y, c.h);

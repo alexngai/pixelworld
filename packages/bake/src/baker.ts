@@ -515,6 +515,7 @@ export class Baker {
       gl.uniform3fv(u.loc("uProjX"), proj.x);
       gl.uniform3fv(u.loc("uProjY"), proj.y);
       gl.uniform3fv(u.loc("uProjD"), proj.d);
+      gl.uniform1i(u.loc("uSnap"), proj.yaw ? 1 : 0);
       gl.uniform2f(u.loc("uOrigin"), origin[0], origin[1]);
       gl.uniform2f(u.loc("uSize"), gw, gh);
       gl.uniform2fv(u.loc("uDepthRange"), depthRange);

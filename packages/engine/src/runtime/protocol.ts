@@ -149,7 +149,13 @@ export interface LoadPluginsMessage {
   plugins: PluginRef[];
 }
 
-export type ToWorker = InitMessage | BakeTileMessage | BakeSpriteMessage | BakeObjectsMessage | BakeAreaMessage | BakeLoneMessage | LoadPluginsMessage;
+/** The view's projection changed (`WorldView.setProjection`, D-205): what's asked for from now on is baked in it; the 2:1 view if absent. */
+export interface ProjectionMessage {
+  type: "projection";
+  projection?: Projection;
+}
+
+export type ToWorker = InitMessage | BakeTileMessage | BakeSpriteMessage | BakeObjectsMessage | BakeAreaMessage | BakeLoneMessage | LoadPluginsMessage | ProjectionMessage;
 
 export interface BakeStats {
   meshMs: number;

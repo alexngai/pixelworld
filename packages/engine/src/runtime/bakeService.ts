@@ -106,7 +106,7 @@ interface Baker {
   transport: Transport;
   worker: Worker | null;
   /** A sprite or object bake, or a tile being prepared or baked; null while idle. */
-  job: { id: number; tile: (TileRequest & { key: TileKey; removed?: number[]; cells?: string; cut?: string }) | null } | null;
+  job: { id: number; tile: (TileRequest & { key: TileKey; removed?: number[]; cells?: string; cut?: string }) | null; epoch: number } | null;
   /** Tiles (tx,ty) whose meshes its BakeHost keeps, oldest first, as the host evicts them. */
   meshes: string[];
 }
@@ -153,7 +153,11 @@ export class BakeService {
   /** Models that failed to generate (drawn as markers): counted, and reported through onError once per generator and cause (D-072). */
   readonly failures = new ModelFailures((m) => this.onError(m));
 
-  private constructor(private readonly prepare: (t: TileRequest) => Promise<PreparedTile>) {}
+  /** The projection tiles are baked in (the 2:1 view if undefined), and how many times it has changed: a tile asked for before is let go (D-205). */
+  private projection: Projection | undefined;
+  private epoch = 0;
+
+  private constructor(private readonly prepare: (t: TileRequest, projection?: Projection) => Promise<PreparedTile>) {}
 
   /**
    * Create a service backed by `options.workers` workers (default 1); falls
@@ -161,11 +165,12 @@ export class BakeService {
    */
   static async create(
     init: InitMessage,
-    prepare: (t: TileRequest) => Promise<PreparedTile>,
+    prepare: (t: TileRequest, projection?: Projection) => Promise<PreparedTile>,
     workerFactory: (() => Worker) | null = defaultWorkerFactory,
     options: BakeServiceOptions = {},
   ): Promise<BakeService> {
     const svc = new BakeService(prepare);
+    svc.projection = init.projection;
     const plugins = options.plugins ?? [];
     const first = workerFactory ? await svc.tryWorker(workerFactory) : null;
     if (first) {
@@ -286,6 +291,21 @@ export class BakeService {
     return this.spriteJobs.size;
   }
 
+  /**
+   * Bake in another projection from now on (D-205): the bakers are told, and
+   * every tile done or under way is forgotten (one still baking is let go when
+   * it comes back). Sprites asked for after this are baked in it too.
+   */
+  setProjection(projection: Projection | undefined): void {
+    if (this.disposed) return;
+    this.projection = projection;
+    this.epoch++;
+    this.wanted = [];
+    this.done.clear();
+    this.inFlight.clear();
+    for (const b of this.bakers) b.transport.send(projection ? { type: "projection", projection } : { type: "projection" });
+  }
+
   /** Replace the wanted list (highest priority first). */
   want(tiles: TileRequest[]): void {
     this.wanted = tiles;
@@ -366,7 +386,7 @@ export class BakeService {
       if (b.job) continue;
       const sprite = this.spriteQueue.shift();
       if (sprite) {
-        b.job = { id: sprite.id, tile: null };
+        b.job = { id: sprite.id, tile: null, epoch: this.epoch };
         if ("boxes" in sprite) b.transport.send({ type: "bakeSprite", ...sprite });
         else if ("owned" in sprite) b.transport.send({ type: "bakeArea", ...sprite });
         else if ("objects" in sprite) b.transport.send({ type: "bakeLone", ...sprite });
@@ -382,10 +402,12 @@ export class BakeService {
     const id = this.nextId++;
     const key = requestKey(t);
     const tile = { ...t, key, removed: undefined as number[] | undefined, cells: undefined as string | undefined, cut: undefined as string | undefined };
-    b.job = { id, tile };
+    b.job = { id, tile, epoch: this.epoch };
     this.inFlight.add(key);
-    this.prepare(t).then(
+    this.prepare(t, this.projection).then(
       (prepared) => {
+        // the projection changed while it was prepared: let go
+        if (b.job?.id === id && b.job.epoch !== this.epoch) return this.finish(b, id, null, null, false);
         tile.removed = prepared.removed?.length ? prepared.removed : undefined;
         tile.cells = prepared.cells || undefined;
         tile.cut = prepared.cut || undefined;
@@ -449,6 +471,8 @@ export class BakeService {
     if (sprite) {
       this.spriteJobs.delete(id);
       sprite(image);
+    } else if (job?.tile && job.epoch !== this.epoch) {
+      // asked for in the projection before (D-205): let go
     } else if (job?.tile) {
       const p = job.tile;
       this.inFlight.delete(p.key);

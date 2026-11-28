@@ -242,8 +242,9 @@ export interface WorldViewOptions {
   palette?: "day" | "night";
   /**
    * How the view lays the world out (D-195): `"iso"` (2:1, default), `"steep"`
-   * (4:3 higher camera), or an explicit `Projection`. Fixed for the view's
-   * life; its tiles are kept apart from other projections'. Painted-over hero
+   * (4:3 higher camera), or an explicit `Projection`, such as one turned by a
+   * yaw (`yawProjection`, D-205); `WorldView.setProjection` changes it. Its
+   * tiles are kept apart from other projections'. Painted-over hero
    * landmarks are resampled from their 2:1 paint (D-196).
    */
   projection?: ProjectionPreset | Projection;
@@ -306,7 +307,7 @@ export interface ViewCamera {
   readonly h: number;
   /** Quarter turns, 0–3. */
   rotation: Rotation;
-  /** How the view lays the world out (D-195): the 2:1 view unless `WorldViewOptions.projection` set another. */
+  /** How the view lays the world out (D-195): the 2:1 view unless `WorldViewOptions.projection` or `WorldView.setProjection` set another. */
   readonly projection: Projection;
   /** Integer upscale; setting it fixes the zoom (no longer "auto"). */
   zoom: number;
@@ -426,6 +427,8 @@ export interface FrameEvent extends FrameClock {
 export interface ViewState {
   camera: { x: number; y: number; h: number; rotation: Rotation; zoom: number };
   layers: Record<string, unknown>;
+  /** How the view laid the world out (D-205): `restore` sets it again (`setProjection`) where it differs. */
+  projection?: Projection;
   /** The controller's state (`Controller.serialize`), restored into a controller with the same id. */
   controller?: { id: string; state: unknown };
 }
@@ -520,14 +523,18 @@ export interface WorldView extends ControllerView {
    * straight down; a little shows the walls); shadows on by default. The
    * rectangle is widened to whole cells: the image's pixel (i, j) shows cell
    * (x + i / px, y + j / px) of `TopDownImage`. `cache` keeps it with the
-   * view's tiles (D-158). Null where nothing is there.
+   * view's tiles (D-158). With `angle` (degrees, x toward y), the rectangle
+   * is turned that much about its middle, as a board cut at an angle is
+   * (D-205), and the image lies along it, not north up: its pixel (i, j) is
+   * the rectangle's point (x0 + i / px, y0 + j / px) turned so. Null where
+   * nothing is there.
    */
   bakeTopDown(
     x0: number,
     y0: number,
     x1: number,
     y1: number,
-    opts?: { px?: number; tilt?: number; shadows?: boolean; cache?: boolean; sun?: [number, number, number] },
+    opts?: { px?: number; tilt?: number; shadows?: boolean; cache?: boolean; sun?: [number, number, number]; angle?: number },
   ): Promise<TopDownImage | null>;
   /**
    * An entity model's boxes (render units, as `EntitySpec.model` takes them)
@@ -538,6 +545,15 @@ export interface WorldView extends ControllerView {
   bakeSpriteTopDown(boxes: Box[], opts?: { px?: number; sun?: [number, number, number] }): Promise<TopDownSprite | null>;
   /** Called after every animation frame (from the start, before `ready()`); `dt` is game time. */
   onFrame(listener: (e: FrameEvent) => void): () => void;
+  /**
+   * Lay the world out another way from now on (D-205): a preset or any
+   * `Projection`, such as `yawProjection(STEEP_PROJECTION, -29)` for a city
+   * whose streets run at 29°. Every tile and sprite bakes again in it (the
+   * cache keeps each projection's tiles apart); the camera's focus, quarter
+   * turn and zoom stay. A layer that keeps sprites of its own bakes them
+   * again when `FrameInfo.projection` changes.
+   */
+  setProjection(projection: ProjectionPreset | Projection): void;
   /** The camera, every layer's state and the controller's (where it has `serialize`). */
   serialize(): ViewState;
   restore(state: ViewState): void;
@@ -760,10 +776,12 @@ export interface TopDownImage {
   rgba: Uint8ClampedArray<ArrayBuffer>;
   /** The baked image itself: palette indices (R) and local depth, for another palette. */
   image: BakedImage;
-  /** Screen px per world cell, and the world cell at the image's top-left corner. */
+  /** Screen px per world cell, and the world cell at the image's top-left corner (before an `angle` turns it). */
   px: number;
   x: number;
   y: number;
+  /** The turn asked for (degrees, `bakeTopDown`'s `angle`), if any. */
+  angle?: number;
 }
 
 /** An entity's `reveal`, with its defaults. */

@@ -124,13 +124,16 @@ function panel(f: Front, c: Campaign, pool: readonly Block[], city: string): str
     ${c.room && !c.lost && !mine && !sat ? `<p class="choose">${c.chooseBy ? `<b data-left></b> to choose, or your squad sits this wave out. ` : ""}<button data-pass>Sit this wave out</button></p>` : ""}
     ${c.lost ? `<p>${c.lost}</p><button data-leave>Back to the title</button>` : ""}
     <ol class="threats">${f.threats
-      .map(
-        (t, n) => `<li data-at="${t.site}" class="${t.by === c.me || t.with === c.me ? "mine" : ""}${t.joint ? " joint" : ""}">
+      .map((t, n) => {
+        const siteName = pool[t.site]!.name;
+        const distName = f.districts[t.district]!.name;
+        const dist = siteName === distName ? "" : `${distName} · `;
+        return `<li data-at="${t.site}" class="${t.by === c.me || t.with === c.me ? "mine" : ""}${t.joint ? " joint" : ""}">
           <span class="pin" style="background:${t.result ? "#3a3650" : TINT[f.pressure[t.district]!]}">${n + 1}</span>
-          <div><b>${pool[t.site]!.name}</b><small>${t.joint ? "The finale, for two squads · " : ""}${f.districts[t.district]!.name} · ${PRESSURE[f.pressure[t.district]!]}</small></div>
+          <div><b>${siteName}</b><small>${t.joint ? "The finale, for two squads · " : ""}${dist}${PRESSURE[f.pressure[t.district]!]}</small></div>
           ${status(t)}
-        </li>`,
-      )
+        </li>`;
+      })
       .join("")}</ol>
     ${
       c.room
@@ -154,15 +157,16 @@ export function chooseThreat(ui: HTMLElement, map: CityMap, c: Campaign, pool: r
   const ms = pool.map(middle);
   const [x0, x1] = [Math.min(...ms.map((m) => m[0])) - REACH, Math.max(...ms.map((m) => m[0])) + REACH];
   const [y0, y1] = [Math.min(...ms.map((m) => m[1])) - REACH, Math.max(...ms.map((m) => m[1])) + REACH];
-  map.show((x0 + x1) / 2, (y0 + y1) / 2);
+  map.show((x0 + x1) / 2, (y0 + y1) / 2, undefined, false);
   const m = map.el.getBoundingClientRect();
   const p = el.getBoundingClientRect();
   const beside = p.left > m.left + m.width / 2;
+  const top = 34;
   const w = Math.max(120, beside ? p.left - m.left - 16 : m.width);
-  const h = Math.max(120, beside ? m.height : p.top - m.top - 16);
+  const h = Math.max(120, beside ? m.height - top : p.top - m.top - top - 16);
   const k = Math.min(4, w / (x1 - x0), h / (y1 - y0));
-  // the city's middle at the middle of that part
-  map.show((x0 + x1) / 2 + (m.width - w) / 2 / k, (y0 + y1) / 2 + (m.height - h) / 2 / k, k);
+  // the city's middle at the middle of that part (with the caption clear at the top)
+  map.show((x0 + x1) / 2 + (m.width - w) / 2 / k, (y0 + y1) / 2 + (m.height - h - 2 * top) / 2 / k, k, false);
   return new Promise((done) => {
     let finished = false;
     const finish = (v: number | null) => {
@@ -197,7 +201,7 @@ export function chooseThreat(ui: HTMLElement, map: CityMap, c: Campaign, pool: r
       if (t.closest("[data-pass]")) return c.send({ k: "pass" });
       if (t.closest("[data-leave]")) return void (location.search = "");
       const at = t.closest<HTMLElement>("[data-at]")?.dataset.at;
-      if (at) map.show(...middle(pool[Number(at)]!));
+      if (at) map.show(...middle(pool[Number(at)]!), undefined, false);
     });
     render();
   });

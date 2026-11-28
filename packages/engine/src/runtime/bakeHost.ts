@@ -51,6 +51,9 @@ export class BakeHost {
           for (const m of this.meshCache.values()) this.baker.releaseScene(m);
           this.meshCache.clear();
           break;
+        case "projection":
+          if (this.init) this.init = { ...this.init, projection: msg.projection };
+          break;
         case "bakeTile":
           this.bakeTile(msg);
           break;

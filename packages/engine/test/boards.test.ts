@@ -5,8 +5,10 @@ import {
   Boards,
   CELL_WALL,
   CELL_WATER,
+  boardBounds,
   boardCellAt,
   cutBoard,
+  dominantAngle,
   findPath,
   followEdits,
   lineOfSight,
@@ -162,3 +164,78 @@ describe("terrain edits (D-147), and the boards over them", () => {
     boards.dispose();
   });
 });
+
+describe("boards turned to the streets (D-205)", () => {
+  it("turns about its middle: its points, its cells and their samples follow", async () => {
+    serveFixtures();
+    const w = await open();
+    const spec = { ...battery(w), w: 12, h: 12 };
+    await w.query.ensure(spec.x0 - 4, spec.y0 - 4, spec.x0 + 16, spec.y0 + 16);
+    const plain = cutBoard(w.query, w.world, spec);
+    const turned = cutBoard(w.query, w.world, { ...spec, angle: 29 });
+    expect(turned.angle).toBe(29);
+    expect(plain.angle).toBeUndefined();
+    // the middle stays; a step along the board's x runs at 29°
+    expect(toWorld(turned, { x: 6, y: 6 }).x).toBeCloseTo(spec.x0 + 6, 9);
+    expect(toWorld(turned, { x: 6, y: 6 }).y).toBeCloseTo(spec.y0 + 6, 9);
+    const a = toWorld(turned, { x: 6, y: 6 });
+    const b = toWorld(turned, { x: 7, y: 6 });
+    expect((Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI).toBeCloseTo(29, 9);
+    for (const k of [0, 13, 77, 143]) {
+      const mid = toWorld(turned, { x: (k % 12) + 0.5, y: Math.floor(k / 12) + 0.5 });
+      expect(boardCellAt(turned, mid.x, mid.y)).toBe(k);
+      const back = toBoard(turned, mid.x, mid.y);
+      expect(back.x).toBeCloseTo((k % 12) + 0.5, 9);
+      expect(back.y).toBeCloseTo(Math.floor(k / 12) + 0.5, 9);
+    }
+    // its bounds hold its corners; the unturned board's are its rectangle
+    expect(boardBounds(plain)).toEqual([spec.x0, spec.y0, spec.x0 + 12, spec.y0 + 12]);
+    const [x0, y0, x1, y1] = boardBounds(turned);
+    expect(x1 - x0).toBeCloseTo(12 * (Math.cos((29 * Math.PI) / 180) + Math.sin((29 * Math.PI) / 180)), 9);
+    expect(y1 - y0).toBeCloseTo(x1 - x0, 9);
+    // a quarter turn samples the plain board's cells, turned: (i, j) is the plain one's (11 − j, i)
+    const quarter = cutBoard(w.query, w.world, { ...spec, angle: 90 });
+    for (let j = 0; j < 12; j++)
+      for (let i = 0; i < 12; i++) {
+        const k = j * 12 + i;
+        const q = i * 12 + (11 - j);
+        expect(quarter.flags[k], `cell ${k}`).toBe(plain.flags[q]);
+        expect(quarter.object[k], `cell ${k}`).toBe(plain.object[q]);
+        expect(quarter.height[k]).toBeCloseTo(plain.height[q]!, 6);
+      }
+  });
+
+  it("finds the angle the buildings keep to, and how well they keep to it", async () => {
+    // footprints as a query answers them: squares turned by an angle
+    const square = (cx: number, cy: number, deg: number, r = 2): [number, number][] =>
+      [45, 135, 225, 315].map((d) => [cx + r * Math.cos(((d + deg) * Math.PI) / 180), cy + r * Math.sin(((d + deg) * Math.PI) / 180)]);
+    const query = (fps: [number, number][][]) => ({
+      objectsAt: (x: number, y: number) =>
+        fps.flatMap((fp, index) => {
+          const [xs, ys] = [fp.map((p) => p[0]), fp.map((p) => p[1])];
+          return x >= Math.min(...xs) && x <= Math.max(...xs) && y >= Math.min(...ys) && y <= Math.max(...ys)
+            ? [{ index, group: "building", id: null, x, y, bounds: [0, 0, 0, 0] as [number, number, number, number], footprint: true, base: 0, top: 3 }]
+            : [];
+        }),
+      object: (i: number) => ({ fp: fps[i] }) as never,
+    });
+    const at20 = dominantAngle(query([square(5, 5, 20), square(12, 5, 20 + 90), square(5, 12, 20 - 180)]), [0, 0, 16, 16]);
+    expect(at20.deg).toBeCloseTo(20, 6);
+    expect(at20.coherence).toBeCloseTo(1, 6);
+    expect(dominantAngle(query([square(5, 5, -40)]), [0, 0, 16, 16]).deg).toBeCloseTo(-40, 6);
+    // squares an eighth apart cancel out: no angle to keep to
+    expect(dominantAngle(query([square(5, 5, 0), square(12, 5, 45)]), [0, 0, 16, 16]).coherence).toBeCloseTo(0, 6);
+    expect(dominantAngle(query([]), [0, 0, 16, 16])).toEqual({ deg: 0, coherence: 0 });
+
+    // Manhattan's grid in Midtown: its streets 29° off the world's
+    serveFixtures();
+    const w = await open();
+    const [x, y] = w.query.lonLatToCell(-73.9845, 40.754)!;
+    await w.query.ensure(x - 20, y - 20, x + 20, y + 20);
+    const midtown = dominantAngle(w.query, [x - 8, y - 8, x + 8, y + 8]);
+    expect(midtown.deg).toBeGreaterThan(26);
+    expect(midtown.deg).toBeLessThan(32);
+    expect(midtown.coherence).toBeGreaterThan(0.5);
+  });
+});
+

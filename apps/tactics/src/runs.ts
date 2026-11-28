@@ -80,8 +80,8 @@ export function reward(o: { held: boolean; roundsHeld: number; rounds: number; b
   return { reputation: o.roundsHeld + (o.held ? 2 : 0) + BONUS_REPUTATION * bonuses, cores: o.held && o.roundsHeld === o.rounds ? 1 : 0 };
 }
 
-/** Pick a squad among those unlocked; the locked ones shown with what unlocks them. */
-export function pickSquad(ui: HTMLElement, profile: Profile): Promise<Squad> {
+/** Pick a squad among those unlocked; the locked ones shown with what unlocks them. Resolves null if Back is clicked. */
+export function pickSquad(ui: HTMLElement, profile: Profile, back = false): Promise<Squad | null> {
   const el = document.createElement("div");
   el.className = "screen";
   const rig = (r: Squad["rigs"][number]) =>
@@ -100,11 +100,17 @@ export function pickSquad(ui: HTMLElement, profile: Profile): Promise<Squad> {
       </button>`;
     }).join("")}</div>
     <p class="dim">Blocks held: ${profile.blocksHeld} · operations held: ${profile.operationsHeld} · runs: ${profile.runs}</p>
+    ${back ? `<button data-back>Back</button>` : ""}
   </div>`;
   ui.append(el);
   return new Promise((done) =>
     el.addEventListener("click", (e) => {
-      const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-squad]");
+      const t = e.target as HTMLElement;
+      if (t.closest("[data-back]")) {
+        el.remove();
+        return done(null);
+      }
+      const b = t.closest<HTMLButtonElement>("[data-squad]");
       if (!b || b.disabled) return;
       el.remove();
       done(SQUADS[Number(b.dataset.squad)]!);
@@ -137,7 +143,7 @@ export function depot(ui: HTMLElement, run: Run, title: string, paid: string, se
     const ups = def.upgrades
       .map((u, i) =>
         a.ups.includes(i)
-          ? `<span class="up on">◆ ${u.name}</span>`
+          ? `<button class="up on" data-unup="${where}:${i}" title="Remove core (refunds ◆ 1)">◆ ${u.name}</button>`
           : `<button class="up" data-up="${where}:${i}" ${run.cores > 0 ? "" : "disabled"} title="Power with a core">◇ ${u.name}</button>`,
       )
       .join("");
@@ -168,7 +174,7 @@ export function depot(ui: HTMLElement, run: Run, title: string, paid: string, se
           return `<div class="weapon-card" title="${def.about}"><b>${def.weapon.name}</b><small>${weaponShort(def.weapon)}</small><button data-buy="${id}" ${run.reputation >= def.cost ? "" : "disabled"}>Buy ★ ${def.cost}</button></div>`;
         })
         .join("")}<div class="weapon-card"><b>Core</b><small>powers an upgrade</small><button data-core ${run.reputation >= CORE_COST ? "" : "disabled"}>Buy ★ ${CORE_COST}</button></div></div>
-      <p class="dim">Click a weapon to take it, then a slot to put it in (or the store). Every rig can evacuate besides.</p>
+      <p class="dim">Click a weapon to take it, then a slot to put it in (or the store). Click a ◆ upgrade to take its core back. Every rig can evacuate besides.</p>
       <button data-go>${go}</button>
     </div>`;
   };
@@ -185,6 +191,7 @@ export function depot(ui: HTMLElement, run: Run, title: string, paid: string, se
       const t = e.target as HTMLElement;
       const buy = t.closest<HTMLElement>("[data-buy]")?.dataset.buy as WeaponId | undefined;
       const up = t.closest<HTMLElement>("[data-up]")?.dataset.up;
+      const unup = t.closest<HTMLElement>("[data-unup]")?.dataset.unup;
       const hold = t.closest<HTMLElement>("[data-hold]")?.dataset.hold;
       if (t.closest("[data-go]")) {
         el.remove();
@@ -200,9 +207,17 @@ export function depot(ui: HTMLElement, run: Run, title: string, paid: string, se
       } else if (up) {
         const [where, i] = [up.slice(0, up.lastIndexOf(":")), Number(up.slice(up.lastIndexOf(":") + 1))];
         const a = slotAt(where).get();
-        if (a && run.cores > 0) {
+        if (a && run.cores > 0 && !a.ups.includes(i)) {
           a.ups.push(i);
           run.cores--;
+        }
+      } else if (unup) {
+        const [where, i] = [unup.slice(0, unup.lastIndexOf(":")), Number(unup.slice(unup.lastIndexOf(":") + 1))];
+        const a = slotAt(where).get();
+        const at = a ? a.ups.indexOf(i) : -1;
+        if (a && at >= 0) {
+          a.ups.splice(at, 1);
+          run.cores++;
         }
       } else if (hold) {
         if (!held) {

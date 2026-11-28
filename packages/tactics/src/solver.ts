@@ -9,6 +9,7 @@ import {
   SQUAD,
   act,
   arriving,
+  canLand,
   cloneCombat,
   endRound,
   hashCombat,
@@ -285,8 +286,8 @@ export interface FightResult {
   complete: boolean;
 }
 
-/** Invaders standing, or still to arrive. */
-const invadersLeft = (c: Combat) => c.roster.some((_, u) => teamOf(c, u) === INVADERS && c.hp[u]! > 0) || c.schedule.slice(c.round).some((r) => r.length > 0);
+/** Invaders standing, or still to arrive where they can land. */
+const invadersLeft = (c: Combat) => c.roster.some((_, u) => teamOf(c, u) === INVADERS && c.hp[u]! > 0) || c.schedule.slice(c.round).some((r) => r.some((x) => canLand(c, x.at)));
 
 /**
  * Search a fight over its rounds (D-152): every perfect turn of this round,

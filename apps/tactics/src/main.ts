@@ -4,8 +4,8 @@ import { cityPlugin as newYork } from "@pixelworlds/city-nyc";
 import { cityPlugin as paris } from "@pixelworlds/city-paris";
 import { cityPlugin as sanFrancisco } from "@pixelworlds/city-sf";
 import { cityPlugin as tokyo } from "@pixelworlds/city-tokyo";
-import { cameraController, createWorldView, type WorldView } from "@pixelworlds/engine";
-import { Boards, type Board } from "@pixelworlds/engine/boards";
+import { STEEP_PROJECTION, cameraController, createWorldView, yawProjection, type WorldView } from "@pixelworlds/engine";
+import { Boards, boardBounds, dominantAngle, toWorld, type Board, type BoardSpec } from "@pixelworlds/engine/boards";
 import { OVERRUN, SQUAD, SQUADS, arenaFromBoard, cloneCombat, rooftop, teamOf, toWire, fromWire, type Combat, type Loadout, type Puzzle, type Squad, type Threat } from "@pixelworlds/tactics";
 import { Brain } from "./brain";
 import { loadRoutes } from "@pixelworlds/sim";
@@ -54,6 +54,25 @@ const RETRY_MAKE_MS = 15000;
 /** The surveyed boards by world (tools/survey-boards.mjs). */
 const POOLS = import("../survey/boards.json").then((m) => m.default as unknown as Record<string, Block[]>);
 const middle = (b: Block) => ({ x: b.x0 + (SIZE * b.cell) / 2, y: b.y0 + (SIZE * b.cell) / 2 });
+/**
+ * A board turned to its streets (D-205): its buildings' angle where they keep to one this well (`dominantAngle`'s coherence),
+ * and it's at least this far (degrees) from the world's grid; to the whole degree, so the boards of a district share their tiles.
+ */
+const COHERENT = 0.5;
+const LEAST_TURN = 2;
+
+/** A block's board: turned to the angle its buildings keep to (D-205), the ground under it loaded. */
+async function boardSpec(view: WorldView, b: Block): Promise<BoardSpec> {
+  const spec = { x0: b.x0, y0: b.y0, w: SIZE, h: SIZE, cell: b.cell };
+  const area = [b.x0, b.y0, b.x0 + SIZE * b.cell, b.y0 + SIZE * b.cell] as const;
+  await view.query.ensure(area[0] - 2, area[1] - 2, area[2] + 2, area[3] + 2);
+  const turn = dominantAngle(view.query, area);
+  const angle = Math.round(turn.deg);
+  return turn.coherence >= COHERENT && Math.abs(turn.deg) >= LEAST_TURN && angle ? { ...spec, angle } : spec;
+}
+
+/** The fight's view at its board's angle, turned so the board lies along the screen's diagonals; the city's (no board) as it was. */
+const turnTo = (view: WorldView, board: Board | null) => view.setProjection(board?.angle ? yawProjection(STEEP_PROJECTION, -board.angle) : "steep");
 
 const ui = document.getElementById("ui")!;
 const labels = document.getElementById("labels")!;
@@ -84,21 +103,31 @@ function note(html: string): { set(html: string): void; close(): void } {
 }
 
 /** The title, and the city chosen; or the run kept from before a reload (D-188), continued. */
-async function title(pools: Record<string, Block[]>, kept: SavedRun | null): Promise<{ city: City; resume: SavedRun | null }> {
+async function title(pools: Record<string, Block[]>, kept: SavedRun | null, skipTitle = false): Promise<{ city: City; resume: SavedRun | null }> {
   const keptCity = kept && CITIES.find((c) => c.world === kept.world);
-  const go0 = await screen(
-    `<h1>Hold the Block</h1>
-     <p>Invaders are landing in the cities. Your squad of three rigs holds one block at a time while the front spreads through the city's districts; between blocks, the depot arms it with what the blocks held have earned. Defend a city alone, or with other squads.</p>
-     <p>Every invader shows where it will strike before you move. Push them, drown them, drop them off roofs, bring towers down on them: whatever keeps the people in the buildings alive.</p>
-     <button data-go="start">Start</button>${keptCity ? `<button data-go="continue">Continue in ${keptCity.name}: wave ${kept!.front?.wave ?? 1} of ${kept!.front?.waves ?? 4}</button>` : ""}`,
-    "title",
-  );
-  if (go0 === "continue" && keptCity) return { city: keptCity, resume: kept };
-  const go = await screen(
-    `<h2>Choose a city</h2>
-     <div class="cities">${CITIES.map((c, i) => `<button data-go="${i}"><b>${c.name}</b><span>${pools[c.world]?.length ?? 0} surveyed blocks to defend</span></button>`).join("")}</div>`,
-  );
-  return { city: CITIES[Number(go)]!, resume: null };
+  let showTitle = !skipTitle;
+  for (;;) {
+    if (showTitle) {
+      const go0 = await screen(
+        `<h1>Hold the Block</h1>
+         <p>Invaders are landing in the cities. Your squad of three rigs holds one block at a time while the front spreads through the city's districts; between blocks, the depot arms it with what the blocks held have earned. Defend a city alone, or with other squads.</p>
+         <p>Every invader shows where it will strike before you move. Push them, drown them, drop them off roofs, bring towers down on them: whatever keeps the people in the buildings alive.</p>
+         <button data-go="start">Start</button>${keptCity ? `<button data-go="continue">Continue in ${keptCity.name}: wave ${kept!.front?.wave ?? 1} of ${kept!.front?.waves ?? 4}</button>` : ""}`,
+        "title",
+      );
+      if (go0 === "continue" && keptCity) return { city: keptCity, resume: kept };
+    }
+    const go = await screen(
+      `<h2>Choose a city</h2>
+       <div class="cities">${CITIES.map((c, i) => `<button data-go="${i}"><b>${c.name}</b><span>${pools[c.world]?.length ?? 0} surveyed blocks to defend</span></button>`).join("")}</div>
+       <p><button data-go="back">Back</button></p>`,
+    );
+    if (go === "back") {
+      showTitle = true;
+      continue;
+    }
+    return { city: CITIES[Number(go)]!, resume: null };
+  }
 }
 
 async function openCity(city: City): Promise<WorldView> {
@@ -133,7 +162,7 @@ async function fightOn(
   progress: (tried: number) => void,
 ): Promise<{ board: Board; puzzle: Puzzle } | null> {
   const mpc = view.world.manifest.scale.metersPerCell;
-  const board = await boards.add({ x0: block.x0, y0: block.y0, w: SIZE, h: SIZE, cell: block.cell });
+  const board = await boards.add(await boardSpec(view, block));
   const flat = arenaFromBoard(board, view.query, view.world.manifest.surfaces, { metersPerCell: mpc });
   const arena = block.floor === undefined ? flat : rooftop(flat, block.floor);
   const puzzle = await brain.generate(arena, { seed, timeMs, attempts: 400, rounds: ROUNDS, arrivals: 1, squad, objectives: 2 }, progress);
@@ -218,9 +247,10 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
   // the city from above (D-158): the front on it (D-179), and the board being fought
   const cityMap = new CityMap(ui, view, opts.board ? [{ name: opts.board.name, ...middle(opts.board) }] : [], () => {
     if (!board) return null;
-    const x0 = board.origin[0];
-    const y0 = board.origin[1];
-    return { x0, y0, x1: x0 + board.w * board.cell, y1: y0 + board.h * board.cell };
+    const [x0, y0, x1, y1] = boardBounds(board);
+    const b = board;
+    // a board turned to its streets (D-205): its outline turned on the map, north up
+    return { x0, y0, x1, y1, corners: [[0, 0], [b.w, 0], [b.w, b.h], [0, b.h]].map(([x, y]) => toWorld(b, { x: x!, y: y! })) };
   });
   // the city's roads under its map, drawn at once while the tiles from above bake
   void loadRoutes(view.world.url, view.world.manifest).then((r) => cityMap.setRoads(r), () => {});
@@ -339,6 +369,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
     n.close();
     if (!found) return null;
     board = found.board;
+    turnTo(view, board);
     const puzzle = armedNow(found.puzzle, run);
     for (;;) {
       fight = new Fight({ view, board, puzzle, brain, ui, labels, title: `${city.name} · ${site.name}`, rounds: ROUNDS, resets: RESETS, hints: HINTS });
@@ -358,6 +389,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
       if (go === "next") {
         boards.remove(board);
         board = null;
+        turnTo(view, null);
         played.push({ site, outcome: o, ...(where ? { where } : {}) });
         run.reputation += pay.reputation;
         run.cores += pay.cores;
@@ -418,7 +450,8 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
       if (found) boards.remove(found.board);
       return null;
     }
-    board = found?.board ?? (await boards.add({ x0: site.x0, y0: site.y0, w: SIZE, h: SIZE, cell: site.cell }));
+    board = found?.board ?? (await boards.add(await boardSpec(view, site)));
+    turnTo(view, board);
     fight = new Fight({
       view,
       board,
@@ -451,6 +484,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
     fight = null;
     boards.remove(board);
     board = null;
+    turnTo(view, null);
     const pay = reward(o);
     await screen(
       `<h2>${o.held ? "Finale held" : o.squadDown ? "Squads down" : "Finale lost"}</h2>
@@ -552,7 +586,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
 }
 
 /** Playing with other squads: a name, and a room opened (its code) or the one in the link joined. */
-function together(room: string | null): Promise<{ room: string; name: string } | null> {
+function together(room: string | null, back = false): Promise<{ room: string; name: string } | "back" | null> {
   const KEY = "pixelworld.tactics.name";
   let name = "";
   try {
@@ -568,12 +602,17 @@ function together(room: string | null): Promise<{ room: string; name: string } |
     <p><label>Your name <input name="crew" maxlength="20" value="${name.replace(/"/g, "")}" placeholder="Your name"></label></p>
     <button data-go="go">${room ? "Join" : "Open a room"}</button>
     ${room ? "" : `<button data-go="alone">Play alone instead</button>`}
+    ${back ? `<button data-go="back">Back</button>` : ""}
   </div>`;
   ui.append(el);
   return new Promise((done) =>
     el.addEventListener("click", (e) => {
       const go = (e.target as HTMLElement).closest<HTMLElement>("[data-go]")?.dataset.go;
       if (!go) return;
+      if (go === "back") {
+        el.remove();
+        return done("back");
+      }
       const typed = el.querySelector<HTMLInputElement>("input")!.value.trim() || "A squad";
       try {
         localStorage.setItem(KEY, typed);
@@ -593,35 +632,84 @@ async function main() {
   const kept = saved && pools[saved.world]?.length === saved.boards ? saved : null;
   const i = params.get("city");
   const linked = params.get("room");
-  // a link to the room the kept run is in: rejoined as it was; alone, the title offers to continue it
-  const start = i !== null && CITIES[Number(i)] ? { city: CITIES[Number(i)]!, resume: kept && linked && kept.room === linked ? kept : null } : await title(pools, kept && !kept.room ? kept : null);
-  const city = start.city;
-  const resume = start.resume?.world === city.world ? start.resume : null;
-  const pool = pools[city.world] ?? [];
-  // one board given in the address (the gallery's link), else the city's front: alone, or in the room the link names
-  const at = params.get("board")?.split(",").map(Number);
-  const given = at && pool.find((b) => b.x0 === at[0] && b.y0 === at[1] && b.cell === at[2]);
-  const board = at ? given || { name: "The surveyed board", zone: -1, x0: at[0]!, y0: at[1]!, cell: at[2] ?? 2, score: 0 } : undefined;
-  const coop = board
-    ? null
-    : resume
-      ? resume.room && { room: resume.room, name: resume.name }
-      : linked
-        ? await together(linked)
-        : i === null && (await screen(`<h2>${city.name}</h2><p>Defend the city alone, or with other squads, each fighting its own blocks while the city's front is everyone's.</p><button data-go="alone">Alone</button><button data-go="together">With other squads</button>`)) === "together"
-          ? await together(null)
-          : null;
-  if (coop) history.replaceState(null, "", `?${new URLSearchParams({ city: String(CITIES.indexOf(city)), room: coop.room })}`);
-  // a squad given in the address (`squad=1`) skips the choosing, as `city=` does; a resumed run keeps its own
   const sq = params.get("squad");
   const profile = loadProfile();
-  const squad = resume
-    ? (SQUADS.find((s) => s.id === resume.squad) ?? SQUADS[0]!)
-    : sq !== null && SQUADS[Number(sq)] && isUnlocked(profile, SQUADS[Number(sq)]!)
-      ? SQUADS[Number(sq)]!
-      : sq !== null
-        ? SQUADS[0]!
-        : await pickSquad(ui, profile);
+  const at = params.get("board")?.split(",").map(Number);
+
+  // deep-linked city (`?city=`) skips title/city/mode; interactive flow allows stepping Back between City -> Mode -> Squad
+  const hasCity = i !== null && !!CITIES[Number(i)];
+  let city: City;
+  let resume: SavedRun | null = null;
+  let coop: { room: string; name: string } | null;
+  let squad: Squad;
+  let board: Block | undefined;
+
+  if (hasCity) {
+    city = CITIES[Number(i)]!;
+    resume = kept && linked && kept.room === linked && kept.world === city.world ? kept : null;
+    const pool = pools[city.world] ?? [];
+    const given = at && pool.find((b) => b.x0 === at[0] && b.y0 === at[1] && b.cell === at[2]);
+    board = at ? given || { name: "The surveyed board", zone: -1, x0: at[0]!, y0: at[1]!, cell: at[2] ?? 2, score: 0 } : undefined;
+    const joined = board ? null : resume ? (resume.room ? { room: resume.room, name: resume.name } : null) : linked ? await together(linked) : null;
+    coop = joined === "back" ? null : joined;
+    squad = resume
+      ? (SQUADS.find((s) => s.id === resume!.squad) ?? SQUADS[0]!)
+      : sq !== null && SQUADS[Number(sq)] && isUnlocked(profile, SQUADS[Number(sq)]!)
+        ? SQUADS[Number(sq)]!
+        : sq !== null
+          ? SQUADS[0]!
+          : (await pickSquad(ui, profile, false))!;
+  } else {
+    let skipTitle = false;
+    setup: for (;;) {
+      const start = await title(pools, kept && !kept.room ? kept : null, skipTitle);
+      skipTitle = true;
+      city = start.city;
+      resume = start.resume?.world === city.world ? start.resume : null;
+      const pool = pools[city.world] ?? [];
+      const given = at && pool.find((b) => b.x0 === at[0] && b.y0 === at[1] && b.cell === at[2]);
+      board = at ? given || { name: "The surveyed board", zone: -1, x0: at[0]!, y0: at[1]!, cell: at[2] ?? 2, score: 0 } : undefined;
+      if (resume) {
+        coop = resume.room ? { room: resume.room, name: resume.name } : null;
+        squad = SQUADS.find((s) => s.id === resume!.squad) ?? SQUADS[0]!;
+        break;
+      }
+      for (;;) {
+        if (board) coop = null;
+        else if (linked) {
+          const joined = await together(linked, true);
+          if (joined === "back") continue setup;
+          coop = joined;
+        } else {
+          const mode = await screen(
+            `<h2>${city.name}</h2>
+             <p>Defend the city alone, or with other squads, each fighting its own blocks while the city's front is everyone's.</p>
+             <button data-go="alone">Alone</button><button data-go="together">With other squads</button><button data-go="back">Back</button>`,
+          );
+          if (mode === "back") continue setup;
+          if (mode === "together") {
+            const joined = await together(null, true);
+            if (joined === "back") continue;
+            coop = joined;
+          } else coop = null;
+        }
+        const picked =
+          sq !== null && SQUADS[Number(sq)] && isUnlocked(profile, SQUADS[Number(sq)]!)
+            ? SQUADS[Number(sq)]!
+            : sq !== null
+              ? SQUADS[0]!
+              : await pickSquad(ui, profile, true);
+        if (!picked) {
+          if (board) continue setup;
+          continue;
+        }
+        squad = picked;
+        break setup;
+      }
+    }
+  }
+  const pool = pools[city.world] ?? [];
+  if (coop) history.replaceState(null, "", `?${new URLSearchParams({ city: String(CITIES.indexOf(city)), room: coop.room })}`);
   await operation(city, squad, pool, { board, ...(coop || {}), ...(resume ? { resume } : {}) });
 }
 

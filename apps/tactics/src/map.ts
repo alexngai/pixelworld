@@ -1,5 +1,5 @@
 import type { FireLine } from "./glass";
-import { A_CHASM, A_WATER, DIRS, FIGHTERS, FIRE_ASH, isBurning, INVADERS, riseAt, SQUAD, teamOf, type Arrow, type Combat, type Mark } from "@pixelworlds/tactics";
+import { A_CHASM, A_WATER, DIRS, FIGHTERS, FIRE_ASH, arriving, isBurning, INVADERS, riseAt, SQUAD, teamOf, type Arrow, type Combat, type Mark } from "@pixelworlds/tactics";
 
 /**
  * The board from above (D-154, D-155): the city baked straight down
@@ -30,7 +30,7 @@ export interface MapState {
 }
 
 const FILL: Partial<Record<Mark["kind"], string>> = { move: "rgba(89,195,106,0.45)", attack: "rgba(242,193,78,0.55)", danger: "rgba(229,72,77,0.42)", info: "rgba(242,193,78,0.22)" };
-const ARROW: Record<string, string> = { attack: "#ff7a6b", move: "#8fe39a", info: "#ffd166" };
+const ARROW: Record<string, string> = { attack: "#ff7a6b", move: "#96d2ff", info: "#ffd166" };
 const PAD = 6;
 
 /**
@@ -432,7 +432,7 @@ export class TacticalMap {
     }
     g.textAlign = "center";
     g.textBaseline = "middle";
-    for (const { at: k } of c.schedule[c.round] ?? []) {
+    for (const { at: k } of arriving(c)) {
       const r = this.cellRect(k);
       g.fillStyle = "#ffd166";
       g.font = font(cs * 0.6);

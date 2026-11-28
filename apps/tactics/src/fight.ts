@@ -1,5 +1,5 @@
-import { veilLayer, type Entity, type Rotation, type VeilLayer, type WorldView } from "@pixelworlds/engine";
-import { boardCellAt, toWorld, type Board } from "@pixelworlds/engine/boards";
+import { cameraRay, veilLayer, type Entity, type Rotation, type VeilLayer, type WorldView } from "@pixelworlds/engine";
+import { boardBounds, boardCellAt, toBoard, toWorld, type Board } from "@pixelworlds/engine/boards";
 import {
   A_BURNS,
   A_WATER,
@@ -12,6 +12,7 @@ import {
   SQUAD,
   aimOf,
   arriving,
+  canLand,
   cloneCombat,
   endRound,
   entityModel,
@@ -175,19 +176,19 @@ interface Side {
   hiddenRest: Uint8Array;
   key: string;
 }
-const angle = (dir: number) => Math.atan2(DIRS[dir]![1], DIRS[dir]![0]);
-const pips = (hp: number, max: number) => "■".repeat(Math.max(0, hp)) + "□".repeat(Math.max(0, max - hp));
+/** A board direction's heading in the world (none: the board's east), turned with the board (D-205). */
+const heading = (b: Board, dir = -1) => (dir < 0 ? 0 : Math.atan2(DIRS[dir]![1], DIRS[dir]![0])) + ((b.angle ?? 0) * Math.PI) / 180;
+const pips = (hp: number, max: number) => [...Array(Math.max(0, hp)).fill("■"), ...Array(Math.max(0, max - hp)).fill("□")].join("\u2009");
 
-/** Steps a view ray rises a world cell across each way toward the camera: two in the 2:1 view, three in the higher one (D-195). */
+/** Steps a view ray rises toward the camera over `towardCamera`'s way: two in the 2:1 view, three in the higher one (D-195), at any yaw (D-205). */
 export function rayRise(view: WorldView): number {
-  const p = view.camera.projection;
-  return (p.y[0] + p.y[1]) / -p.y[2];
+  return cameraRay(view.camera.projection)[2];
 }
 
-/** Which way the camera is from a side of the view, over the ground: a world cell across each way lands straight below on screen (in any projection, D-195). */
+/** Which way the camera is from a side of the view, over the ground (world cells): a world cell across each way in an unturned view, turned with its yaw (D-205). */
 export function towardCamera(view: WorldView, r: number): readonly [number, number] {
-  const [gx, gy] = view.camera.screenDirToGrid(0, 1, r as Rotation);
-  return [Math.sign(gx) || 1, Math.sign(gy) || 1] as const;
+  const [gx, gy] = cameraRay(view.camera.projection, r as Rotation);
+  return [gx, gy] as const;
 }
 
 export class Fight {
@@ -225,7 +226,11 @@ export class Fight {
   private outlook: Outlook | "checking" = "checking";
   private outlookToken = 0;
   private assist = true;
-  private hint: Arrow[] = [];
+  /** Active hint steps for this turn: kept until each rig acts (or reset / turn end) so steps 2–3 stay readable. */
+  private hintSteps: { unit: number; arrows: Arrow[]; word: string }[] = [];
+  private hintArrows(): Arrow[] {
+    return this.hintSteps.filter((s) => !this.acted.has(s.unit)).flatMap((s) => s.arrows);
+  }
   /** The board's cells over the city view (D-156), and the cell under the pointer. */
   private readonly glass: BoardGlass;
   /** What the looked-at cell holds, said beside it, and that cell. */
@@ -370,12 +375,13 @@ export class Fight {
   private refreshArt(): void {
     const token = ++this.artToken;
     const a = this.c.arena;
-    const p0 = toWorld(this.board, { x: 0, y: 0 });
-    const p1 = toWorld(this.board, { x: a.w, y: a.h });
+    const b = this.board;
+    const [x0, y0] = b.origin;
     // one art px a map px on the small map (the large one shows it at exactly twice), D-163
-    const px = Math.max(4, Math.round((TacticalMap.SMALL * (window.devicePixelRatio || 1)) / this.board.cell));
-    // short shadows from a high sun (D-164): the taller a building, the further its shadow, without burying the streets
-    void this.view.bakeTopDown(Math.min(p0.x, p1.x), Math.min(p0.y, p1.y), Math.max(p0.x, p1.x), Math.max(p0.y, p1.y), { px, shadows: true, sun: TOP_SUN }).then((img) => {
+    const px = Math.max(4, Math.round((TacticalMap.SMALL * (window.devicePixelRatio || 1)) / b.cell));
+    // short shadows from a high sun (D-164): the taller a building, the further its shadow, without burying the streets;
+    // a board turned to its streets baked along it (D-205)
+    void this.view.bakeTopDown(x0, y0, x0 + a.w * b.cell, y0 + a.h * b.cell, { px, shadows: true, sun: TOP_SUN, ...(b.angle ? { angle: b.angle } : {}) }).then((img) => {
       if (img && token === this.artToken && this.phase !== "over") this.map.setArt(img.rgba, img.width, img.height);
     });
   }
@@ -452,6 +458,8 @@ export class Fight {
     this.stepV = [ai[1], aj[1]];
     // this side's cuts were sent with the others' when the fight began: only the outlines and hidden cells change
     this.updateCuts();
+    // refresh panel directional arrows (↗/↘/↙/↖) when the camera rotates
+    if (this.hud.childElementCount) this.panels();
   }
 
 
@@ -654,28 +662,34 @@ export class Fight {
 
   /** Under a rooftop board's roofs: the board and a cell round it, nothing from two cells out, where the veil around it lies (D-198). */
   private veilUnder(): void {
-    const [x0, y0, w, h] = this.aroundBoard();
-    const values = new Uint8Array(w * h);
-    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) values[y * w + x] = 255;
-    this.under!.set({ x0, y0, w, h }, values);
+    const [x0, y0, w, h, near] = this.aroundBoard();
+    this.under!.set({ x0, y0, w, h }, near.map((n) => (n ? 255 : 0)));
   }
 
-  /** The board's world cells and two more each way: x0, y0, width, height. */
-  private aroundBoard(): [number, number, number, number] {
-    const a = this.c.arena;
-    const p0 = toWorld(this.board, { x: 0, y: 0 });
-    const p1 = toWorld(this.board, { x: a.w, y: a.h });
-    const [x0, y0] = [Math.floor(Math.min(p0.x, p1.x)) - 2, Math.floor(Math.min(p0.y, p1.y)) - 2];
-    const [x1, y1] = [Math.ceil(Math.max(p0.x, p1.x)) + 2, Math.ceil(Math.max(p0.y, p1.y)) + 2];
-    return [x0, y0, x1 - x0, y1 - y0];
+  /**
+   * The world cells round the board, two more each way (x0, y0, width, height), and which of them are the board's or within a
+   * cell of it: their middles at most a world cell off it, along its own axes (a board turned to its streets, D-205).
+   */
+  private aroundBoard(): [number, number, number, number, Uint8Array] {
+    const b = this.board;
+    const [bx0, by0, bx1, by1] = boardBounds(b);
+    const [x0, y0] = [Math.floor(bx0) - 2, Math.floor(by0) - 2];
+    const [x1, y1] = [Math.ceil(bx1) + 2, Math.ceil(by1) + 2];
+    const [w, h] = [x1 - x0, y1 - y0];
+    const near = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const p = toBoard(b, x0 + x + 0.5, y0 + y + 0.5);
+        const off = Math.max(0, -p.x, p.x - b.w, -p.y, p.y - b.h) * b.cell;
+        near[y * w + x] = off <= 1 ? 1 : 0;
+      }
+    return [x0, y0, w, h, near];
   }
 
   /** The veil over the city but the board and a cell round it, thickest from two cells out (D-197). */
   private veilAround(): void {
-    const [x0, y0, w, h] = this.aroundBoard();
-    const values = new Uint8Array(w * h).fill(255);
-    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) values[y * w + x] = 0;
-    this.veil.set({ x0, y0, w, h }, values);
+    const [x0, y0, w, h, near] = this.aroundBoard();
+    this.veil.set({ x0, y0, w, h }, near.map((n) => (n ? 0 : 255)));
   }
 
   // ---------------------------------------------------------------- the world: entities, effects, labels
@@ -693,7 +707,7 @@ export class Fight {
       x: p.x,
       y: p.y,
       h: h ?? standAt(this.c, k),
-      heading: teamOf(this.c, u) === INVADERS && this.c.aim[u]! >= 0 ? angle(this.c.aim[u]!) : 0,
+      heading: heading(this.board, teamOf(this.c, u) === INVADERS ? this.c.aim[u]! : -1),
       // seen through what hides it (D-167): the rigs in the style's colour, the invaders red
       silhouette: true,
       ...(teamOf(this.c, u) === INVADERS ? { silhouetteRamp: this.ramps.red } : {}),
@@ -786,7 +800,7 @@ export class Fight {
       e.visible = c.hp[u]! > 0;
       const p = this.centre(c.pos[u]!);
       e.moveTo(p.x, p.y, standAt(c, c.pos[u]!) + (this.idleDh[u] ?? 0));
-      if (teamOf(c, u) === INVADERS && c.aim[u]! >= 0) e.heading = angle(c.aim[u]!);
+      if (teamOf(c, u) === INVADERS && c.aim[u]! >= 0) e.heading = heading(this.board, c.aim[u]!);
     }
     for (let k = 0; k < c.fire.length; k++) {
       const f = this.fires.get(k);
@@ -877,7 +891,12 @@ export class Fight {
     const box = (l: Label) => [l.sx! - l.w! / 2, l.sy! - l.hgt!, l.sx! + l.w! / 2, l.sy!] as const;
     const meets = (p: readonly number[], q: readonly number[]) => p[0]! < q[2]! && q[0]! < p[2]! && p[1]! < q[3]! && q[1]! < p[3]!;
     const all = [...this.labels.values()].filter((l) => l.sx !== undefined && l.w !== undefined);
-    const placed = all.filter((l) => !l.minor).map(box);
+    const root = this.labelRoot.getBoundingClientRect();
+    const hudBoxes = [...this.hud.children, this.map.el].flatMap((el) => {
+      const r = el.getBoundingClientRect();
+      return r.width && r.height ? [[r.left - root.left, r.top - root.top, r.right - root.left, r.bottom - root.top] as const] : [];
+    });
+    const placed: (readonly number[])[] = [...hudBoxes, ...all.filter((l) => !l.minor).map(box)];
     for (const l of all.filter((l) => l.minor).sort((p, q) => q.sy! - p.sy!)) {
       const b = box(l);
       const hide = placed.some((q) => meets(b, q));
@@ -1233,7 +1252,7 @@ export class Fight {
       // glass outlines on the faint ones only: a solid building needs none
       ghosts: this.ghosts.filter((_, n) => (alphas[n] ?? 1) < 1),
       stump: STUMP_M / c.arena.metersPerStep,
-      arrows: [...this.aims(shown), ...(this.preview?.arrows ?? []), ...this.hint],
+      arrows: [...this.aims(shown), ...(this.preview?.arrows ?? []), ...this.hintArrows()],
       arrivals: arriving(shown).map((x) => x.at),
       flashes: this.flashes,
       shots: this.shots,
@@ -1244,7 +1263,7 @@ export class Fight {
       lines,
     });
     this.inspect(shown, focus);
-    const arrows = [...this.aims(shown), ...(this.preview?.arrows ?? []), ...this.hint];
+    const arrows = [...this.aims(shown), ...(this.preview?.arrows ?? []), ...this.hintArrows()];
     this.map.draw({ state: shown, marks, arrows, acted: this.acted, striking: this.striking, order: this.order(shown), cursor: this.cursor, reach, blocked: this.blockedNow, lines, hits: plan?.hits, hurt: this.preview?.hurt, goals });
 
     // labels: hit points over every unit, the invaders' order, arrivals, what a hovered strike would do
@@ -1274,9 +1293,21 @@ export class Fight {
         const bid = `bld-${id}`;
         keep.add(bid);
         const at = this.middleCell(st.cells);
-        const people = shown.evacuated[id] ? "empty" : `${st.people >= 1000 ? `${(st.people / 1000).toFixed(1)}k` : st.people} people`;
-        const cls = this.preview?.hurt.includes(id) ? "building hurt preview" : st.cells.some((k) => danger.has(k)) ? "building threat" : shown.evacuated[id] ? "building empty" : "building";
-        this.label(bid, at, `${pips(shown.structHp[id]!, st.hp)} ${people} · ${Math.round(riseAt(shown, at))} m`, cls, 8);
+        const people = shown.evacuated[id]
+          ? "empty"
+          : `${st.people >= 1000 ? `${(st.people / 1000).toFixed(1)}k` : st.people} people${shown.evacuating[id] ? " · evacuating" : ""}`;
+        const cls = this.preview?.hurt.includes(id)
+          ? "building hurt preview"
+          : st.cells.some((k) => danger.has(k))
+            ? "building threat"
+            : shown.evacuating[id]
+              ? "building evac"
+              : shown.evacuated[id]
+                ? "building empty"
+                : "building";
+        const m = Math.round(riseAt(shown, at));
+        const height = shown.arena.floor !== undefined ? (m ? `+${m} m` : "floor") : `${m} m`;
+        this.label(bid, at, `${pips(shown.structHp[id]!, st.hp)} ${people} · ${height}`, cls, 8);
       });
     // each cell the invaders will hit (D-194): a badge with the damage, where it lands
     if (plan)
@@ -1366,14 +1397,20 @@ export class Fight {
     const arrivals = arriving(c)
       .map(({ kind }) => `<div class="threat arrive">▼ ${FIGHTERS[kind].name} arrives at the round's end</div>`)
       .join("");
+    const alreadyLost = o.lost > 0.5 || o.rigsDown > 0;
+    const outlookCls = alreadyLost && this.outlook === "fight" ? "round" : this.outlook;
     const outlook = !this.assist
       ? ""
-      : `<div class="outlook ${this.outlook}">${
+      : `<div class="outlook ${outlookCls}">${
           {
             checking: "Outlook: thinking…",
-            fight: "Outlook: the block can be held to the end",
-            round: this.rounds - this.c.round > 1 ? "Outlook: this round can be held, not every round after" : "Outlook: this round can be held",
-            lost: "Outlook: this round can't be held without losses",
+            fight: alreadyLost ? "Outlook: the rest of the fight can be held without further losses" : "Outlook: the block can be held to the end",
+            round: alreadyLost
+              ? "Outlook: this round can be held without further losses"
+              : this.rounds - this.c.round > 1
+                ? "Outlook: this round can be held, not every round after"
+                : "Outlook: this round can be held",
+            lost: alreadyLost ? "Outlook: further losses can't be avoided this round" : "Outlook: this round can't be held without losses",
             unknown: "Outlook: unclear",
           }[this.outlook]
         }</div>`;
@@ -1391,7 +1428,7 @@ export class Fight {
     this.hud.innerHTML = `
       <div class="top"><b>${this.title}</b> · round ${round} of ${this.rounds} · ${Math.round(o.lost)} people lost${outlook}</div>
       ${bonus}
-      <div class="squad">${rigs}<div class="keys">Click a rig, a cell, a target. <kbd>←↑→↓</kbd> cursor · <kbd>Space</kbd> act there · <kbd>Tab</kbd> next rig / weapon · <kbd>X</kbd> hold fire · right-click, <kbd>Esc</kbd> back · <kbd>WASD</kbd>/drag pan · <kbd>Q</kbd>/<kbd>E</kbd> turn · <kbd>1</kbd>–<kbd>6</kbd> zoom · <kbd>M</kbd> larger map · <kbd>C</kbd> the city · <kbd>V</kbd> cutaway always</div></div>
+      <div class="squad">${rigs}<div class="keys">Click a rig, a cell, a target. <kbd>←↑→↓</kbd> cursor · <kbd>Space</kbd> act there · <kbd>Tab</kbd> next rig / weapon · <kbd>X</kbd> hold fire · right-click, <kbd>Esc</kbd> back · <kbd>WASD</kbd>/drag pan · <kbd>Q</kbd>/<kbd>E</kbd> turn · <kbd>1</kbd>–<kbd>6</kbd> zoom · <kbd>M</kbd> larger map · <kbd>C</kbd> the city · <kbd>V</kbd> cutaway ${this.pinned ? "on" : "auto"}</div></div>
       <div class="threats"><div class="head">Invaders strike in order</div>${threats || "<div class=threat>none aiming</div>"}${arrivals}</div>
       <div class="bar">
         <button data-act="end" ${this.phase === "busy" || this.phase === "over" ? "disabled" : ""}>End turn <kbd>Enter</kbd></button>
@@ -1449,9 +1486,9 @@ export class Fight {
     this.weapon = 0;
     this.lift = -1;
     this.phase = "move";
-    this.hint = [];
     this.confirmEnd = false;
-    this.say(`${FIGHTERS[c.roster[u]!].name}: click where it moves (its own cell to stay). Right-click to cancel.`);
+    const stepHint = this.hintSteps.find((s) => s.unit === u && !this.acted.has(s.unit));
+    this.say(`${stepHint ? `Hint: ${stepHint.word} · ` : ""}${FIGHTERS[c.roster[u]!].name}: click where it moves (its own cell to stay). Right-click to cancel.`);
     this.paint();
   }
 
@@ -1467,7 +1504,7 @@ export class Fight {
   private strikePrompt(): string {
     const w = weaponsOf(this.c, this.selected)[this.weapon]!;
     if (w.kind === "hoist") return this.lift >= 0 ? "Click where to set it down." : "Hoist: click the unit beside the crane to lift.";
-    if (w.kind === "evacuate") return "Evacuate: click the building beside it (its people are out by the round's end).";
+    if (w.kind === "evacuate") return "Evacuate: click the building beside it (empties after invaders strike, for later rounds).";
     return `${w.name}: ${weaponWhat(w)}. Point at a target to see what it does, click to strike. Tab for another weapon, X to hold fire, right-click to take the move back.`;
   }
 
@@ -1487,17 +1524,20 @@ export class Fight {
 
   /**
    * How much of each cut building of the fight shows (D-166): all of it,
-   * solid, unless it stands in the way, in front of a unit or of the cell
-   * looked at, where it's faint; the building under the selected unit or the
-   * cell looked at nearly solid, even in the way, so where they are reads.
+   * solid, unless it stands in the way of what's being looked at (the rig in
+   * hand, the invader striking, the cell pointed at), where it's faint; the
+   * building under one of them nearly solid, even in the way, so where they
+   * are reads. Other units it hides show as silhouettes (D-167): fading for
+   * every unit faded nearly every building on a crowded board (D-204).
    */
   private ghostAlphas(c: Combat, focus: number): number[] {
     if (!this.cutting) return [];
     const side = this.side(this.view.camera.rotation);
     const a = c.arena;
     const inWay = new Set<number>();
-    for (let u = 0; u < c.roster.length; u++) if (c.hp[u]! > 0) for (const id of side.blockers[c.pos[u]!] ?? []) inWay.add(id);
-    if (focus >= 0) for (const id of side.blockers[focus] ?? []) inWay.add(id);
+    const looked = [this.selected, this.striking].flatMap((u) => (u >= 0 && c.hp[u]! > 0 ? [c.pos[u]!] : []));
+    if (focus >= 0) looked.push(focus);
+    for (const k of looked) for (const id of side.blockers[k] ?? []) inWay.add(id);
     const lit = new Set<number>();
     for (const u of [this.selected, this.striking]) if (u >= 0 && a.struct[c.pos[u]!]! >= 0) lit.add(a.struct[c.pos[u]!]!);
     if (focus >= 0 && a.struct[focus]! >= 0) lit.add(a.struct[focus]!);
@@ -1572,8 +1612,11 @@ export class Fight {
       const m = Math.round(riseAt(c, k));
       if (c.structHp[sid]! <= 0) lines.push("<b>rubble</b>");
       else {
-        lines.push(`<b>${st.name.replace(/^building\./, "").replace(/\./g, " ")}</b> · ${m} m tall`);
-        lines.push(`${c.evacuated[sid] ? "empty" : `${st.people} people`} · ${c.structHp[sid]} hp${st.topple ? ` · topples ${st.topple} cells` : ""}${st.flammable ? " · burns" : ""}`);
+        const tall = Math.round((standAt(c, k) - a.height[k]!) * a.metersPerStep);
+        const rel = a.floor !== undefined ? ` (${m ? `+${m} m above floor` : "at roof floor"})` : "";
+        lines.push(`<b>${st.name.replace(/^building\./, "").replace(/\./g, " ")}</b> · ${a.floor !== undefined ? tall : m} m tall${rel}`);
+        const pop = c.evacuated[sid] ? "empty" : `${st.people} people${c.evacuating[sid] ? " · evacuating (empty next round)" : ""}`;
+        lines.push(`${pop} · ${c.structHp[sid]} hp${st.topple ? ` · topples ${st.topple} cells` : ""}${st.flammable ? " · burns" : ""}`);
         if (a.floor === undefined) lines.push(m <= 15 ? "rigs can climb onto it" : "too tall for the rigs to climb; crawlers can");
       }
     } else if (a.flags[k]! & A_WATER) lines.push("<b>water</b>: a unit pushed in drowns (not flyers)");
@@ -1715,6 +1758,12 @@ export class Fight {
       const what = st.name.replace(/^building\./, "").replace(/\./g, " ");
       said.push(`${what} ${d.structHp[id]! <= 0 ? "comes down" : `${c.structHp[id]}→${d.structHp[id]} hp`}${people >= 0.5 ? `, ${Math.round(people)} people lost` : ""}`);
     });
+    for (const e of log)
+      if (e.t === "evacuate") {
+        const st = c.arena.structures[e.id]!;
+        const what = st.name.replace(/^building\./, "").replace(/\./g, " ");
+        said.push(`${what} evacuates at round's end (after invaders strike)`);
+      }
     // the round played out from here, the invaders striking where they now aim
     const lostBy = (from: Combat) => {
       const e = cloneCombat(from);
@@ -1842,7 +1891,7 @@ export class Fight {
     this.acted.add(u);
     this.selected = -1;
     this.preview = null;
-    this.hint = [];
+    this.hintSteps = this.hintSteps.filter((st) => st.unit !== u && !this.acted.has(st.unit));
     this.confirmEnd = false;
     this.phase = "busy";
     this.paint();
@@ -1851,14 +1900,15 @@ export class Fight {
       this.phase = "pick";
       this.checkOutlook();
       const left = this.c.roster.some((_, v) => teamOf(this.c, v) === SQUAD && this.c.hp[v]! > 0 && !this.acted.has(v) && (!this.joint || this.joint.mine.has(v)));
-      this.say(this.routed() ? "Every invader down: end the turn to finish the fight." : left ? "Click another rig, or end the turn." : "Every rig has acted: end the turn.");
+      const nextHint = this.hintSteps.length ? ` Next hint: ${this.hintSteps.map((st) => st.word).join(" · ")}.` : "";
+      this.say(this.routed() ? "Every invader down: end the turn to finish the fight." : left ? `Click another rig, or end the turn.${nextHint}` : "Every rig has acted: end the turn.");
       this.paint();
     });
   }
 
-  /** Every invader down and none still to arrive: the next turn's end finishes the fight. */
+  /** Every invader down and none still to arrive where they can land: the next turn's end finishes the fight. */
   private routed(): boolean {
-    return !this.c.roster.some((_, u) => teamOf(this.c, u) === INVADERS && this.c.hp[u]! > 0) && !this.c.schedule.slice(this.c.round).some((r) => r.length);
+    return !this.c.roster.some((_, u) => teamOf(this.c, u) === INVADERS && this.c.hp[u]! > 0) && !this.c.schedule.slice(this.c.round).some((r) => r.some((x) => canLand(this.c, x.at)));
   }
 
   key(k: string): boolean {
@@ -1939,7 +1989,7 @@ export class Fight {
       this.selected = -1;
       this.phase = "pick";
       this.preview = null;
-      this.hint = [];
+      this.hintSteps = [];
       this.sync();
       this.checkOutlook();
       this.say(`The turn taken back (${this.resets} reset${this.resets === 1 ? "" : "s"} left).`);
@@ -1953,17 +2003,18 @@ export class Fight {
       void this.brain.hint(this.c, this.rounds - this.c.round, [...this.acted]).then((h) => {
         if (!h) return this.say("No turn left to play.");
         const d = cloneCombat(this.c);
-        this.hint = [];
+        this.hintSteps = [];
         const words: string[] = [];
         h.plan.forEach((x, n) => {
           const f = FIGHTERS[d.roster[x.unit]!];
           const moved = x.dest !== d.pos[x.unit];
-          if (moved) this.hint.push({ from: this.ij(d.pos[x.unit]!), to: this.ij(x.dest), kind: "move" });
+          const arrows: Arrow[] = [];
+          if (moved) arrows.push({ from: this.ij(d.pos[x.unit]!), to: this.ij(x.dest), kind: "move" });
           moveUnit(d, x.unit, x.dest);
           const t = x.strike ? strikeCell(d, x.unit, x.strike) : -1;
           const w = x.strike ? weaponsOf(d, x.unit)[x.strike.weapon]! : null;
           // a hoist's arrow from the unit lifted to where it's set down (D-203), a strike's from the rig to what it hits
-          if (t >= 0) this.hint.push({ from: this.ij(w!.kind === "hoist" ? t : x.dest), to: this.ij(x.strike?.to ?? t), kind: "info", style: arrowStyle(w!.kind) });
+          if (t >= 0) arrows.push({ from: this.ij(w!.kind === "hoist" ? t : x.dest), to: this.ij(x.strike?.to ?? t), kind: "info", style: arrowStyle(w!.kind) });
           // in words, in order, naming what each strike is at: "2. Crane moves, hoist ↗ the Wrecker" (yours named so)
           let what = "holds fire";
           if (x.strike && w) {
@@ -1971,11 +2022,13 @@ export class Fight {
             const who = v >= 0 ? `${teamOf(d, v) === SQUAD ? "your " : "the "}${FIGHTERS[d.roster[v]!].name.toLowerCase()}` : sid >= 0 ? "the building" : "";
             what = `${w.name} ${this.arrowOf(x.strike.dir)}${who ? ` ${who}` : ""}`;
           }
-          words.push(`${n + 1}. ${f.name}${moved ? " moves," : ""} ${what}`);
+          const word = `${n + 1}. ${f.name}${moved ? " moves," : ""} ${what}`;
+          words.push(word);
+          this.hintSteps.push({ unit: x.unit, arrows, word });
           if (x.strike) strike(d, x.unit, x.strike);
         });
         const holds = { fight: "keeps the whole fight winnable", round: "holds this round (no turn keeps every later round safe)", best: "loses the fewest (no turn loses nobody)" }[h.holds];
-        this.say(`Hint, a turn that ${holds}: ${words.join(" · ")} (green arrows: moves; yellow: strikes).`);
+        this.say(`Hint, a turn that ${holds}: ${words.join(" · ")} (blue arrows: moves; yellow: strikes).`);
         this.paint();
       });
       return true;
@@ -2060,7 +2113,7 @@ export class Fight {
     this.phase = "busy";
     this.selected = -1;
     this.preview = null;
-    this.hint = [];
+    this.hintSteps = [];
     this.say("The invaders strike…");
     this.paint();
     // each invader in turn, so the eye can follow
@@ -2152,7 +2205,7 @@ export class Fight {
 /** What a weapon does, said whole (D-172). */
 export function weaponWhat(w: Weapon): string {
   if (w.kind === "hoist") return "lifts the unit beside it up to 2 cells";
-  if (w.kind === "evacuate") return "empties the building beside it by the round's end";
+  if (w.kind === "evacuate") return "empties the building beside it after invaders strike (safe in later rounds)";
   const where = w.range ? `${w.range[0]}–${w.range[1]} cells` : w.kind === "shot" ? "first thing in line" : w.kind === "charge" ? "drives into the first unit in line" : "next cell";
   return `${w.damage ? `${w.damage} damage` : "no damage"}${w.push ? ", pushes" : ""}, ${where}${w.ignites ? ", sets alight" : ""}${w.douses ? ", douses" : ""}`;
 }
@@ -2162,7 +2215,7 @@ export function weaponShort(w: Weapon): string {
   if (w.kind === "hoist") return "lift ⤴ 2";
   if (w.kind === "evacuate") return "empty a building";
   const where = w.range ? `${w.range[0]}–${w.range[1]}` : w.kind === "shot" ? "line" : w.kind === "charge" ? "charge" : "1";
-  return [w.damage ? "■".repeat(w.damage) : "0", w.push ? "push" : "", `↦ ${where}`, w.ignites ? "fire" : "", w.douses ? "water" : ""].filter(Boolean).join(" · ");
+  return [w.damage ? Array(w.damage).fill("■").join("\u2009") : "0", w.push ? "push" : "", `↦ ${where}`, w.ignites ? "fire" : "", w.douses ? "water" : ""].filter(Boolean).join(" · ");
 }
 
 function manhattan(w: number, p: number, q: number): number {

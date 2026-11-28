@@ -210,6 +210,8 @@ Status values:
 | D-201 | The board made legible: heights on the board, what the rig in hand can't climb, lines of fire, the map showing all of it | Accepted |
 | D-202 | A round held counts the squad's own losses | Accepted |
 | D-203 | Quick fixes from the second playtest: the map's move cells stand out, directions as screen arrows, a hint that names its targets, tooltips kept clear, a seed in board links | Accepted |
+| D-204 | The cutaway fades only what's in the way of what's looked at | Accepted |
+| D-205 | Views at any angle: a fight's board turned to its streets, and its view turned to match | Accepted |
 
 ---
 
@@ -2900,4 +2902,59 @@ The point is more room for visual interest; both halves are wanted.
   - the hint read as above;
   - choosing the wrecker dimmed the map but for its moves, with each rig's initial on it;
   - a cell's tooltip, hovered on the large map, sat beside it, not over it.
+
+### D-204: The cutaway fades only what's in the way of what's looked at (accepted)
+- **Why:** the owner found the board's buildings missing during fights. With a rig chosen, the cutaway (D-167) cuts the board's buildings and draws each again over the cut, solid, unless it's in the way, where it's faint (D-166). "In the way" meant in front of any unit or the cell pointed at. On a Paris board with six units, 7 of its 9 buildings were drawn at 30%, and the board read as empty.
+- **What:** a building is faint only in front of what's being looked at: the rig in hand, the invader striking, the cell pointed at. Other units a building hides already show as silhouettes (D-167). The building under one of them stays nearly solid, as before.
+- **Tested:** on that Paris board with the wrecker chosen, 2 of the 9 buildings are faint (those in front of it and the cursor), and the rest draw solid.
+
+### D-205: Views at any angle: a fight's board turned to its streets, and its view turned to match (accepted)
+- **Why:** a fight's board was cut along the world's grid, and the view turned only by quarter turns. Where streets run at an angle, as Manhattan's do at about 29°, the buildings sat diagonally across the board's cells and across the screen. The owner chose to let the camera turn to any angle at run time over turning the data. A prototype in the web viewer (`?yaw=`) showed tiles, the cache, fog, picking and hero paint already work with a turned projection.
+- **What:**
+  - **A turned projection:** `yawProjection(base, deg)` turns a projection's rows about the vertical: the world is turned `deg` (x toward y) before `base` lays it out, after the quarter turn. Its rows are rounded to 1/1024, so one angle gives one projection and one set of cached tiles.
+    - `cameraRay(p, r)` gives the way to the camera along a view ray (√2 cells over the ground, (1, 1) unturned) and its rise. The rise is 3 in the higher view at any yaw; the old `rayRise` read 3·cos θ.
+    - `sumUV`, the reveal's nearness, is taken along the turned diagonal rather than u + v.
+  - **A view's projection changed at run time:** `WorldView.setProjection` changes it; a projection used to be fixed for a view's life.
+    - It turns the camera and the tile grid and works out the depth range and cache keys again.
+    - It tells the bake workers, and drops every tile image, entity sprite and lone building. A bake still under way is dropped when it comes back (an epoch in the bake service, the entities and the lone images).
+    - The fight's view is the city's view with another projection. Creating a view per fight (`createWorldView({ replace })`) would have loaded the world and its workers again and destroyed the city's view, its edit log and the boards cut from it, on the way in and out. With one view, a building razed in a fight is razed in the city by its object index, as before.
+  - **Pinholes:** a turned projection's rows aren't whole. At 12.5° a few ground pixels at tile corners showed the background: 1 to 3 in a 1000×700 view of Manhattan, none at −29° or 45°. `yawProjection` marks what it makes (`yaw`), and for those the bake's vertex shaders put every point on a sixteenth of a pixel (a uniform the baker sets). Every other projection bakes as before, the same to the pixel, unturned bakes from above included.
+  - **Headings:** an entity's heading is rounded to the nearest of its own count from the view's yaw, less whole steps of that count, not from east. A unit facing along a turned board faces along the screen's diagonals, with 16 headings, 8 or 4; an effect with one is drawn as given. A view made at a yaw counts so from the start. Traffic counts its headings the same way, and bakes its vehicles again when the projection changes.
+  - **Saved views:** `serialize` records the projection, and `restore` sets it again.
+  - **Boards turned to their streets:**
+    - `BoardSpec.angle` turns a board about its middle. `toWorld`, `toBoard`, `boardCellAt`, `boardCellsUnder`, `boardBounds` and its cells' sampling follow the turn, and `turnOnBoard` puts a point of its frame before the turn in the world. Without an angle, every answer is as before.
+    - `dominantAngle(query, area)` gives the angle the buildings in a rectangle keep to: θ = arg(Σ L·e^{4iφ}) / 4 over their footprints' edges (length L, direction φ), with its coherence |Σ L·e^{4iφ}| / Σ L.
+    - `bakeTopDown(…, { angle })` draws a turned board's map along it.
+  - **The game:**
+    - Each block's board is turned to its buildings' angle, to the whole degree, so the boards of a district share their tiles. It isn't turned where their coherence is under 0.5 or the angle is under 2°.
+    - The fight's view is turned by minus that angle (`yawProjection(STEEP_PROJECTION, −angle)`), so the board is an axis-aligned diamond. It is turned back when the squad moves on.
+    - Q and E still turn it by quarters.
+    - The cutaway, the picking, a unit's shudder and the hidden cells march view rays along `cameraRay`.
+    - The veil, the map's art and the city map's outline of the board follow the board's turn.
+    - Invaders face their aims along the board.
+    - The survey's boards stay unturned.
+- **Tested:**
+  - Unit tests:
+    - Projecting and unprojecting at a yaw round-trip in every rotation.
+    - The ray keeps its screen point and rises 2 or 3.
+    - A board turned 29° about its middle maps its cell centres to its cells and back.
+    - A quarter-turned board samples the plain board's cells, turned.
+    - `dominantAngle` finds turned squares' angle, and gives no coherence for squares an eighth apart. It finds Midtown at 26–32°, with coherence over 0.5.
+    - Entities' headings are rounded from the yaw for 16, 8, 4 and 1 headings, in a view made turned or turned later; traffic bakes again when the projection changes, from its yaw.
+    - The bake service drops a tile asked for before the projection changed.
+  - **Surveyed boards:** Midtown's three boards came to 28.9–29.7°, coherence 0.96–1.0. The Lower East Side board at 536,944 came to −45° (its streets run on the world's diagonals), coherence 0.69. Of Kyoto's first eight, five came to under 2° (not turned) and three to 4.8°, 13.6° and 19.7° (turned, coherence 0.88–0.97).
+  - **In headless Chromium:**
+    - The Manhattan board (536,944, seed 5) and Midtown (308,408) show as aligned diamonds with their buildings along the cells, and the map lies along the board.
+    - A round played out on each with strikes, losses and an arrival, and after a Q turn the board stays a diamond.
+    - Picking every cell's drawn top on the Manhattan board, unturned before: 64 of 64 with the cutaway off and on. Turned: 61–62 of 64. The others pick a rig standing on the cell behind, or a building's roof drawn over the cell's centre, as the picking's rules have it (D-200).
+    - On Midtown, every cell top on screen and not under a panel picked right (39 and 40). The rest are tower roofs above the screen, or under the invaders' list.
+    - A Kyoto board (Pontochō) isn't turned.
+    - Unturned views render the same, pixel for pixel, as before.
+    - A building razed in a turned fight stays razed (`edits`) when the view is turned back.
+- **Not done:**
+  - Phase 2: the art at an angle. Voxels stay on the world's grid, so a turned view's roof edges and facades are jagged. Buildings along a turned board would be voxelised in the view's frame.
+  - The engine's minimap (the web viewer's) still draws a 2:1 diamond, unturned by a yaw.
+  - Start tiles (`tools/prebake.mjs`) don't cover turned views, so the first fight on a new angle bakes its view.
+  - A layer that keeps sprites of its own bakes them again only if it follows `FrameInfo.projection`, as the board overlay and traffic do.
+  - The survey still scores boards unturned.
 
