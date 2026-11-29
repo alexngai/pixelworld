@@ -103,9 +103,13 @@ export function pickSquad(ui: HTMLElement, profile: Profile, back = false): Prom
         ${open ? "" : `<em>${unlockText(s)}</em>`}
       </button>`;
     }).join("")}</div>
-    <p class="dim">■ damage · ↦ reach (cells, line, or charge) · lift ⤴ hoist · hover any weapon for full details</p>
-    <p class="dim">Blocks held: ${profile.blocksHeld} · operations held: ${profile.operationsHeld} · runs: ${profile.runs}</p>
-    ${back ? `<button data-back>Back</button>` : ""}
+    <div class="squad-foot">
+      <div>
+        <p class="dim">■ damage · ↦ reach (cells, line, or charge) · lift ⤴ hoist · hover any weapon for full details</p>
+        <p class="dim">Blocks held: ${profile.blocksHeld} · operations held: ${profile.operationsHeld} · runs: ${profile.runs}</p>
+      </div>
+      ${back ? `<button data-back>Back</button>` : ""}
+    </div>
   </div>`;
   ui.append(el);
   return new Promise((done) =>
