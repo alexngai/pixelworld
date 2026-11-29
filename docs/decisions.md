@@ -2951,8 +2951,13 @@ The point is more room for visual interest; both halves are wanted.
     - A Kyoto board (Pontochō) isn't turned.
     - Unturned views render the same, pixel for pixel, as before.
     - A building razed in a turned fight stays razed (`edits`) when the view is turned back.
+- **Phase 2 (turned-frame voxelisation):**
+  - `ObjectBuildOptions.yaw` (`packages/generators/src/assets.ts`) rotates footprint polygons, courtyards, street-front hints (`hints.front`), and line endpoints into the view's turned frame before `footprintMask`, so angled city streets rasterise axis-aligned with zero staircasing across all city packs and generators.
+  - `meshVoxels` and `meshLines` (`packages/generators/src/voxel.ts`) accept `yaw` (radians) to rotate emitted vertices, normals, and per-column world cell ownership (`"column"`) back into world space.
+  - `Baker` (`packages/bake/src/baker.ts`) rotates the default `SUN_DIR` by `−proj.yaw` when `proj.yaw` is set so turned buildings and entities keep canonical 3-shade lighting from the upper-left of the screen in all four quarter-turns.
+  - `BakeHost` (`packages/engine/src/runtime/bakeHost.ts`) passes `projection.yaw` into `buildObjects` for tiles, lone cutaway ghosts, objects, and rotated top-down areas (`bakeArea`), and clears its mesh cache when the view's yaw changes.
+  - Tested: a +29°-turned rectangular building drops from >200 staircased vertices to a 36-vertex box with exact rotated normals and world coordinates; visually verified on Lower East Side (−45°) and Midtown Manhattan (+29°) with crisp cornices, window rows, cutaway ghosts, 90° `Q` turns, and matching top-down minimaps; all `size-limit` budgets and city pack checks pass.
 - **Not done:**
-  - Phase 2: the art at an angle. Voxels stay on the world's grid, so a turned view's roof edges and facades are jagged. Buildings along a turned board would be voxelised in the view's frame.
   - Start tiles (`tools/prebake.mjs`) don't cover turned views, so the first fight on a new angle bakes its view (D-206 holds the scouting note on `view.ready()` so turned boards don't pop in under the HUD).
   - A layer that keeps sprites of its own bakes them again only if it follows `FrameInfo.projection`, as the board overlay and traffic do.
   - The survey still scores boards unturned.

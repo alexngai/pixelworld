@@ -445,11 +445,20 @@ export class Baker {
           "occlusion will clamp (reduce vertical exaggeration or tile size)",
       );
     const rot = rotationMat2(rotation);
-    const sun = options.sun ? (() => {
-      const [x, y, z] = options.sun;
-      const l = Math.hypot(x, y, z) || 1;
-      return [x / l, y / l, z / l] as const;
-    })() : SUN_DIR;
+    const sun = options.sun
+      ? (() => {
+          const [x, y, z] = options.sun;
+          const l = Math.hypot(x, y, z) || 1;
+          return [x / l, y / l, z / l] as const;
+        })()
+      : proj.yaw
+        ? (() => {
+            // keep light from upper-left of the turned screen so rotated buildings keep canonical 3-shade faces (D-205 Phase 2)
+            const t = (proj.yaw * Math.PI) / 180;
+            const [c, s] = [Math.cos(t), Math.sin(t)];
+            return [SUN_DIR[0] * c + SUN_DIR[1] * s, -SUN_DIR[0] * s + SUN_DIR[1] * c, SUN_DIR[2]] as const;
+          })()
+        : SUN_DIR;
     const basis = lightBasis(sun);
     const draws = [...scene.meshes.map((m) => this.upload(m)), ...scene.batches.map((b) => this.uploadBatch(b))];
     const fields = scene.fields ?? [];

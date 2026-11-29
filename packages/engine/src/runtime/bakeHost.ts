@@ -51,9 +51,15 @@ export class BakeHost {
           for (const m of this.meshCache.values()) this.baker.releaseScene(m);
           this.meshCache.clear();
           break;
-        case "projection":
+        case "projection": {
+          const prev = this.yaw();
           if (this.init) this.init = { ...this.init, projection: msg.projection };
+          if (this.yaw() !== prev) {
+            for (const m of this.meshCache.values()) this.baker.releaseScene(m);
+            this.meshCache.clear();
+          }
           break;
+        }
         case "bakeTile":
           this.bakeTile(msg);
           break;
@@ -64,6 +70,7 @@ export class BakeHost {
           const objects = this.init?.objects;
           if (!objects) throw new Error("bakeObjects needs a world with objects");
           const voxel = objectVoxelScale(this.init?.renderScale ?? 1);
+          const yaw = this.yaw();
           const built = buildObjects(msg.instances, {
             catalog: objects.catalog,
             rampIds: new Map(objects.rampIds),
@@ -73,6 +80,7 @@ export class BakeHost {
             variants: objects.variants,
             heightAt: (x, y) => grid.surfaceHeightAt(x - slice.x0, y - slice.y0),
             texels: true,
+            ...(yaw ? { yaw } : {}),
           });
           const scene = { meshes: [built.merged, built.lines], batches: built.batches };
           const meshMs = performance.now() - t0;
@@ -182,7 +190,13 @@ export class BakeHost {
   }
 
   /** A slice's scene, in render units: its terrain, and its placed objects but those removed (none: no objects). */
-  private buildScene(init: InitMessage, slice: TerrainSlice, owned: { x0: number; y0: number; x1: number; y1: number }, removed: readonly number[] | null): BakeScene {
+  private buildScene(
+    init: InitMessage,
+    slice: TerrainSlice,
+    owned: { x0: number; y0: number; x1: number; y1: number },
+    removed: readonly number[] | null,
+    yaw = this.yaw(),
+  ): BakeScene {
     const grid = new TerrainGrid(slice.width, slice.height, { ...slice.layers, micro: slice.micro ?? null });
     const world = { width: init.worldWidth, height: init.worldHeight };
     let scene: BakeScene;
@@ -195,7 +209,7 @@ export class BakeHost {
       scene = { meshes: [terrain], batches: [] };
     }
     if (init.objects && removed) {
-      const objects = this.objectsFor(init.objects, slice, grid, init.renderScale ?? 1, owned, new Set(removed));
+      const objects = this.objectsFor(init.objects, slice, grid, init.renderScale ?? 1, owned, new Set(removed), yaw);
       scene.meshes.push(objects.merged, objects.lines);
       scene.batches.push(...objects.batches);
       this.sceneObjects.set(scene, [objects.merged, objects.lines]);
@@ -222,6 +236,7 @@ export class BakeHost {
     const objects = init.objects;
     const rs = init.renderScale ?? 1;
     const voxel = objectVoxelScale(rs);
+    const yaw = this.yaw();
     const built = buildObjects(
       msg.objects.flatMap((i) => objects.instances[i] ?? []),
       {
@@ -233,6 +248,7 @@ export class BakeHost {
         variants: objects.variants,
         heightAt: (x, y) => grid.surfaceHeightAt(x - slice.x0, y - slice.y0),
         texels: true,
+        ...(yaw ? { yaw } : {}),
       },
     );
     const scene: BakeScene = { meshes: [built.merged, built.lines], batches: built.batches };
@@ -255,12 +271,17 @@ export class BakeHost {
     return p ? { projection: p } : {};
   }
 
+  /** The current view's yaw in degrees (0 when unturned, D-205 Phase 2). */
+  private yaw(): number {
+    return this.init?.projection?.yaw ?? 0;
+  }
+
   /** A rectangle in another projection (D-155): meshed, baked once in rotation 0 and let go. */
   private bakeArea(msg: BakeAreaMessage): void {
     const init = this.init;
     if (!init) throw new Error("bake host not initialised");
     const t0 = performance.now();
-    const scene = this.buildScene(init, msg.slice, msg.owned, msg.removed ?? []);
+    const scene = this.buildScene(init, msg.slice, msg.owned, msg.removed ?? [], msg.projection.yaw ?? 0);
     const meshMs = performance.now() - t0;
     const res = this.baker.bake(scene, 0, msg.owned, { shadows: msg.shadows, projection: msg.projection, ...(msg.sun ? { sun: msg.sun } : {}) });
     this.baker.releaseScene(scene);
@@ -281,6 +302,7 @@ export class BakeHost {
     renderScale: number,
     owned: { x0: number; y0: number; x1: number; y1: number },
     removed: ReadonlySet<number>,
+    yaw = 0,
   ) {
     const sx1 = slice.x0 + slice.width;
     const sy1 = slice.y0 + slice.height;
@@ -314,6 +336,7 @@ export class BakeHost {
       variants: objects.variants,
       heightAt: (x, y) => grid.surfaceHeightAt(x - slice.x0, y - slice.y0), // clamps to the slice
       texels: true, // a facade of windows is one face, its colours texels (about a tenth of the vertices)
+      ...(yaw ? { yaw } : {}),
     });
   }
 
