@@ -84,7 +84,7 @@ export const SQUADS: readonly Squad[] = [
       { kind: "ladder", slots: ["deluge", null] },
       { kind: "dozer", slots: ["blade", null] },
     ],
-    unlock: { blocksHeld: 3 },
+    unlock: { blocksHeld: 2 },
   },
   {
     id: "heavy",

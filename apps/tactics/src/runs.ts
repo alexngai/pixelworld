@@ -62,7 +62,7 @@ export const CORE_COST = 3;
 
 export function newRun(squad: Squad): Run {
   const arm = (id: WeaponId | null): Armed | null => (id ? { id, ups: [] } : null);
-  return { squad, rigs: squad.rigs.map((r) => ({ kind: r.kind, slots: [arm(r.slots[0]), arm(r.slots[1])] })), reputation: 0, cores: 1, store: [] };
+  return { squad, rigs: squad.rigs.map((r) => ({ kind: r.kind, slots: [arm(r.slots[0]), arm(r.slots[1])] })), reputation: 1, cores: 1, store: [] };
 }
 
 /** The squad as the rules take it, a weapon's powered upgrades marked on its name (◆ each). */
@@ -74,10 +74,14 @@ export function loadouts(run: Run): Loadout[] {
   });
 }
 
-/** What a block pays: a point of reputation a round held without loss, two more for the block held; a core when every round was. */
-export function reward(o: { held: boolean; roundsHeld: number; rounds: number; bonuses?: readonly { met: boolean }[] }): { reputation: number; cores: number } {
-  const bonuses = o.held ? (o.bonuses ?? []).filter((b) => b.met).length : 0;
-  return { reputation: o.roundsHeld + (o.held ? 2 : 0) + BONUS_REPUTATION * bonuses, cores: o.held && o.roundsHeld === o.rounds ? 1 : 0 };
+/**
+ * What a block pays: a point of reputation a round held without loss (at least 1 if the squad survives),
+ * two more for the block held, bonus objectives whenever met and the squad survives, and a core for a perfect hold.
+ */
+export function reward(o: { held: boolean; squadDown?: boolean; roundsHeld: number; rounds: number; bonuses?: readonly { met: boolean }[] }): { reputation: number; cores: number } {
+  const bonuses = o.squadDown ? 0 : (o.bonuses ?? []).filter((b) => b.met).length;
+  const base = o.squadDown ? o.roundsHeld : Math.max(1, o.roundsHeld);
+  return { reputation: base + (o.held ? 2 : 0) + BONUS_REPUTATION * bonuses, cores: o.held && o.roundsHeld === o.rounds ? 1 : 0 };
 }
 
 /** Pick a squad among those unlocked; the locked ones shown with what unlocks them. Resolves null if Back is clicked. */
@@ -99,6 +103,7 @@ export function pickSquad(ui: HTMLElement, profile: Profile, back = false): Prom
         ${open ? "" : `<em>${unlockText(s)}</em>`}
       </button>`;
     }).join("")}</div>
+    <p class="dim">■ damage · ↦ reach (cells, line, or charge) · lift ⤴ hoist · hover any weapon for full details</p>
     <p class="dim">Blocks held: ${profile.blocksHeld} · operations held: ${profile.operationsHeld} · runs: ${profile.runs}</p>
     ${back ? `<button data-back>Back</button>` : ""}
   </div>`;

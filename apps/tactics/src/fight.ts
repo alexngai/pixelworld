@@ -53,6 +53,7 @@ import {
 import type { Brain, } from "./brain";
 import { BoardGlass, type FireLine, type Shot } from "./glass";
 import { TacticalMap, mapAxis } from "./map";
+import { sound } from "./sound";
 import type { Outlook } from "./worker";
 
 /**
@@ -303,6 +304,8 @@ export class Fight {
   private confirmEnd = false;
   /** The keyboard's cell (arrows move it, Space acts there), or −1 till a key is pressed. */
   private cursor = -1;
+  /** Quick-reference legend overlay (? button or ? key). */
+  private helpOpen = false;
 
   constructor(s: FightSetup) {
     this.done = new Promise((r) => (this.finish = r));
@@ -992,14 +995,14 @@ export class Fight {
           const f = FIGHTERS[c.roster[e.unit]!];
           if (f.flying) {
             // a flyer glides there over everything
-            steps.push(tween(e.unit, e.from, e.to, Math.min(650, 160 * manhattan(c.arena.w, e.from, e.to)), 1.2, true));
+            steps.push({ ms: 0, start: () => sound.move(true) }, tween(e.unit, e.from, e.to, Math.min(650, 160 * manhattan(c.arena.w, e.from, e.to)), 1.2, true));
             break;
           }
           // cell by cell along its path, a hop each; roof to roof, a leap arcing over the street
           const path = movePath(c, e.unit, e.from, e.to);
           for (let n = 1; n < path.length; n++) {
             const leap = manhattan(c.arena.w, path[n - 1]!, path[n]!) >= 2;
-            steps.push(tween(e.unit, path[n - 1]!, path[n]!, leap ? 380 : path.length > 2 ? 115 : 160, leap ? 6 : 0.35));
+            steps.push({ ms: 0, start: () => sound.move(leap) }, tween(e.unit, path[n - 1]!, path[n]!, leap ? 380 : path.length > 2 ? 115 : 160, leap ? 6 : 0.35));
           }
           steps.push(dust(e.to));
           break;
@@ -1008,7 +1011,7 @@ export class Fight {
           lastAt = e.at;
           const w = weaponsOf(c, e.unit)[e.weapon]!;
           const from = c.pos[e.unit]!;
-          steps.push(nudge(e.unit, e.at, 160));
+          steps.push({ ms: 0, start: () => sound.strike(w.kind, !!w.douses) }, nudge(e.unit, e.at, 160));
           // a shot flies to what's struck from further than the next cell
           if (w.kind !== "hoist" && w.kind !== "evacuate" && manhattan(c.arena.w, from, e.at) > 1) {
             const ms = 160 + 45 * manhattan(c.arena.w, from, e.at);
@@ -1018,22 +1021,23 @@ export class Fight {
           break;
         }
         case "push":
-          steps.push(tween(e.unit, e.from, e.to, 170, 0.2, true), dust(e.to));
+          steps.push({ ms: 0, start: () => sound.push() }, tween(e.unit, e.from, e.to, 170, 0.2, true), dust(e.to));
           break;
         case "bump":
-          steps.push(nudge(e.unit, e.at, 170), { ms: 0, start: () => this.shake(3, 160) }, word(e.at, "bump", "hurt"));
+          steps.push({ ms: 0, start: () => sound.bump() }, nudge(e.unit, e.at, 170), { ms: 0, start: () => this.shake(3, 160) }, word(e.at, "bump", "hurt"));
           break;
         case "fall":
-          steps.push({ ms: 0 }, word(c.pos[e.unit]!, `falls ${Math.round(e.drop * c.arena.metersPerStep)} m`, "hurt"));
+          steps.push({ ms: 0, start: () => sound.fall() }, word(c.pos[e.unit]!, `falls ${Math.round(e.drop * c.arena.metersPerStep)} m`, "hurt"));
           break;
         case "damage":
-          steps.push(word(c.pos[e.unit]!, `−${e.amount}`, "hurt"), hit(e.unit, 320));
+          steps.push({ ms: 0, start: () => sound.hit() }, word(c.pos[e.unit]!, `−${e.amount}`, "hurt"), hit(e.unit, 320));
           break;
         case "down": {
           const at = e.at;
           steps.push({
             ms: 220,
             start: () => {
+              if (e.drowned) sound.drown();
               this.effect(c.arena.flags[at]! & A_WATER && structureAt(c, at) < 0 ? "jet" : "blast", at, 4, 0.9);
               this.shake(6, 300);
             },
@@ -1051,6 +1055,7 @@ export class Fight {
           steps.push(word(at, e.people >= 0.5 ? `−${Math.round(e.people)} people` : `−${e.amount}`, "lost"), {
             ms: 0,
             start: () => {
+              if (!e.destroyed) sound.hit();
               this.flashes.set(e.id, performance.now());
               this.shake(e.destroyed ? 0 : 3, 160);
             },
@@ -1059,6 +1064,7 @@ export class Fight {
             steps.push({
               ms: 260,
               start: () => {
+                sound.collapse(false);
                 for (const k of s.cells) this.effect("rubble", k, 1, Infinity, c.arena.height[k]);
                 this.effect("blast", at, 4, 0.9);
                 this.shake(8, 420);
@@ -1074,7 +1080,7 @@ export class Fight {
           break;
         }
         case "topple":
-          steps.push(word(e.cells[0] ?? lastAt, "topples!", "lost"), { ms: 0, start: () => this.shake(10, 600) });
+          steps.push(word(e.cells[0] ?? lastAt, "topples!", "lost"), { ms: 0, start: () => (sound.collapse(true), this.shake(10, 600)) });
           for (const k of e.cells) steps.push({ ms: 90, start: () => this.effect("blast", k, 3, 0.6) });
           break;
         case "hoist":
@@ -1087,6 +1093,7 @@ export class Fight {
           steps.push({
             ms: 380,
             start: () => {
+              sound.arrive();
               this.spawnEntity(e.unit, standAt(c, e.at) + 14);
               this.label(null, e.at, `${FIGHTERS[c.roster[e.unit]!].name} arrives`, "hurt");
             },
@@ -1103,7 +1110,7 @@ export class Fight {
           });
           break;
         case "blocked":
-          steps.push({ ms: 200, start: () => this.effect("blast", e.at, 3, 0.5) }, word(e.at, "blocked", "good"));
+          steps.push({ ms: 200, start: () => (sound.blocked(), this.effect("blast", e.at, 3, 0.5)) }, word(e.at, "blocked", "good"));
           break;
         default:
           break; // fire is shown when the state is put back in step
@@ -1431,16 +1438,46 @@ export class Fight {
       <div class="squad">${rigs}<div class="keys">Click a rig, a cell, a target. <kbd>←↑→↓</kbd> cursor · <kbd>Space</kbd> act there · <kbd>Tab</kbd> next rig / weapon · <kbd>X</kbd> hold fire · right-click, <kbd>Esc</kbd> back · <kbd>WASD</kbd>/drag pan · <kbd>Q</kbd>/<kbd>E</kbd> turn · <kbd>1</kbd>–<kbd>6</kbd> zoom · <kbd>M</kbd> larger map · <kbd>C</kbd> the city · <kbd>V</kbd> cutaway ${this.pinned ? "on" : "auto"}</div></div>
       <div class="threats"><div class="head">Invaders strike in order</div>${threats || "<div class=threat>none aiming</div>"}${arrivals}</div>
       <div class="bar">
+        ${this.phase === "strike" ? `<button data-act="back" title="Take back this rig's move (right-click or Esc)">Undo move <kbd>Esc</kbd></button>` : ""}
         <button data-act="end" ${this.phase === "busy" || this.phase === "over" ? "disabled" : ""}>End turn <kbd>Enter</kbd></button>
         <button data-act="reset" ${this.resets <= 0 || this.phase === "busy" || this.phase === "over" ? "disabled" : ""}>Reset turn <kbd>U</kbd> · ${this.resets} left</button>
         <button data-act="hint" ${this.hints <= 0 || this.phase === "busy" || this.phase === "over" ? "disabled" : ""}>Hint <kbd>H</kbd> · ${this.hints} left</button>
         <button data-act="assist">Outlook ${this.assist ? "on" : "off"} <kbd>O</kbd></button>
+        <button data-act="sound" title="Toggle sound effects">Sound ${sound.isMuted ? "off" : "on"}</button>
+        <button data-act="help" title="Symbols and rules (?)">Help <kbd>?</kbd></button>
       </div>
-      <div class="say"></div>`;
+      <div class="say"></div>
+      ${
+        this.helpOpen
+          ? `<div class="help-overlay" data-act="help">
+              <div class="help-box" data-stop>
+                <h3>Field Guide</h3>
+                <dl>
+                  <dt>Weapons</dt><dd><b>■</b> damage · <b>↦ 1</b> melee · <b>↦ line</b> straight shot · <b>↦ 2–4</b> lob over buildings · <b>lift ⤴ 2</b> hoist a neighbour · <b>push</b> shoves targets (bump = +1 damage to both)</dd>
+                  <dt>Heights</dt><dd>Roof borders show height: <b>≤6 m</b> low · <b>≤15 m</b> rigs climb · <b>≤40 m</b> mid-rise · <b>40+</b> towers. Attacking from <b>${HIGH_GROUND_M} m+</b> above deals <b>+1</b> damage.</dd>
+                  <dt>Hazards</dt><dd><b>Red stripes</b> mark invader strikes · <b>Water</b> drowns walkers · <b>Chasms</b> (dark rooftop gaps) drop walkers · <b>Fire</b> burns units &amp; spreads on grass/trees · <b>Tall towers</b> topple when destroyed, crushing cells in line.</dd>
+                  <dt>Evacuate</dt><dd>Empties an adjacent building <b>after invaders strike</b> at round's end — safe from casualties in later rounds.</dd>
+                  <dt>Arrivals</dt><dd><b>▼</b> beacons land at round's end. Stand on one to block it (takes 1 damage).</dd>
+                </dl>
+                <button data-act="help">Close <kbd>?</kbd></button>
+              </div>
+            </div>`
+          : ""
+      }`;
     this.hud.querySelector<HTMLElement>(".say")!.textContent = this.message;
     this.hud.onclick = (e) => {
       const t = e.target as HTMLElement;
       const act = t.closest<HTMLElement>("[data-act]")?.dataset.act;
+      if (act === "back") return this.back();
+      if (act === "sound") {
+        sound.toggle();
+        return this.panels();
+      }
+      if (act === "help") {
+        if (t.closest("[data-stop]") && !t.closest("button[data-act='help']")) return;
+        this.helpOpen = !this.helpOpen;
+        return this.panels();
+      }
       if (act) return void this.key({ end: "enter", reset: "u", hint: "h", assist: "o" }[act]!);
       const weapon = t.closest<HTMLElement>("[data-weapon]");
       if (weapon) return this.chooseWeapon(Number(weapon.dataset.rig), Number(weapon.dataset.weapon));
@@ -1480,7 +1517,10 @@ export class Fight {
     // in the strike phase, the rig moved put back first (itself chosen again: its move taken again, from where it started)
     if (this.phase === "strike") this.cancelMove();
     this.joint?.take(u);
-    if (u !== this.selected) this.hopAt.set(u, this.now);
+    if (u !== this.selected) {
+      this.hopAt.set(u, this.now);
+      sound.select();
+    }
     this.selected = u;
     this.moveFrom = c.pos[u]!;
     this.weapon = 0;
@@ -1826,6 +1866,32 @@ export class Fight {
       const usable = (q: number) =>
         this.selected >= 0 && (this.phase === "move" ? movesOf(c, this.selected).includes(q) : this.phase === "strike" && this.targets(this.selected).has(q));
       k = [...seen, ...behind].find(usable) ?? seen.find((q) => c.occ[q]! >= 0 && c.occ[q] !== this.selected) ?? behind[0] ?? seen[0] ?? k;
+      // on raised roofs, clicking inside a drawn usable cell's top quad should never slip off its edge onto the street/chasm below
+      if (this.selected >= 0 && !usable(k)) {
+        const pt = this.view.camera.project(x, y, h);
+        const candidates = this.phase === "move" ? movesOf(c, this.selected) : [...this.targets(this.selected).keys()];
+        const depth = (q: number) => {
+          const p = this.centre(q);
+          return p.x * tx + p.y * ty;
+        };
+        for (const q of candidates.sort((p, r) => depth(r) - depth(p))) {
+          const z = planeAt(c, q) + 0.08;
+          const quad = [
+            [0, 0],
+            [1, 0],
+            [1, 1],
+            [0, 1],
+          ].map(([di, dj]) => {
+            const p = toWorld(this.board, { x: (q % c.arena.w) + di!, y: Math.floor(q / c.arena.w) + dj! });
+            const s = this.view.camera.project(p.x, p.y, z);
+            return [s.x, s.y] as const;
+          });
+          if (pointInQuad(pt.x, pt.y, quad)) {
+            k = q;
+            break;
+          }
+        }
+      }
     }
     if (this.phase === "strike" && object !== undefined && !glass?.has(object))
       for (const t of this.targets(this.selected).keys()) {
@@ -1912,6 +1978,16 @@ export class Fight {
   }
 
   key(k: string): boolean {
+    if (k === "?" || k === "/") {
+      this.helpOpen = !this.helpOpen;
+      this.panels();
+      return true;
+    }
+    if (this.helpOpen && k === "escape") {
+      this.helpOpen = false;
+      this.panels();
+      return true;
+    }
     if (k === "v") {
       this.pinned = !this.pinned;
       this.say(this.pinned ? "What hides the board stays cut down (V: only while you look closely)." : "What hides the board is cut down while you look closely (V: always).");
@@ -2039,6 +2115,7 @@ export class Fight {
   /** Right-click: back a step (take the move back, or drop the selection). */
   back(): void {
     if (this.phase === "busy" || this.phase === "over") return;
+    if (this.selected >= 0) sound.cancel();
     if (this.phase === "strike" && this.lift >= 0) this.lift = -1;
     else this.cancelMove();
     this.say(this.phase === "strike" ? this.strikePrompt() : "Click a rig.");
@@ -2174,6 +2251,7 @@ export class Fight {
       razed: [...this.razed],
       turns: this.turns.map((t) => [...t]),
     };
+    sound.outcome(result.held);
     this.paint();
     setTimeout(() => this.finish(result), 700);
   }
@@ -2220,4 +2298,19 @@ export function weaponShort(w: Weapon): string {
 
 function manhattan(w: number, p: number, q: number): number {
   return Math.abs((p % w) - (q % w)) + Math.abs(Math.floor(p / w) - Math.floor(q / w));
+}
+
+/** Whether screen point (x, y) lies inside a convex 4-point quad (either winding). */
+function pointInQuad(x: number, y: number, q: readonly (readonly [number, number])[]): boolean {
+  let sign = 0;
+  for (let i = 0; i < 4; i++) {
+    const [x0, y0] = q[i]!;
+    const [x1, y1] = q[(i + 1) % 4]!;
+    const c = (x1 - x0) * (y - y0) - (y1 - y0) * (x - x0);
+    if (Math.abs(c) < 1e-6) continue;
+    const s = c > 0 ? 1 : -1;
+    if (sign && s !== sign) return false;
+    sign = s;
+  }
+  return true;
 }

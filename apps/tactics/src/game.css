@@ -279,6 +279,49 @@ kbd {
 .fight .say:empty {
   display: none;
 }
+.fight > .help-overlay {
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(14, 13, 22, 0.65);
+  border: 0;
+  border-radius: 0;
+  padding: 16px;
+  z-index: 12;
+}
+.help-box {
+  max-width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: 16px 20px;
+  border-radius: 6px;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+}
+.help-box h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  color: var(--ink);
+}
+.help-box dl {
+  margin: 0 0 12px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  font-size: 12px;
+}
+.help-box dt {
+  color: var(--warn);
+  font-weight: bold;
+  white-space: nowrap;
+}
+.help-box dd {
+  margin: 0;
+  color: var(--dim);
+}
+.help-box dd b {
+  color: var(--ink);
+}
 .hp {
   letter-spacing: 0.06em;
   font-size: 11px;
@@ -698,11 +741,11 @@ kbd {
   }
   .fight .squad {
     top: auto;
-    bottom: 128px;
+    bottom: 136px;
     left: 4px;
     width: auto;
     max-width: 48vw;
-    max-height: 28vh;
+    max-height: 26vh;
     overflow-y: auto;
     gap: 3px;
   }
@@ -711,7 +754,7 @@ kbd {
     display: none;
   }
   .fight .bonus {
-    top: 84px;
+    top: 66px;
     left: 4px;
     right: 4px;
     translate: none;
@@ -721,7 +764,7 @@ kbd {
     gap: 2px 8px;
   }
   .fight .threats {
-    top: 112px;
+    top: 104px;
     right: 4px;
     width: auto;
     max-width: 48vw;
@@ -736,22 +779,27 @@ kbd {
     flex-wrap: wrap;
     justify-content: center;
     white-space: normal;
+    gap: 4px;
   }
   .fight .bar button {
-    font-size: 11px;
-    padding: 4px 6px;
+    font-size: 10.5px;
+    padding: 3px 6px;
   }
   .fight .say {
-    bottom: 82px;
+    bottom: 88px;
     font-size: 11px;
   }
   .map:not(.big) {
-    top: 112px;
+    top: 104px;
     left: 4px;
     right: auto;
     bottom: auto;
-    scale: 0.5;
+    scale: 0.45;
     transform-origin: top left;
+  }
+  .help-box dl {
+    grid-template-columns: 1fr;
+    gap: 2px;
   }
   .tip {
     max-width: 70vw;

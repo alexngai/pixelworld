@@ -63,10 +63,12 @@ export class Minimap {
   readonly iso: boolean;
   /** The view's rotation (`iso`): `draw` with a view sets it. */
   rotation: Rotation = 0;
+  /** The view's projection (`iso`): `draw` with a view sets it, so turned views (D-205) turn the minimap too. */
+  projection: Projection | undefined = undefined;
   private world = { cellsX: 1, cellsY: 1 };
   private roads: MinimapRoads | null = null;
   private landmarks: readonly { x: number; y: number }[] = [];
-  private readonly bases = new Map<Rotation, HTMLCanvasElement>();
+  private readonly bases = new Map<string, HTMLCanvasElement>();
 
   constructor(
     readonly canvas: HTMLCanvasElement,
@@ -88,13 +90,28 @@ export class Minimap {
     this.canvas.height = this.iso ? w / 2 : Math.max(60, Math.min(200, Math.round((w * cellsY) / cellsX)));
   }
 
+  /** Uniform pixel scale fitting the projected world inside the `iso` canvas box. */
+  private isoScale(): number {
+    const { cellsX: W, cellsY: H } = this.world;
+    const { width: w, height: h } = this.canvas;
+    if (!this.projection) return w / (16 * (W + H));
+    let rx = 0;
+    let ry = 0;
+    for (const [x, y] of [[0, 0], [W, 0], [W, H], [0, H]] as const) {
+      const p = project(x - W / 2, y - H / 2, 0, this.rotation, this.projection);
+      rx = Math.max(rx, Math.abs(p.sx));
+      ry = Math.max(ry, Math.abs(p.sy));
+    }
+    return Math.min(rx ? w / (2 * rx) : 1, ry ? h / (2 * ry) : 1);
+  }
+
   /** Where a cell is on the map (canvas px). */
   toMap(x: number, y: number): [number, number] {
     const { cellsX: W, cellsY: H } = this.world;
     const { width: w, height: h } = this.canvas;
     if (!this.iso) return [(x * w) / W, (y * h) / H];
-    const k = w / (16 * (W + H)); // the view's 16 px per cell across, scaled so the world spans the width
-    const p = project(x - W / 2, y - H / 2, 0, this.rotation);
+    const k = this.isoScale();
+    const p = project(x - W / 2, y - H / 2, 0, this.rotation, this.projection);
     return [w / 2 + p.sx * k, h / 2 + p.sy * k];
   }
 
@@ -103,16 +120,18 @@ export class Minimap {
     const { cellsX: W, cellsY: H } = this.world;
     const { width: w, height: h } = this.canvas;
     if (!this.iso) return [(px * W) / w, (py * H) / h];
-    const k = w / (16 * (W + H));
-    const [dx, dy] = unprojectAtHeight((px - w / 2) / k, (py - h / 2) / k, 0, this.rotation);
+    const k = this.isoScale();
+    const [dx, dy] = unprojectAtHeight((px - w / 2) / k, (py - h / 2) / k, 0, this.rotation, this.projection);
     return [W / 2 + dx, H / 2 + dy];
   }
 
-  /** The roads and landmarks over the world's ground, in the current rotation. */
+  /** The roads and landmarks over the world's ground, in the current rotation and projection. */
   private base(): HTMLCanvasElement {
-    const r = this.iso ? this.rotation : 0;
-    let base = this.bases.get(r);
+    const p = this.iso ? this.projection : undefined;
+    const key = `${this.iso ? this.rotation : 0}:${p ? [...p.x, ...p.y].join(",") : ""}`;
+    let base = this.bases.get(key);
     if (base) return base;
+    if (this.bases.size >= 8) this.bases.clear();
     base = document.createElement("canvas");
     base.width = this.canvas.width;
     base.height = this.canvas.height;
@@ -146,20 +165,23 @@ export class Minimap {
       const [x, y] = this.toMap(l.x, l.y);
       ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
     }
-    this.bases.set(r, base);
+    this.bases.set(key, base);
     return base;
   }
 
   /**
    * The map with the player at a cell: an arrow along `heading` (radians in
    * the grid, 0 east) or a dot without one, in `colour` (default yellow).
-   * With a `view`, an `iso` map turns to its rotation, and the ground on
-   * screen is outlined. Not drawn while the canvas has the class `hidden`.
+   * With a `view`, an `iso` map turns to its rotation and projection, and the
+   * ground on screen is outlined. Not drawn while the canvas has the class `hidden`.
    */
   draw(x: number, y: number, opts: { heading?: number; colour?: string; view?: MinimapView } = {}): void {
     if (this.canvas.classList.contains("hidden")) return;
     const { heading, colour = "#ffe36e", view } = opts;
-    if (view && this.iso) this.rotation = view.camera.rotation;
+    if (view && this.iso) {
+      this.rotation = view.camera.rotation;
+      this.projection = view.camera.projection;
+    }
     const ctx = this.canvas.getContext("2d")!;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.drawImage(this.base(), 0, 0);

@@ -470,6 +470,8 @@ export interface PuzzleOptions {
   squad?: (FighterKind | Loadout)[];
   /** The invaders' kinds, or how many to pick (default 2–3). */
   invaders?: FighterKind[] | number;
+  /** Invader kinds to draw from when picking invaders and arrivals (default crawler, brute, flyer). */
+  invaderPool?: readonly FighterKind[];
   seed?: number;
   /** Positions to try at most (default 60), and milliseconds (default 4000). */
   attempts?: number;
@@ -574,7 +576,7 @@ function position(a: Arena, rand: () => number, squad: (FighterKind | Loadout)[]
 export async function generatePuzzle(a: Arena, opts: PuzzleOptions = {}): Promise<Puzzle | null> {
   const rand = mulberry(opts.seed ?? 1);
   const squad: (FighterKind | Loadout)[] = opts.squad ?? ["wrecker", "pumper", "crane"];
-  const kinds: FighterKind[] = ["crawler", "brute", "flyer"];
+  const kinds: readonly FighterKind[] = opts.invaderPool?.length ? opts.invaderPool : ["crawler", "brute", "flyer"];
   const t0 = performance.now();
   const target = opts.target ?? 12;
   const wantClever = opts.clever ?? true;

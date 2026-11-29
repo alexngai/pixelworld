@@ -74,7 +74,7 @@ export interface Fighter {
   weapons: Weapon[];
 }
 
-export type FighterKind = "wrecker" | "pumper" | "crane" | "dozer" | "ladder" | "crawler" | "brute" | "flyer";
+export type FighterKind = "wrecker" | "pumper" | "crane" | "dozer" | "ladder" | "crawler" | "brute" | "flyer" | "mortar";
 
 /** A squad unit as a loadout gives it (D-172): its kind and its weapons (a preset squad's, and what the run bought and powered). */
 export interface Loadout {
@@ -102,6 +102,7 @@ export const FIGHTERS: Readonly<Record<FighterKind, Fighter>> = {
   crawler: { name: "Crawler", team: INVADERS, leaps: true, hp: 3, move: 3, climb: Infinity, weapons: [{ name: "bite", kind: "melee", damage: 1, push: false }] },
   brute: { name: "Brute", team: INVADERS, hp: 4, move: 2, climb: 4, weapons: [{ name: "slam", kind: "melee", damage: 2, push: true }] },
   flyer: { name: "Flyer", team: INVADERS, hp: 2, move: 4, climb: Infinity, flying: true, weapons: [{ name: "spit", kind: "shot", damage: 1, push: false, ignites: true }] },
+  mortar: { name: "Mortar", team: INVADERS, hp: 3, move: 2, climb: 6, weapons: [{ name: "shell", kind: "lob", damage: 1, push: true, range: [2, 3] }] },
 };
 
 /** How far a hoist sets a unit down from the crane (cells, along the streets). */

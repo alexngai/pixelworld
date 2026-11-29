@@ -6,7 +6,7 @@ import { cityPlugin as sanFrancisco } from "@pixelworlds/city-sf";
 import { cityPlugin as tokyo } from "@pixelworlds/city-tokyo";
 import { STEEP_PROJECTION, cameraController, createWorldView, yawProjection, type WorldView } from "@pixelworlds/engine";
 import { Boards, boardBounds, dominantAngle, toWorld, type Board, type BoardSpec } from "@pixelworlds/engine/boards";
-import { OVERRUN, SQUAD, SQUADS, arenaFromBoard, cloneCombat, rooftop, teamOf, toWire, fromWire, type Combat, type Loadout, type Puzzle, type Squad, type Threat } from "@pixelworlds/tactics";
+import { OVERRUN, SQUAD, SQUADS, arenaFromBoard, cloneCombat, rooftop, teamOf, toWire, fromWire, type Combat, type FighterKind, type Loadout, type Puzzle, type Squad, type Threat } from "@pixelworlds/tactics";
 import { Brain } from "./brain";
 import { loadRoutes } from "@pixelworlds/sim";
 import { Ahead } from "./ahead";
@@ -146,6 +146,18 @@ async function openCity(city: City): Promise<WorldView> {
   return view;
 }
 
+/** Wave-scaled invader pools and target puzzle depth: Wave 1 teaches the core trio; Wave 2+ brings in Mortar artillery; Wave 3–4 scale up. */
+function waveSpec(wave: number): { invaderPool: readonly FighterKind[]; invaders?: number; target: number } {
+  if (wave <= 1) return { invaderPool: ["crawler", "brute", "flyer"], target: 11 };
+  if (wave === 2) return { invaderPool: ["crawler", "brute", "flyer", "mortar"], target: 12 };
+  if (wave === 3) return { invaderPool: ["crawler", "brute", "flyer", "mortar"], invaders: 3, target: 13 };
+  return { invaderPool: ["brute", "flyer", "mortar", "crawler"], invaders: 3, target: 14 };
+}
+
+/** Wait briefly for visible tiles and unit sprites to bake so turned boards don't pop in under the HUD. */
+const waitDrawn = (view: WorldView, ms = 2200): Promise<void> =>
+  Promise.race([view.ready().catch(() => {}), new Promise<void>((r) => setTimeout(r, ms))]);
+
 /**
  * A fight on a surveyed board (D-178): the board added and a puzzle made on
  * it; null when none comes of it. It needs no camera there, so the next block
@@ -160,12 +172,14 @@ async function fightOn(
   seed: number,
   timeMs: number,
   progress: (tried: number) => void,
+  wave = 1,
 ): Promise<{ board: Board; puzzle: Puzzle } | null> {
   const mpc = view.world.manifest.scale.metersPerCell;
   const board = await boards.add(await boardSpec(view, block));
   const flat = arenaFromBoard(board, view.query, view.world.manifest.surfaces, { metersPerCell: mpc });
   const arena = block.floor === undefined ? flat : rooftop(flat, block.floor);
-  const puzzle = await brain.generate(arena, { seed, timeMs, attempts: 400, rounds: ROUNDS, arrivals: 1, squad, objectives: 2 }, progress);
+  const w = waveSpec(wave);
+  const puzzle = await brain.generate(arena, { seed, timeMs, attempts: 400, rounds: ROUNDS, arrivals: 1, squad, objectives: 2, ...w }, progress);
   if (puzzle) return { board, puzzle };
   boards.remove(board);
   return null;
@@ -182,12 +196,12 @@ interface Played {
 const placeOf = (p: Played) => (!p.where || p.site.name.includes(p.where) ? p.site.name : p.where.startsWith(p.site.name) ? p.where : `${p.site.name} (${p.where})`);
 
 /** A puzzle fought with the squad's weapons as they are now (the depot may have changed them since it was made). */
-/** The bonus objectives on a result screen (D-199): each met or missed, and what they paid (only for a block held). */
+/** The bonus objectives on a result screen (D-199): each met or missed, paid whenever the squad survives. */
 function bonusLine(o: FightOutcome): string {
   if (!o.bonuses.length) return "";
   const items = o.bonuses.map((b) => `<span class="${b.met ? "good" : "bad"}">${b.met ? "✓" : "✗"} ${b.text}</span>`).join(" · ");
   const met = o.bonuses.filter((b) => b.met).length;
-  return `<p class="bonuses">Bonus: ${items}${met && !o.held ? " (paid only for a block held)" : ""}</p>`;
+  return `<p class="bonuses">Bonus: ${items}${met && o.squadDown ? " (paid only if the squad survives)" : ""}</p>`;
 }
 
 function armedNow(p: Puzzle, run: Run): Puzzle {
@@ -337,7 +351,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
   const make = (site: Block, progress: (tried: number) => void, longer = false) => {
     const timeMs = longer ? RETRY_MAKE_MS : cold ? FIRST_MAKE_MS : MAKE_MS;
     cold = false;
-    return fightOn(view, boards, maker, site, loadouts(run), seed++, timeMs, progress);
+    return fightOn(view, boards, maker, site, loadouts(run), seed++, timeMs, progress, campaign?.front.wave ?? 2);
   };
   // the wave's open blocks made ahead while the squad isn't fighting (D-185): looking over the city, or at the depot
   let fighting = false;
@@ -366,19 +380,28 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
     const progress = (tried: number) => n.set(`<h2>${site.name}</h2><p>Working out the invaders' landing… ${tried} positions tried</p>`);
     const [first] = await Promise.all([making(progress), view.camera.lookAt(middle(site))]);
     const found = first ?? (await make(site, progress, true));
-    n.close();
-    if (!found) return null;
+    if (!found) {
+      n.close();
+      return null;
+    }
     board = found.board;
     turnTo(view, board);
     const puzzle = armedNow(found.puzzle, run);
+    let firstPaint = true;
     for (;;) {
       fight = new Fight({ view, board, puzzle, brain, ui, labels, title: `${city.name} · ${site.name}`, rounds: ROUNDS, resets: RESETS, hints: HINTS });
+      if (firstPaint) {
+        firstPaint = false;
+        n.set(`<h2>${site.name}</h2><p>Preparing the block…</p>`);
+        await waitDrawn(view);
+        n.close();
+      }
       const o = await fight.done;
       fight.dispose();
       fight = null;
       const pay = reward(o);
       const go = await screen(
-        `<h2>${o.held ? "Block held" : o.squadDown ? "Squad down" : "Block lost"}</h2>
+        `<h2>${o.held ? "Block held" : o.squadDown ? "Squad down" : "Block survived (with losses)"}</h2>
          <p>${site.name}: ${o.held ? "nobody lost" : `${Math.round(o.lost)} of ${Math.round(o.atStake)} people lost`} · ${o.invadersDown} invader${o.invadersDown === 1 ? "" : "s"} down · ${o.roundsHeld} of ${o.rounds} round${o.rounds === 1 ? "" : "s"} without loss${o.razed.length ? ` · ${o.razed.length} building${o.razed.length === 1 ? "" : "s"} down` : ""}</p>
          ${bonusLine(o)}
          <p class="wallet">Moving on pays <b>★ ${pay.reputation}</b> reputation${pay.cores ? ` and <b>◆ ${pay.cores}</b> core` : ""}.</p>
@@ -445,8 +468,8 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
       c.joint({ k: "j-squad", threat: t.id, rigs: run.rigs.map((r) => ({ kind: r.kind, slots: r.slots })) });
     }
     const [b] = await Promise.all([begun, view.camera.lookAt(middle(site))]);
-    n.close();
     if (!b) {
+      n.close();
       if (found) boards.remove(found.board);
       return null;
     }
@@ -472,6 +495,9 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
         end: () => c.joint({ k: "j-end", threat: t.id }),
       },
     });
+    n.set(`<h2>${site.name}: the finale</h2><p>Preparing the block…</p>`);
+    await waitDrawn(view);
+    n.close();
     const off = c.onJoint((m) => {
       if (m.threat !== t.id || !fight) return;
       if (m.k === "j-baton") fight.jointBaton(m.by === null ? null : m.by === c.me);
@@ -530,7 +556,8 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
         if (!o) continue;
         if (campaign.front.over) break;
         const pay = reward(o);
-        await depot(ui, run, site.name, `${o.held ? "Block held" : "Block lost"}: ★ ${pay.reputation} reputation${pay.cores ? `, ◆ ${pay.cores} core` : ""}. Back to the city next.`, seed++, "Back to the city");
+        const label = o.held ? "Block held" : o.squadDown ? "Squad down" : "Block survived (with losses)";
+        await depot(ui, run, site.name, `${label}: ★ ${pay.reputation} reputation${pay.cores ? `, ◆ ${pay.cores} core` : ""}. Back to the city next.`, seed++, "Back to the city");
         persist();
         continue;
       }
@@ -559,7 +586,8 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
       campaign.fought(id, r.start, o);
       if (campaign.front.over) break;
       const pay = reward(o);
-      await depot(ui, run, site.name, `${o.held ? "Block held" : "Block lost"}: ★ ${pay.reputation} reputation${pay.cores ? `, ◆ ${pay.cores} core` : ""}. Back to the city next.`, seed++, "Back to the city");
+      const label = o.held ? "Block held" : o.squadDown ? "Squad down" : "Block survived (with losses)";
+      await depot(ui, run, site.name, `${label}: ★ ${pay.reputation} reputation${pay.cores ? `, ◆ ${pay.cores} core` : ""}. Back to the city next.`, seed++, "Back to the city");
       persist();
     }
   }
