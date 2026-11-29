@@ -193,7 +193,7 @@ kbd {
 }
 .fight .squad {
   left: 8px;
-  top: 52px;
+  top: 86px;
   display: grid;
   gap: 6px;
   width: 230px;
@@ -248,8 +248,8 @@ kbd {
 }
 .fight .threats {
   right: 8px;
-  top: 52px;
-  width: 300px;
+  top: 86px;
+  width: 290px;
 }
 .fight .threats .head {
   color: var(--dim);
@@ -266,14 +266,16 @@ kbd {
   left: 50%;
   translate: -50% 0;
   display: flex;
-  gap: 6px;
-  white-space: nowrap;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: calc(100vw - 16px);
+  gap: 5px;
 }
 .fight .say {
   bottom: 54px;
   left: 50%;
   translate: -50% 0;
-  max-width: min(720px, calc(100vw - 32px));
+  max-width: min(560px, calc(100vw - 540px));
   text-align: center;
 }
 .fight .say:empty {
@@ -787,6 +789,7 @@ kbd {
   }
   .fight .say {
     bottom: 88px;
+    max-width: calc(100vw - 16px);
     font-size: 11px;
   }
   .map:not(.big) {

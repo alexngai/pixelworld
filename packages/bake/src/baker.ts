@@ -232,7 +232,8 @@ export class Baker {
     const gl = this.gl;
     const w = Math.min(TEXEL_ROW, texels.length);
     const h = Math.ceil(texels.length / w);
-    const max = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
+    const max = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number | null;
+    if (gl.isContextLost() || !max) throw new Error("WebGL2 context lost");
     if (h > max) throw new Error(`a mesh's ${texels.length} texels need a ${w}×${h} texture; this GPU allows ${max} rows`);
     const data = texels.length === w * h ? texels : new Uint8Array(w * h);
     if (data !== texels) data.set(texels);
@@ -478,147 +479,156 @@ export class Baker {
     const sh = Math.min(MAX_SHADOW, Math.max(1, Math.ceil((lb.rect[3] - lb.rect[1]) / texel)));
     let shadowTex: WebGLTexture | null = null;
     let shadowFb: WebGLFramebuffer | null = null;
-    if (options.shadows) {
-      shadowTex = depthTexture(gl, sw, sh);
-      shadowFb = framebuffer(gl, null, shadowTex);
-      gl.viewport(0, 0, sw, sh);
+    let cutTex: WebGLTexture | null = null;
+    let gTex: WebGLTexture | null = null;
+    let gDepth: WebGLTexture | null = null;
+    let gFb: WebGLFramebuffer | null = null;
+    let outTex: WebGLTexture | null = null;
+    let outFb: WebGLFramebuffer | null = null;
+    try {
+      if (options.shadows) {
+        shadowTex = depthTexture(gl, sw, sh);
+        shadowFb = framebuffer(gl, null, shadowTex);
+        gl.viewport(0, 0, sw, sh);
+        gl.clearDepth(1);
+        gl.clear(gl.DEPTH_BUFFER_BIT);
+        for (const { prog, u } of [this.shadow, this.fieldShadow]) {
+          gl.useProgram(prog);
+          gl.uniformMatrix2fv(u.loc("uRot"), false, rot);
+          gl.uniform1f(u.loc("uStepWorld"), STEP_WORLD);
+          gl.uniform3fv(u.loc("uSun"), basis.sun);
+          gl.uniform3fv(u.loc("uLightRight"), basis.right);
+          gl.uniform3fv(u.loc("uLightUp"), basis.up);
+          gl.uniform4fv(u.loc("uLightRect"), lb.rect);
+          gl.uniform2fv(u.loc("uLightDepth"), lb.depth);
+        }
+        gl.useProgram(this.shadow.prog);
+        this.drawScene(draws.filter((d) => !d.lines));
+        if (fields.length) {
+          gl.useProgram(this.fieldShadow.prog);
+          this.drawFields(this.fieldShadow.u, fields, rotation);
+        }
+      }
+
+      // the cut's heights, and which way the camera is: across the projection's screen axes, the way depth grows
+      const cut = options.cut;
+      cutTex = cut ? createTexture(gl, cut.w, cut.h, gl.R32F, gl.RED, gl.FLOAT, cut.heights) : null;
+      const [px, py, pd] = [proj.x, proj.y, proj.d];
+      let toward = [px[1] * py[2] - px[2] * py[1], px[2] * py[0] - px[0] * py[2], px[0] * py[1] - px[1] * py[0]];
+      if (toward[0]! * pd[0] + toward[1]! * pd[1] + toward[2]! * pd[2] < 0) toward = toward.map((v) => -v);
+
+      // 2. G-buffer: ramp, light level, AO, flags + depth
+      gTex = rgba8Texture(gl, gw, gh);
+      gDepth = depthTexture(gl, gw, gh);
+      gFb = framebuffer(gl, gTex, gDepth);
+      gl.viewport(0, 0, gw, gh);
+      gl.clearColor(0, 0, 0, 0);
       gl.clearDepth(1);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
-      for (const { prog, u } of [this.shadow, this.fieldShadow]) {
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      for (const { prog, u } of [this.g, this.fieldG]) {
         gl.useProgram(prog);
+        const t = style.tables;
         gl.uniformMatrix2fv(u.loc("uRot"), false, rot);
+        gl.uniform3fv(u.loc("uProjX"), proj.x);
+        gl.uniform3fv(u.loc("uProjY"), proj.y);
+        gl.uniform3fv(u.loc("uProjD"), proj.d);
+        gl.uniform1i(u.loc("uSnap"), proj.yaw ? 1 : 0);
+        gl.uniform2f(u.loc("uOrigin"), origin[0], origin[1]);
+        gl.uniform2f(u.loc("uSize"), gw, gh);
+        gl.uniform2fv(u.loc("uDepthRange"), depthRange);
         gl.uniform1f(u.loc("uStepWorld"), STEP_WORLD);
+        gl.uniform1f(u.loc("uScale"), scale);
         gl.uniform3fv(u.loc("uSun"), basis.sun);
         gl.uniform3fv(u.loc("uLightRight"), basis.right);
         gl.uniform3fv(u.loc("uLightUp"), basis.up);
+        // A lit top face lands on shade 4; the right (+x) face two shades lower (canonical SUN_DIR even when yaw-turned).
+        const refSun = options.sun ? basis.sun : SUN_DIR;
+        const spacing = (refSun[2] - refSun[0]) / 2;
+        gl.uniform3f(u.loc("uLightLevels"), refSun[2], spacing, 1.6);
+        gl.uniform1i(u.loc("uShadowEnabled"), options.shadows ? 1 : 0);
         gl.uniform4fv(u.loc("uLightRect"), lb.rect);
         gl.uniform2fv(u.loc("uLightDepth"), lb.depth);
+        const o = owned === "all" ? [-1e9, -1e9, 1e9, 1e9] : [owned.x0, owned.y0, owned.x1, owned.y1];
+        gl.uniform4fv(u.loc("uOwned"), o);
+        gl.uniform1f(u.loc("uAoStrength"), style.aoStrength);
+        gl.uniform4fv(u.loc("uSurfaces"), t.surfaces);
+        gl.uniform4fv(u.loc("uStrataMin"), t.strataMin);
+        gl.uniform4iv(u.loc("uStrataRamp"), t.strataRamp);
+        gl.uniform4iv(u.loc("uStrataCount"), t.strataCount);
+        gl.uniform4iv(u.loc("uProvinceSet"), t.provinceSet);
+        gl.uniform4fv(u.loc("uRoads"), t.roads);
+        gl.uniform4fv(u.loc("uPaths"), t.paths);
+        gl.uniform1i(u.loc("uAsphaltRamp"), t.asphaltRamp);
+        gl.uniform1i(u.loc("uMarkingRamp"), t.markingRamp);
+        gl.uniform1i(u.loc("uRailRamp"), t.railRamp);
+        gl.uniform4fv(u.loc("uLanes"), t.lanes);
+        gl.uniform1i(u.loc("uLaneRamp"), t.laneRamp);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+        gl.uniform1i(u.loc("uShadowMap"), 0);
+        gl.uniform1i(u.loc("uFaceTexels"), TEXEL_UNIT);
+        gl.uniform1i(u.loc("uCutOn"), cutTex ? 1 : 0);
+        gl.uniform1i(u.loc("uCutMask"), CUT_UNIT);
+        gl.uniform2i(u.loc("uCutOrigin"), cut?.x0 ?? 0, cut?.y0 ?? 0);
+        gl.uniform3fv(u.loc("uToward"), toward);
+        const sr = style.steepRock;
+        gl.uniform1i(u.loc("uSteepDrop"), sr?.drop ?? 0);
+        gl.uniform1i(u.loc("uRockSurface"), sr?.rockSurface ?? -1);
+        gl.uniform1i(u.loc("uWaterSurface"), sr?.waterSurface ?? -1);
+        gl.uniform1i(u.loc("uSnowSurface"), sr?.snowSurface ?? -1);
       }
-      gl.useProgram(this.shadow.prog);
-      this.drawScene(draws.filter((d) => !d.lines));
+      gl.activeTexture(gl.TEXTURE0 + CUT_UNIT);
+      gl.bindTexture(gl.TEXTURE_2D, cutTex);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.useProgram(this.g.prog);
+      const hide = options.hide;
+      // draws are the scene's meshes, then its batches
+      this.drawScene(hide?.size ? draws.filter((_, i) => i >= scene.meshes.length || !hide.has(scene.meshes[i]!)) : draws, true);
       if (fields.length) {
-        gl.useProgram(this.fieldShadow.prog);
-        this.drawFields(this.fieldShadow.u, fields, rotation);
+        gl.useProgram(this.fieldG.prog);
+        this.drawFields(this.fieldG.u, fields, rotation, true);
       }
+
+      // 3. Composite: cleanup, AO dither, outlines → palette index + local depth
+      outTex = rgba8Texture(gl, rect.width, rect.height);
+      outFb = framebuffer(gl, outTex, null);
+      gl.viewport(0, 0, rect.width, rect.height);
+      gl.disable(gl.DEPTH_TEST);
+      gl.useProgram(this.comp.prog);
+      {
+        const u = this.comp.u;
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, gTex);
+        gl.uniform1i(u.loc("uG"), 0);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, gDepth);
+        gl.uniform1i(u.loc("uDepth"), 1);
+        gl.uniform2i(u.loc("uPad"), PAD, PAD);
+        gl.uniform2i(u.loc("uOrigin"), rect.left, rect.top);
+        gl.uniform2fv(u.loc("uDepthRange"), depthRange);
+        gl.uniform1f(u.loc("uDepthBase"), depthBase);
+        gl.uniform1f(u.loc("uOutlineThreshold"), style.outlineThreshold * scale);
+        gl.uniform1i(u.loc("uShades"), SHADES);
+      }
+      gl.bindVertexArray(this.emptyVao);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      const pixels = new Uint8Array(rect.width * rect.height * 4);
+      gl.readPixels(0, 0, rect.width, rect.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+
+      return {
+        image: { ...rect, depthBase, pixels },
+        timings: { totalMs: performance.now() - t0, shadowMapSize: [sw, sh] },
+      };
+    } finally {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindVertexArray(null);
+      for (const unit of [CUT_UNIT, SHAPE_UNIT, TEXEL_UNIT, 8, 7, 6, 5, 4, 3, 2, 1, 0]) {
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+      }
+      for (const fb of [shadowFb, gFb, outFb]) if (fb) gl.deleteFramebuffer(fb);
+      for (const tex of [shadowTex, gTex, gDepth, outTex, cutTex]) if (tex) gl.deleteTexture(tex);
     }
-
-    // the cut's heights, and which way the camera is: across the projection's screen axes, the way depth grows
-    const cut = options.cut;
-    const cutTex = cut ? createTexture(gl, cut.w, cut.h, gl.R32F, gl.RED, gl.FLOAT, cut.heights) : null;
-    const [px, py, pd] = [proj.x, proj.y, proj.d];
-    let toward = [px[1] * py[2] - px[2] * py[1], px[2] * py[0] - px[0] * py[2], px[0] * py[1] - px[1] * py[0]];
-    if (toward[0]! * pd[0] + toward[1]! * pd[1] + toward[2]! * pd[2] < 0) toward = toward.map((v) => -v);
-
-    // 2. G-buffer: ramp, light level, AO, flags + depth
-    const gTex = rgba8Texture(gl, gw, gh);
-    const gDepth = depthTexture(gl, gw, gh);
-    const gFb = framebuffer(gl, gTex, gDepth);
-    gl.viewport(0, 0, gw, gh);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clearDepth(1);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    for (const { prog, u } of [this.g, this.fieldG]) {
-      gl.useProgram(prog);
-      const t = style.tables;
-      gl.uniformMatrix2fv(u.loc("uRot"), false, rot);
-      gl.uniform3fv(u.loc("uProjX"), proj.x);
-      gl.uniform3fv(u.loc("uProjY"), proj.y);
-      gl.uniform3fv(u.loc("uProjD"), proj.d);
-      gl.uniform1i(u.loc("uSnap"), proj.yaw ? 1 : 0);
-      gl.uniform2f(u.loc("uOrigin"), origin[0], origin[1]);
-      gl.uniform2f(u.loc("uSize"), gw, gh);
-      gl.uniform2fv(u.loc("uDepthRange"), depthRange);
-      gl.uniform1f(u.loc("uStepWorld"), STEP_WORLD);
-      gl.uniform1f(u.loc("uScale"), scale);
-      gl.uniform3fv(u.loc("uSun"), basis.sun);
-      gl.uniform3fv(u.loc("uLightRight"), basis.right);
-      gl.uniform3fv(u.loc("uLightUp"), basis.up);
-      // A lit top face lands on shade 4; the right (+x) face two shades lower.
-      const spacing = (basis.sun[2] - basis.sun[0]) / 2;
-      gl.uniform3f(u.loc("uLightLevels"), basis.sun[2], spacing, 1.6);
-      gl.uniform1i(u.loc("uShadowEnabled"), options.shadows ? 1 : 0);
-      gl.uniform4fv(u.loc("uLightRect"), lb.rect);
-      gl.uniform2fv(u.loc("uLightDepth"), lb.depth);
-      const o = owned === "all" ? [-1e9, -1e9, 1e9, 1e9] : [owned.x0, owned.y0, owned.x1, owned.y1];
-      gl.uniform4fv(u.loc("uOwned"), o);
-      gl.uniform1f(u.loc("uAoStrength"), style.aoStrength);
-      gl.uniform4fv(u.loc("uSurfaces"), t.surfaces);
-      gl.uniform4fv(u.loc("uStrataMin"), t.strataMin);
-      gl.uniform4iv(u.loc("uStrataRamp"), t.strataRamp);
-      gl.uniform4iv(u.loc("uStrataCount"), t.strataCount);
-      gl.uniform4iv(u.loc("uProvinceSet"), t.provinceSet);
-      gl.uniform4fv(u.loc("uRoads"), t.roads);
-      gl.uniform4fv(u.loc("uPaths"), t.paths);
-      gl.uniform1i(u.loc("uAsphaltRamp"), t.asphaltRamp);
-      gl.uniform1i(u.loc("uMarkingRamp"), t.markingRamp);
-      gl.uniform1i(u.loc("uRailRamp"), t.railRamp);
-      gl.uniform4fv(u.loc("uLanes"), t.lanes);
-      gl.uniform1i(u.loc("uLaneRamp"), t.laneRamp);
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, shadowTex);
-      gl.uniform1i(u.loc("uShadowMap"), 0);
-      gl.uniform1i(u.loc("uFaceTexels"), TEXEL_UNIT);
-      gl.uniform1i(u.loc("uCutOn"), cutTex ? 1 : 0);
-      gl.uniform1i(u.loc("uCutMask"), CUT_UNIT);
-      gl.uniform2i(u.loc("uCutOrigin"), cut?.x0 ?? 0, cut?.y0 ?? 0);
-      gl.uniform3fv(u.loc("uToward"), toward);
-      const sr = style.steepRock;
-      gl.uniform1i(u.loc("uSteepDrop"), sr?.drop ?? 0);
-      gl.uniform1i(u.loc("uRockSurface"), sr?.rockSurface ?? -1);
-      gl.uniform1i(u.loc("uWaterSurface"), sr?.waterSurface ?? -1);
-      gl.uniform1i(u.loc("uSnowSurface"), sr?.snowSurface ?? -1);
-    }
-    gl.activeTexture(gl.TEXTURE0 + CUT_UNIT);
-    gl.bindTexture(gl.TEXTURE_2D, cutTex);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.useProgram(this.g.prog);
-    const hide = options.hide;
-    // draws are the scene's meshes, then its batches
-    this.drawScene(hide?.size ? draws.filter((_, i) => i >= scene.meshes.length || !hide.has(scene.meshes[i]!)) : draws, true);
-    if (fields.length) {
-      gl.useProgram(this.fieldG.prog);
-      this.drawFields(this.fieldG.u, fields, rotation, true);
-    }
-
-    // 3. Composite: cleanup, AO dither, outlines → palette index + local depth
-    const outTex = rgba8Texture(gl, rect.width, rect.height);
-    const outFb = framebuffer(gl, outTex, null);
-    gl.viewport(0, 0, rect.width, rect.height);
-    gl.disable(gl.DEPTH_TEST);
-    gl.useProgram(this.comp.prog);
-    {
-      const u = this.comp.u;
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, gTex);
-      gl.uniform1i(u.loc("uG"), 0);
-      gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, gDepth);
-      gl.uniform1i(u.loc("uDepth"), 1);
-      gl.uniform2i(u.loc("uPad"), PAD, PAD);
-      gl.uniform2i(u.loc("uOrigin"), rect.left, rect.top);
-      gl.uniform2fv(u.loc("uDepthRange"), depthRange);
-      gl.uniform1f(u.loc("uDepthBase"), depthBase);
-      gl.uniform1f(u.loc("uOutlineThreshold"), style.outlineThreshold * scale);
-      gl.uniform1i(u.loc("uShades"), SHADES);
-    }
-    gl.bindVertexArray(this.emptyVao);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-
-    const pixels = new Uint8Array(rect.width * rect.height * 4);
-    gl.readPixels(0, 0, rect.width, rect.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.bindVertexArray(null);
-    for (const unit of [CUT_UNIT, SHAPE_UNIT, TEXEL_UNIT, 8, 7, 6, 5, 4, 3, 2, 1, 0]) {
-      gl.activeTexture(gl.TEXTURE0 + unit);
-      gl.bindTexture(gl.TEXTURE_2D, null);
-    }
-    for (const fb of [shadowFb, gFb, outFb]) if (fb) gl.deleteFramebuffer(fb);
-    for (const tex of [shadowTex, gTex, gDepth, outTex, cutTex]) if (tex) gl.deleteTexture(tex);
-
-    return {
-      image: { ...rect, depthBase, pixels },
-      timings: { totalMs: performance.now() - t0, shadowMapSize: [sw, sh] },
-    };
   }
 }

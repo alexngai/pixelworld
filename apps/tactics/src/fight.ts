@@ -302,6 +302,8 @@ export class Fight {
   private readonly struck = new Set<number>();
   /** Enter pressed once with rigs that haven't acted: the next ends the turn. */
   private confirmEnd = false;
+  /** Target cell awaiting a second confirmation click when a strike directly causes civilian/ally losses. */
+  private confirmStrike = -1;
   /** The keyboard's cell (arrows move it, Space acts there), or −1 till a key is pressed. */
   private cursor = -1;
   /** Quick-reference legend overlay (? button or ? key). */
@@ -1438,10 +1440,10 @@ export class Fight {
       <div class="squad">${rigs}<div class="keys">Click a rig, a cell, a target. <kbd>←↑→↓</kbd> cursor · <kbd>Space</kbd> act there · <kbd>Tab</kbd> next rig / weapon · <kbd>X</kbd> hold fire · right-click, <kbd>Esc</kbd> back · <kbd>WASD</kbd>/drag pan · <kbd>Q</kbd>/<kbd>E</kbd> turn · <kbd>1</kbd>–<kbd>6</kbd> zoom · <kbd>M</kbd> larger map · <kbd>C</kbd> the city · <kbd>V</kbd> cutaway ${this.pinned ? "on" : "auto"}</div></div>
       <div class="threats"><div class="head">Invaders strike in order</div>${threats || "<div class=threat>none aiming</div>"}${arrivals}</div>
       <div class="bar">
-        ${this.phase === "strike" ? `<button data-act="back" title="Take back this rig's move (right-click or Esc)">Undo move <kbd>Esc</kbd></button>` : ""}
+        ${this.phase === "strike" ? `<button data-act="back" title="Take back this rig's move (right-click or Esc)">Undo <kbd>Esc</kbd></button>` : ""}
         <button data-act="end" ${this.phase === "busy" || this.phase === "over" ? "disabled" : ""}>End turn <kbd>Enter</kbd></button>
-        <button data-act="reset" ${this.resets <= 0 || this.phase === "busy" || this.phase === "over" ? "disabled" : ""}>Reset turn <kbd>U</kbd> · ${this.resets} left</button>
-        <button data-act="hint" ${this.hints <= 0 || this.phase === "busy" || this.phase === "over" ? "disabled" : ""}>Hint <kbd>H</kbd> · ${this.hints} left</button>
+        <button data-act="reset" ${this.resets <= 0 || this.phase === "busy" || this.phase === "over" ? "disabled" : ""}>Reset <kbd>U</kbd> (${this.resets})</button>
+        <button data-act="hint" ${this.hints <= 0 || this.phase === "busy" || this.phase === "over" ? "disabled" : ""}>Hint <kbd>H</kbd> (${this.hints})</button>
         <button data-act="assist">Outlook ${this.assist ? "on" : "off"} <kbd>O</kbd></button>
         <button data-act="sound" title="Toggle sound effects">Sound ${sound.isMuted ? "off" : "on"}</button>
         <button data-act="help" title="Symbols and rules (?)">Help <kbd>?</kbd></button>
@@ -1523,12 +1525,14 @@ export class Fight {
     }
     this.selected = u;
     this.moveFrom = c.pos[u]!;
+    if (this.cursor >= 0) this.cursor = c.pos[u]!;
     this.weapon = 0;
     this.lift = -1;
     this.phase = "move";
     this.confirmEnd = false;
+    this.confirmStrike = -1;
     const stepHint = this.hintSteps.find((s) => s.unit === u && !this.acted.has(s.unit));
-    this.say(`${stepHint ? `Hint: ${stepHint.word} · ` : ""}${FIGHTERS[c.roster[u]!].name}: click where it moves (its own cell to stay). Right-click to cancel.`);
+    this.say(`${stepHint ? `Hint: ${stepHint.word} · ` : ""}${FIGHTERS[c.roster[u]!].name}: click where it moves (its own cell to stay, X to hold fire). Right-click to cancel.`);
     this.paint();
   }
 
@@ -1537,6 +1541,7 @@ export class Fight {
     this.weapon = w;
     this.lift = -1;
     this.preview = null;
+    this.confirmStrike = -1;
     this.say(this.strikePrompt());
     this.paint();
   }
@@ -1560,6 +1565,7 @@ export class Fight {
     this.phase = "pick";
     this.lift = -1;
     this.preview = null;
+    this.confirmStrike = -1;
   }
 
   /**
@@ -1733,6 +1739,7 @@ export class Fight {
     const hk = this.cellUnder(x, y, object, h);
     if (hk !== this.hover) {
       this.hover = hk;
+      this.confirmStrike = -1;
       this.paint();
     }
     if (this.phase !== "strike") {
@@ -1893,7 +1900,8 @@ export class Fight {
         }
       }
     }
-    if (this.phase === "strike" && object !== undefined && !glass?.has(object))
+    // wall-face fallback: only when we haven't already picked a valid target cell (so roof/hoist targets aren't overwritten)
+    if (this.phase === "strike" && object !== undefined && !glass?.has(object) && !this.targets(this.selected).has(k))
       for (const t of this.targets(this.selected).keys()) {
         const sid = this.c.arena.struct[t]!;
         if (sid >= 0 && this.c.arena.structures[sid]!.object === object) k = t;
@@ -1940,9 +1948,23 @@ export class Fight {
     if (!s) return;
     if (s.to === -1) {
       this.lift = s.dir;
+      this.confirmStrike = -1;
+      if (this.cursor >= 0) this.cursor = [...this.targets(this.selected).keys()][0] ?? this.cursor;
       this.say(this.strikePrompt());
       return this.paint();
     }
+    // safeguard against accidental friendly fire onto occupied buildings or allied rigs
+    const d = cloneCombat(c);
+    strike(d, this.selected, s);
+    const civilianLoss = Math.round(d.lost - c.lost);
+    const rigLost = c.roster.some((_, v) => teamOf(c, v) === SQUAD && c.hp[v]! > 0 && d.hp[v]! <= 0);
+    if ((civilianLoss > 0 || rigLost) && this.confirmStrike !== k) {
+      this.confirmStrike = k;
+      const why = civilianLoss > 0 ? `loses ${civilianLoss} people` : "downs one of your rigs";
+      this.say(`Careful: that strike directly ${why}! Click again to confirm, or right-click to cancel.`);
+      return this.paint();
+    }
+    this.confirmStrike = -1;
     this.act(s);
   }
 
@@ -2042,7 +2064,7 @@ export class Fight {
       this.chooseWeapon(this.selected, (this.weapon + 1) % weaponsOf(this.c, this.selected).length);
       return true;
     }
-    if (k === "x" && this.phase === "strike") {
+    if (k === "x" && (this.phase === "strike" || this.phase === "move") && this.selected >= 0) {
       void this.act(null);
       return true;
     }

@@ -139,9 +139,12 @@ async function openCity(city: City): Promise<WorldView> {
     plugins: PACKS,
     // the higher camera (D-195): 4:3 tiles, more of the board between the buildings
     projection: "steep",
+    // cap worker contexts so reloads and multi-tab play never exhaust browser WebGL2 limits
+    baking: { workers: 2 },
     // a free camera: WASD and drags pan, Q/E rotate, 1–6 zoom
     controller: cameraController({ listen: { keys: window, pointer: canvas } }),
   });
+  window.addEventListener("pagehide", () => view.destroy(), { once: true });
   view.camera.zoom = 3;
   return view;
 }
