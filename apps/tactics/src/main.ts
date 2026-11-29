@@ -15,7 +15,7 @@ import { FIGHT_ROUNDS, coopCampaign, roomCode, soloCampaign, type JointOut } fro
 import { Fight, type FightOutcome } from "./fight";
 import "./game.css";
 import { chooseThreat, drawFront } from "./overworld";
-import { depot, isUnlocked, loadProfile, loadRun, loadouts, newRun, pickSquad, reward, saveProfile, saveRun, type Run, type SavedRun } from "./runs";
+import { depot, isUnlocked, loadProfile, loadRun, loadouts, newRun, pickSquad, reward, saveProfile, saveRun, poolKey, type Run, type SavedRun } from "./runs";
 import { CITIES, type Block, type City } from "./sites";
 
 /**
@@ -59,20 +59,65 @@ const middle = (b: Block) => ({ x: b.x0 + (SIZE * b.cell) / 2, y: b.y0 + (SIZE *
  * and it's at least this far (degrees) from the world's grid; to the whole degree, so the boards of a district share their tiles.
  */
 const COHERENT = 0.5;
-const LEAST_TURN = 2;
+/** Below this the buildings are nearly square to the board anyway, and turning would only roughen the ground and kerbs (D-205). */
+const LEAST_TURN = 10;
 
-/** A block's board: turned to the angle its buildings keep to (D-205), the ground under it loaded. */
+/**
+ * A block's board: turned to the angle its buildings keep to (D-205), the ground under it loaded. A surveyed block's angle is the
+ * pool's, so every page in a room turns it alike, whatever each has razed; one linked by hand has it worked out here.
+ */
 async function boardSpec(view: WorldView, b: Block): Promise<BoardSpec> {
   const spec = { x0: b.x0, y0: b.y0, w: SIZE, h: SIZE, cell: b.cell };
   const area = [b.x0, b.y0, b.x0 + SIZE * b.cell, b.y0 + SIZE * b.cell] as const;
   await view.query.ensure(area[0] - 2, area[1] - 2, area[2] + 2, area[3] + 2);
+  if (b.angle !== undefined) return b.angle ? { ...spec, angle: b.angle } : spec;
   const turn = dominantAngle(view.query, area);
   const angle = Math.round(turn.deg);
   return turn.coherence >= COHERENT && Math.abs(turn.deg) >= LEAST_TURN && angle ? { ...spec, angle } : spec;
 }
 
-/** The fight's view at its board's angle, turned so the board lies along the screen's diagonals; the city's (no board) as it was. */
-const turnTo = (view: WorldView, board: Board | null) => view.setProjection(board?.angle ? yawProjection(STEEP_PROJECTION, -board.angle) : "steep");
+/** Turned fights' views being baked ahead (D-207), by board: let go when the fight starts or its board is taken off. */
+const bakingAhead = new WeakMap<Board, AbortController>();
+
+/**
+ * The fight's view at its board's angle, turned so the board lies along the screen's diagonals; the city's (no board) as it was.
+ * Its view baked ahead is let go: the view bakes what it shows first.
+ */
+const turnTo = (view: WorldView, board: Board | null) => {
+  if (board) bakingAhead.get(board)?.abort();
+  view.setProjection(board?.angle ? yawProjection(STEEP_PROJECTION, -board.angle) : "steep");
+};
+
+/** A board made for a fight that isn't fought: taken off, its view no longer baked ahead. */
+const dropBoard = (boards: Boards, board: Board) => {
+  bakingAhead.get(board)?.abort();
+  boards.remove(board);
+};
+
+/**
+ * A turned board's fight view baked ahead while its fight is made (D-207): into the tile cache, so the turn at the fight's start
+ * finds its tiles there. Around the board's middle, at about the zoom `Fight.frameBoard` picks (its corners in the space the
+ * panels leave), in every quarter turn: the fight picks its side as it starts.
+ */
+function bakeAhead(view: WorldView, board: Board): void {
+  if (!board.angle) return;
+  const p = yawProjection(STEEP_PROJECTION, -board.angle);
+  const rs = view.world.renderScale;
+  const corners = [0, board.w].flatMap((i) => [0, board.h].map((j) => toWorld(board, { x: i, y: j })));
+  const span = (row: readonly number[]) => {
+    const s = corners.map((q) => (row[0]! * q.x + row[1]! * q.y + row[2]! * (view.query.heightAt(q.x, q.y) ?? 0)) * rs);
+    return Math.max(...s) - Math.min(...s);
+  };
+  // ponytail: the panels' space as Fight.freeSpace measured it at 1280×800 (78% × 75% of the canvas); a layout far from that bakes a ring too many or too few
+  const dpr = window.devicePixelRatio || 1;
+  const [w, h, fw, fh] = [span(p.x), span(p.y), view.canvas.clientWidth * 0.78 * dpr, view.canvas.clientHeight * 0.75 * dpr];
+  let zoom = 1;
+  for (let n = 6; n > 1 && zoom === 1; n--) if (w * n <= 1.1 * fw && h * n <= fh) zoom = n;
+  const stop = new AbortController();
+  bakingAhead.set(board, stop);
+  const mid = toWorld(board, { x: board.w / 2, y: board.h / 2 });
+  void view.prefetch(mid.x, mid.y, { projection: p, zoom, rotations: [0, 1, 2, 3], signal: stop.signal });
+}
 
 const ui = document.getElementById("ui")!;
 const labels = document.getElementById("labels")!;
@@ -179,12 +224,13 @@ async function fightOn(
 ): Promise<{ board: Board; puzzle: Puzzle } | null> {
   const mpc = view.world.manifest.scale.metersPerCell;
   const board = await boards.add(await boardSpec(view, block));
+  bakeAhead(view, board);
   const flat = arenaFromBoard(board, view.query, view.world.manifest.surfaces, { metersPerCell: mpc });
   const arena = block.floor === undefined ? flat : rooftop(flat, block.floor);
   const w = waveSpec(wave);
   const puzzle = await brain.generate(arena, { seed, timeMs, attempts: 400, rounds: ROUNDS, arrivals: 1, squad, objectives: 2, ...w }, progress);
   if (puzzle) return { board, puzzle };
-  boards.remove(board);
+  dropBoard(boards, board);
   return null;
 }
 
@@ -244,7 +290,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
     if (!campaign || campaign.front.over) return;
     saveRun({
       world: city.world,
-      boards: cityPool.length,
+      pool: poolKey(cityPool),
       room: campaign.room,
       squad: squad.id,
       name: crew.name,
@@ -367,7 +413,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
             if (t) campaign.send({ k: "swap", threat: t.id, site: i });
             return f;
           }),
-        (f) => boards.remove(f.board),
+        (f) => dropBoard(boards, f.board),
       )
     : null;
   const lookAhead = () => {
@@ -473,7 +519,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
     const [b] = await Promise.all([begun, view.camera.lookAt(middle(site))]);
     if (!b) {
       n.close();
-      if (found) boards.remove(found.board);
+      if (found) dropBoard(boards, found.board);
       return null;
     }
     board = found?.board ?? (await boards.add(await boardSpec(view, site)));
@@ -595,7 +641,9 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
     }
   }
 
-  // the run's end: a city held counts, and squads may unlock; the kept run is done with
+  // the run's end: fights made ahead let go (and their views baked ahead, D-207); a city held counts, and squads may unlock;
+  // the kept run is done with
+  ahead?.clear();
   saveRun(null);
   const f = campaign?.front;
   if (f?.over === "held") profile.operationsHeld++;
@@ -660,7 +708,7 @@ async function main() {
   const pools = await POOLS;
   // a run kept from before a reload (D-188), if its city's pool is the one it was kept with
   const saved = loadRun();
-  const kept = saved && pools[saved.world]?.length === saved.boards ? saved : null;
+  const kept = saved && pools[saved.world] && poolKey(pools[saved.world]!) === saved.pool ? saved : null;
   const i = params.get("city");
   const linked = params.get("room");
   const sq = params.get("squad");

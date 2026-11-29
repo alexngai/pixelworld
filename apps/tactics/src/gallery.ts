@@ -4,8 +4,8 @@ import { cityPlugin as newYork } from "@pixelworlds/city-nyc";
 import { cityPlugin as paris } from "@pixelworlds/city-paris";
 import { cityPlugin as sanFrancisco } from "@pixelworlds/city-sf";
 import { cityPlugin as tokyo } from "@pixelworlds/city-tokyo";
-import { cameraController, createWorldView, type Rotation, type WorldView } from "@pixelworlds/engine";
-import { Boards, type Board } from "@pixelworlds/engine/boards";
+import { cameraController, cameraRay, createWorldView, STEEP_PROJECTION, yawProjection, type Rotation, type WorldView } from "@pixelworlds/engine";
+import { Boards, toWorld, type Board } from "@pixelworlds/engine/boards";
 import { BoardOverlay } from "@pixelworlds/tactics";
 import "./gallery.css";
 import { CITIES } from "./sites";
@@ -15,7 +15,8 @@ import { hiddenPenalty, WEIGHTS, type Site, type SurveyResult, type Terms } from
  * The map survey's gallery (D-175, docs/tactics/map-survey.md): a city's pool
  * of sites and its calibration samples as cards seen from above, the one
  * chosen in the city view from its starting side (what the game cuts away in
- * front cut away), its scores term by term, and ratings: good, fine or bad,
+ * front cut away), turned to its board's angle as its fight is (D-205), its
+ * scores term by term, and ratings: good, fine or bad,
  * with tags and a note, kept in `apps/tactics/survey/ratings.json` to fit the
  * survey's weights to. Keys: 1 good, 2 fine, 3 bad, J/K or ←/→ next and
  * previous, N the next unrated; click the view to pan and turn it (WASD, Q/E).
@@ -92,25 +93,17 @@ const view: WorldView = await createWorldView({
 const boards = new Boards(view);
 let board: Board | null = null;
 
-/** The rotation whose camera looks from a diagonal (a world cell across each way lands straight below on screen). */
-function rotationFor([tx, ty]: readonly [number, number]): Rotation {
-  const cam = view.camera;
-  const was = cam.rotation;
-  for (let r = 0; r < 4; r++) {
-    cam.rotation = r as Rotation;
-    const a = cam.project(cam.x, cam.y, 0);
-    const b = cam.project(cam.x + tx, cam.y + ty, 0);
-    if (Math.abs(a.x - b.x) < 0.01 && b.y > a.y) {
-      cam.rotation = was;
-      return r as Rotation;
-    }
-  }
-  cam.rotation = was;
-  return was;
-}
+/** The quarter turn whose camera looks from a diagonal of the board's frame, in a view turned with the board. */
+const rotationFor = ([tx, ty]: readonly [number, number]): Rotation =>
+  ([0, 1, 2, 3] as const).find((r) => {
+    const [x, y] = cameraRay(STEEP_PROJECTION, r);
+    return x === tx && y === ty;
+  }) ?? 0;
 
 async function lookAt(s: Site): Promise<void> {
   const cam = view.camera;
+  // as the game draws its fight (D-205)
+  view.setProjection(s.angle ? yawProjection(STEEP_PROJECTION, -s.angle) : "steep");
   const r = rotationFor(s.toward);
   cam.rotation = r;
   // what the game cuts away in front, from this side (D-168)
@@ -125,15 +118,16 @@ async function lookAt(s: Site): Promise<void> {
     view.layers.remove("survey-board");
     boards.remove(board);
   }
-  board = await boards.add({ x0: s.x0, y0: s.y0, w: SIZE, h: SIZE, cell: s.cell });
+  board = await boards.add({ x0: s.x0, y0: s.y0, w: SIZE, h: SIZE, cell: s.cell, angle: s.angle });
   await view.layers.add(new BoardOverlay(board, { id: "survey-board", ...(s.floor !== undefined ? { floor: s.floor } : {}) }));
   const span = SIZE * s.cell;
   await cam.lookAt({ x: s.x0 + span / 2, y: s.y0 + span / 2 });
   // the board about half the view's width
-  const a = cam.project(s.x0, s.y0 + span, 0);
-  const b = cam.project(s.x0 + span, s.y0, 0);
-  const c = cam.project(s.x0, s.y0, 0);
-  const d = cam.project(s.x0 + span, s.y0 + span, 0);
+  const at = (x: number, y: number) => {
+    const p = toWorld(board!, { x, y });
+    return cam.project(p.x, p.y, 0);
+  };
+  const [a, b, c, d] = [at(0, SIZE), at(SIZE, 0), at(0, 0), at(SIZE, SIZE)];
   const wide = Math.max(Math.abs(a.x - b.x), Math.abs(c.x - d.x)) || 1;
   cam.zoom = Math.max(1, Math.min(6, Math.round((cam.zoom * 0.5 * canvas.clientWidth) / wide)));
 }
@@ -153,7 +147,7 @@ const count = () => {
 const cards = list.map((s, i) => {
   const el = document.createElement("button");
   el.className = "card";
-  el.innerHTML = `<canvas></canvas><div class="name">${s.name}</div><div class="score"><b>${pct(s.score)}</b> <span title="readability">R ${pct(s.parts.readability)}</span> <span title="interactables">I ${pct(s.parts.interactables)}</span> <span title="character">C ${pct(s.parts.character)}</span></div><div class="grade"></div>`;
+  el.innerHTML = `<canvas></canvas><div class="name">${s.name}${s.angle ? ` <small>${s.angle}°</small>` : ""}</div><div class="score"><b>${pct(s.score)}</b> <span title="readability">R ${pct(s.parts.readability)}</span> <span title="interactables">I ${pct(s.parts.interactables)}</span> <span title="character">C ${pct(s.parts.character)}</span></div><div class="grade"></div>`;
   el.addEventListener("click", () => void select(i));
   $("cards").append(el);
   return el;
@@ -190,7 +184,8 @@ async function thumb(s: Site, c: HTMLCanvasElement): Promise<void> {
   const span = SIZE * s.cell;
   const m = Math.round(span * 0.3);
   const px = Math.max(3, Math.round(170 / (span + 2 * m)));
-  const img = await view.bakeTopDown(s.x0 - m, s.y0 - m, s.x0 + span + m, s.y0 + span + m, { px, shadows: true, sun: TOP_SUN, cache: true }).catch(() => null);
+  // along a turned board (D-205), so it lies square in the image
+  const img = await view.bakeTopDown(s.x0 - m, s.y0 - m, s.x0 + span + m, s.y0 + span + m, { px, shadows: true, sun: TOP_SUN, cache: true, ...(s.angle ? { angle: s.angle } : {}) }).catch(() => null);
   if (!img) return;
   c.width = img.width;
   c.height = img.height;
@@ -243,7 +238,7 @@ function info(): void {
   const f = s.facts;
   $("info").innerHTML = `
     <h2>${s.name}${s.sample ? ' <small class="sample">sample</small>' : ""}</h2>
-    <p class="where">${s.area ? `${s.area} · ` : ""}${s.lat !== undefined ? `${s.lat}, ${s.lon} · ` : ""}cells ${s.x0},${s.y0} · ${s.cell === 2 ? "20" : "10"} m a board cell · zone ${s.zone} · ${fightNote(play[`${keyOf(s)}${s.floor === undefined ? "" : `^${s.floor}`}`])} · <a class="play" href="/?city=${CITIES.findIndex((c) => c.world === world)}&board=${s.x0},${s.y0},${s.cell}" target="_blank">play this board</a></p>
+    <p class="where">${s.area ? `${s.area} · ` : ""}${s.lat !== undefined ? `${s.lat}, ${s.lon} · ` : ""}cells ${s.x0},${s.y0} · ${s.cell === 2 ? "20" : "10"} m a board cell · ${s.angle ? `turned ${s.angle}°` : "not turned"} · zone ${s.zone} · ${fightNote(play[`${keyOf(s)}${s.floor === undefined ? "" : `^${s.floor}`}${s.angle ? `@${s.angle}` : ""}`])} · <a class="play" href="/?city=${CITIES.findIndex((c) => c.world === world)}&board=${s.x0},${s.y0},${s.cell}" target="_blank">play this board</a></p>
     <div class="total">${bar("score", s.score)}</div>
     <div class="parts">${part("readability", WEIGHTS.readability)}${part("interactables", WEIGHTS.interactables)}${part("character", WEIGHTS.character)}</div>
     <p class="facts">${s.floor !== undefined ? `<b>rooftops</b>: the roofs ${Math.round(s.floor * view.world.manifest.scale.metersPerStep)} m up and above, the street a chasm · ` : ""}${f.buildings} buildings · ${f.hiddenCells} cells hidden (score −${pct(hiddenPenalty(f.hiddenCells))}) · ${f.water} water · ${f.burnable} burnable · ${f.cut} cells cut away in front · ${f.typology.replace("building.", "")}${f.landmark ? ` · ${f.landmark}` : ""}</p>

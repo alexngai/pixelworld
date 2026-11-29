@@ -268,8 +268,11 @@ export function depot(ui: HTMLElement, run: Run, title: string, paid: string, se
  */
 export interface SavedRun {
   world: string;
-  /** Boards in the city's pool when it was saved: a front's sites are places in it, so another pool can't resume it. */
-  boards: number;
+  /**
+   * The city's pool when it was saved (`poolKey`): a front's sites are places in it, so another pool can't resume it,
+   * even one as long (a survey re-run that only reorders it).
+   */
+  pool: string;
   room: string | null;
   squad: string;
   name: string;
@@ -282,6 +285,13 @@ export interface SavedRun {
 }
 
 const SAVE = "pixelworld.tactics.run";
+
+/** A pool's fingerprint for a kept run: each board's place, floor and angle, in order. */
+export const poolKey = (pool: readonly Block[]): string => {
+  let h = 2166136261;
+  for (const b of pool) for (const ch of `${b.x0},${b.y0},${b.cell},${b.floor ?? ""},${b.angle ?? ""};`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return `${pool.length}:${(h >>> 0).toString(36)}`;
+};
 
 export function saveRun(s: SavedRun | null): void {
   try {

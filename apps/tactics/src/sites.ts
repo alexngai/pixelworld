@@ -34,6 +34,8 @@ export interface Block {
   cell: number;
   /** A rooftop map's floor (steps, D-180): the roofs at it and above are played on, the street below is a chasm. */
   floor?: number;
+  /** The angle its fight's view turns to (degrees, D-205), the survey's (tools/survey-boards.mjs): 0 not turned; unknown for a board linked by hand. */
+  angle?: number;
   /** The survey's score, with the ratings' (D-177, D-178). */
   score: number;
 }

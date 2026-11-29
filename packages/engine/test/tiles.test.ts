@@ -1,4 +1,4 @@
-import { project } from "@pixelworlds/grid";
+import { project, resolveProjection } from "@pixelworlds/grid";
 import type { TileRequest } from "../src/runtime";
 import { describe, expect, it } from "vitest";
 import { BakedTiles, CameraMotion, MAX_CAMERA_SPEED, Prefetches, TileGrid, bakeOrder, shiftView, type TileInView } from "../src/tiles";
@@ -38,6 +38,20 @@ describe("the tile grid", () => {
     const seen = g.visibleFrom(0, viewOn(64.5, 48.5));
     expect(key(seen[0]!)).toBe("2,1");
     expect(seen.every((t) => g.inView(0, viewOn(64.5, 48.5)).find((u) => key(u) === key(t))?.visible)).toBe(true);
+  });
+});
+
+describe("a view in another projection than the grid's (D-207)", () => {
+  it("lists the tiles that projection's view shows", () => {
+    const g = grid();
+    const steep = resolveProjection("steep");
+    const c = project(64, 48, 0, 0, steep);
+    const view = { left: Math.floor(c.sx - 32), top: Math.floor(c.sy - 16), width: 64, height: 32 };
+    const asked = g.inView(0, view, steep).map(key);
+    g.projection = steep;
+    expect(asked).toEqual(g.inView(0, view).map(key));
+    g.projection = resolveProjection("iso");
+    expect(asked).not.toEqual(g.inView(0, view).map(key));
   });
 });
 
@@ -139,6 +153,18 @@ describe("prefetches", () => {
     void p.add({ x: 1, y: 1 });
     p.settle(() => true);
     expect(p.size).toBe(1);
+  });
+
+  it("let one go when it's cancelled (D-207): resolved, its tiles no longer wanted", async () => {
+    const p = new Prefetches();
+    const area = { x: 1, y: 1 };
+    let done = false;
+    void p.add(area).then(() => (done = true));
+    void p.add({ x: 2, y: 2 });
+    p.drop(area);
+    await Promise.resolve();
+    expect(done).toBe(true);
+    expect(p.wanted("r0", (a) => [{ rotation: 0 as const, tx: a.x, ty: 0 }]).map(key)).toEqual(["2,0"]);
   });
 });
 

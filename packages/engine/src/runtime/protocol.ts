@@ -63,6 +63,8 @@ export interface BakeTileMessage {
   bare?: boolean;
   /** The ground alone: no placed objects built at all, nothing kept (shown while the whole tile bakes). */
   ground?: boolean;
+  /** Bake in this projection, not the view's: a tile baked ahead for another (`WorldView.prefetch`, D-207). */
+  projection?: Projection;
   /** The tile's cells plus a context margin, clipped to the world. */
   slice: TerrainSlice;
   /**
@@ -149,7 +151,7 @@ export interface LoadPluginsMessage {
   plugins: PluginRef[];
 }
 
-/** The view's projection changed (`WorldView.setProjection`, D-205): what's asked for from now on is baked in it; the 2:1 view if absent. */
+/** The view's projection changed (`WorldView.setProjection`, D-205): what's asked for from now on is baked in it (but a tile that names its own); the 2:1 view if absent. */
 export interface ProjectionMessage {
   type: "projection";
   projection?: Projection;

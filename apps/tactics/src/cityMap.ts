@@ -79,7 +79,7 @@ export class CityMap {
   }
 
   toggle(): void {
-    if (this.open) return void (this.el.hidden = true);
+    if (this.open) return this.close();
     const b = this.board();
     [this.cx, this.cy] = b ? [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2] : [this.view.camera.x, this.view.camera.y];
     this.el.querySelector<HTMLElement>(".close-hint")!.hidden = false;
@@ -89,6 +89,8 @@ export class CityMap {
 
   close(): void {
     this.el.hidden = true;
+    // nothing more asked for from above while it's closed (D-207): its bakes go before tiles, and would hold up the fight's
+    this.top.tiles(0, 0, 0, 0);
   }
 
   /** Open it on a place (world cells), at a scale (px a cell) when given. */

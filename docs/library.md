@@ -249,7 +249,7 @@ interface WorldView {
   palette: "day" | "night"; hasNight: boolean;
   ready(): Promise<void>; invalidate(): void; resize(width, height): void;
   started: boolean; time: number; paused: boolean; timeScale: number; // game time (D-073)
-  isDrawn(x, y): boolean; prefetch(x, y, radius?): Promise<void>;      // baking ahead (D-073)
+  isDrawn(x, y): boolean; prefetch(x, y, radius? | { radius?, projection?, zoom?, rotations?, signal? }): Promise<void>; // baking ahead (D-073), for another projection too (D-207)
   stats(): ViewStats; tileBakes(): TileBake[]; timeFrames(n): number;
   bakeObject(id): Promise<((BakedImage & { rotation }) | null)[]>; // the hero tool's bake
   bakeTopDown(x0, y0, x1, y1, { px?, tilt?, shadows?, angle? }?): Promise<TopDownImage | null>; // a rectangle from above, north up (D-155), or turned `angle`° about its middle and drawn along it (D-205): RGBA in the day palette, and the baked indices
@@ -281,7 +281,16 @@ interface ViewCamera {
   - **Set at the start, or changed:** `createWorldView({ projection })` sets it, and `view.setProjection(p)` changes it: every tile and sprite bakes again in the new one, the camera's focus, quarter turn and zoom stay, and entities' headings are baked from the new yaw. `serialize` records it and `restore` sets it again. Read it from `camera.projection`; layers get it as `FrameInfo.projection`, and one that keeps sprites of its own bakes them again when it changes.
   - **What follows it:** the tiles, sprites, picking, the depth range, the see-through around a player, fog, steam and the minimap's outline of the view, in all four rotations. Its tiles are cached apart from the 2:1 view's.
   - **Painted-over hero landmarks** (D-053) are painted for the 2:1 view, and another projection resamples them (D-196). Each pixel of a tile gives its point in the world, and where the hero's 2:1 bake shows that same point, its paint there is taken. A surface the 2:1 view never saw stays unpainted, and a one-pixel detail on a surface the other view stretches may come out two pixels thick.
-  - **What stays 2:1:** start tiles (`tools/prebake.mjs`) don't match another projection, so its first view bakes; and the minimap still draws its map as a 2:1 diamond, unturned by a yaw.
+  - **Baked ahead for another projection (D-207):** `prefetch(x, y, { projection, zoom?, rotations?, signal? })` bakes, for later, the tiles a view centred there in that projection waits on (`ready`): those it would show at `zoom` (default the camera's) and the ring around them, in each of `rotations` (default the camera's), or with `radius` those within it. They go to the tile cache only, never onto the GPU or the screen, after everything the view itself wants (its visible tiles, look-ahead and other prefetches), before baking while idle, nearest first, each tile in every rotation asked before the next. A later `setProjection` to it finds them in the cache. The bake workers keep the meshes of tiles baked ahead apart from the view's (a few a worker, the first of a yaw), so the nearest stay meshed, and a tile there that bakes again once the view has turned (a cut, D-168) isn't meshed again. Aborting `signal` lets the request go (a tile under way still finishes and is kept); where tiles aren't kept (`cache: false`) it resolves at once, and once the view is in that projection it is an ordinary prefetch. A game that turns its view for a fight bakes the fight's view ahead while it's made, and aborts it when the fight starts:
+
+    ```ts
+    const ahead = new AbortController();
+    void view.prefetch(mid.x, mid.y, { projection: yawProjection(STEEP_PROJECTION, -29), zoom: 3, rotations: [0, 1, 2, 3], signal: ahead.signal });
+    // … later, the fight begins
+    ahead.abort();
+    view.setProjection(yawProjection(STEEP_PROJECTION, -29));
+    ```
+  - **What stays 2:1:** start tiles (`tools/prebake.mjs`) don't match another projection, so its first view bakes (unless baked ahead, as above); and the minimap still draws its map as a 2:1 diamond, unturned by a yaw.
   - **Cost:** the 4:3 view's tiles cover half again as many pixels for the same ground, so they bake longer and hold more GPU memory.
   - **The grid's own functions** take a projection as their last argument, 2:1 when it is left out: `project`, `projectView`, `unprojectAtHeight` and `unprojectView`. `projectionInverse` and `groundInverse` invert a projection (column-major, for shaders), `sumUV` gives how near the camera a point is over the ground from its screen position and depth (u + v unturned), and `tileAspect` gives a tile's height over its width. `cameraRay(p, r)` is the way to the camera along a view ray in grid space (a world cell across each way unturned, (1, 1); turned with a yaw) and the steps it rises over that, `rayRise(p)` those steps (2 in the 2:1 view, 3 in the higher one, at any yaw), and `projectionYaw(p)` how far a projection is turned. App code that calls them for a view should pass `camera.projection`.
 - **World → canvas:** `camera.project(x, y, h?)` is where a place is drawn, in CSS pixels from the canvas's top-left (`(render px − the view's origin) × zoom / pixelRatio`), with `onScreen`; without a height, on the ground (null where it isn't loaded). `pick(project(…))` is the place again: HUD labels, off-screen arrows, click targets.

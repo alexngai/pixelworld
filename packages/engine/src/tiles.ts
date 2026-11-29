@@ -107,8 +107,8 @@ export class TileGrid {
     return out.map(({ rotation, tx, ty }) => ({ rotation, tx, ty }));
   }
 
-  /** Tiles on or near a view (render px), visible ones first, then by distance from the centre. */
-  inView(r: Rotation, view: ViewRect): TileInView[] {
+  /** Tiles on or near a view (render px), visible ones first, then by distance from the centre; in another projection than the view's if given. */
+  inView(r: Rotation, view: ViewRect, projection = this.projection): TileInView[] {
     const RS = this.renderScale;
     const ts = this.tileSize;
     const viewL = view.left;
@@ -131,7 +131,7 @@ export class TileGrid {
           // objects rise ~96 px above the terrain, or to the top of the tallest one added
           Math.max(hi * RS + (this.objects ? 12 : 0), this.tops[i]! * RS),
           r,
-          this.projection,
+          projection,
         );
         const near =
           rect.right >= viewL - PREFETCH_PX &&
@@ -231,6 +231,12 @@ export interface PrefetchArea {
   y: number;
   /** Cells; none: the tiles a view centred there would show. */
   radius?: number;
+  /** For a view in this projection (D-207); none: the view's. */
+  projection?: Projection;
+  /** For a view at this zoom, without a radius; none: the camera's. */
+  zoom?: number;
+  /** In these rotations; none: the camera's. */
+  rotations?: readonly Rotation[];
 }
 
 interface Prefetch {
@@ -279,6 +285,12 @@ export class Prefetches {
         p.resolve();
       }
     }
+  }
+
+  /** Let a request go (cancelled), resolved. */
+  drop(area: PrefetchArea): void {
+    const i = this.list.findIndex((p) => p.area === area);
+    if (i >= 0) this.list.splice(i, 1)[0]!.resolve();
   }
 
   /** Resolve every request (the view is going away). */

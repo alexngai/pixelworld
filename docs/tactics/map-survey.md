@@ -56,7 +56,8 @@ nudges each board within half its width at runtime (D-169).
    and colour.
 2. **Candidates.** The 8 × 8 board slid over the whole city on a 4-cell step,
    at both cell sizes (one and two world cells a board cell): about 90,000
-   positions for New York.
+   positions for New York. Each is turned to its buildings' angle, as its
+   fight will be (see [Turned boards](#turned-boards)).
 3. **Coarse pass** on every position, from the raster: an approximate arena
    (each board cell's majority building, roof, water, burnable ground), the hard
    gates, then every score below except front clearance.
@@ -195,6 +196,59 @@ picks itself or the taller roof in front of it (53 and 11 of 64; before, every
 chasm cell and every roof picked another); on a flat board 58 of 64 pick
 themselves where 52 did.
 
+## Turned boards
+
+A fight is played on its board turned to its buildings' angle, in a view
+turned to match (D-205), so the survey scores each board that way too:
+
+- **The angle** of every candidate, by the game's rule: `dominantAngle` over
+  its square before the turn, to the whole degree; 0 where the buildings keep
+  to no angle (coherence under 0.5) or to the grid (under 10°). The pool keeps
+  it (`angle`), and `tools/survey-boards.mjs` takes it from there into
+  `boards.json` (working it out itself only for a pool written before), so the
+  game turns each board as it was scored.
+- **The board** cut turned about its middle (`BoardSpec.angle`): the coarse
+  pass reads the raster under its turned cells, the fine pass cuts the real
+  board turned. Rooftop floors are found on the turned board.
+- **Each side** is a diagonal of the board's frame (`toward`), its camera's ray
+  that diagonal turned in the world: `cameraRay` of the view turned by −angle.
+  The hidden cells and the clearest side, the cut in front, the landmark
+  behind and the terracing (along the board's diagonal) all follow it, and the
+  objects that count for character are those round the board in its frame.
+  The ray rises two steps a cell across each way, as the survey always had it
+  (the 2:1 view's; the game's higher view rises three).
+- **Unturned boards score exactly as before:** with every angle held at 0 the
+  survey's output is the same as before, every site, sample and term.
+- **Fights tried turned:** `tools/survey-play.mjs` cuts each board at its
+  pool's angle, and `play.json` keys a turned board with `@angle`, so a fight
+  tried on it unturned isn't taken for its own.
+
+Working out every candidate's angle costs most of the survey's time now: all
+six cities take about two and a half minutes where they took 13 s.
+
+First run turned (D-205): the survey 153 s, then 425 fights tried in 221 s
+(the boards new to the pools, and every turned one, tried again at its
+angle; 330 made a fight).
+
+| City | Pool | In, out | Turned | Boards drawn from | Pool's mean score |
+|---|---|---|---|---|---|
+| New York | 192 → 187 | 121, 126 | 143 | 164 → 154 | 0.579 → 0.566 |
+| San Francisco | 105 → 110 | 26, 21 | 22 | 80 → 80 | 0.589 → 0.589 |
+| Paris | 68 → 64 | 41, 45 | 40 | 56 → 53 | 0.553 → 0.543 |
+| Kyoto | 27 → 26 | 4, 5 | 2 | 25 → 24 | 0.608 → 0.601 |
+| Tokyo | 26 → 28 | 18, 16 | 19 | 20 → 23 | 0.600 → 0.589 |
+| Hong Kong | 21 → 25 | 13, 9 | 9 | 15 → 16 | 0.606 → 0.591 |
+
+Boards kept and unturned score as they did. Boards kept and turned score a
+little lower (New York's 26 by 0.074 on the mean, the most 0.34), mostly for
+cells hidden: unturned, Manhattan's view looked about 16° off its avenues;
+turned, it looks across the blocks at 45°. Of New York's 64 rated boards, 20
+left the pool and none came in: 11 rated good fail a gate once turned (four
+hide over 30 %, two have too few buildings, four have their open ground split,
+one too much of it), and 9 rated fine lost the election. The angles
+`tools/survey-boards.mjs` would work out itself agree with the survey's on
+every site and sample.
+
 ## Simulation
 
 Each board a fight is made on is played to its last round by four bots
@@ -252,6 +306,7 @@ four (San Francisco) to nine (Hong Kong, Kyoto) of its boards.
   "sites": [
     {
       "x0": 39, "y0": 945, "cell": 2,
+      "angle": 0,
       "toward": [-1, -1],
       "zone": 17,
       "name": "by the Woolworth Building",
@@ -358,10 +413,12 @@ does the same). The game's own server keeps port 5300.
   elected), or everything unrated. Each card is the board from above with a
   margin round it: the board outlined, and a marker at the corner the starting
   side's camera looks from.
-- **The chosen one** in the city view from its starting side, the buildings in
-  front cut away as the game cuts them (each site lists them: `cutObjects`), the
-  board's grid on it; its score, each part and term with its weight, and the
-  facts behind them. Click the view to pan (WASD) and turn it (Q, E).
+- **The chosen one** in the city view from its starting side, turned to the
+  board's angle as its fight's view is (the angle shown on the card and beside
+  the position), the buildings in front cut away as the game cuts them (each
+  site lists them: `cutObjects`), the board's grid on it; its score, each part
+  and term with its weight, and the facts behind them. A turned board's card
+  is drawn along it. Click the view to pan (WASD) and turn it (Q, E).
 - **Rating:** `1` good, `2` fine, `3` bad (then on to the next); tags for why
   (great view, landmark, character, interesting terrain, good puzzle space,
   boring, too dense, too open, occluded, ugly cut, edge of data) and a note.

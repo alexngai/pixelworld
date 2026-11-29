@@ -23,8 +23,16 @@ export class Ahead<T> {
     private readonly drop: (made: T) => void,
   ) {}
 
-  /** Make these sites' fights, in this order, after the one being made; the queue before is forgotten. */
+  /**
+   * Make these sites' fights, in this order, after the one being made; the queue before is forgotten, and fights made for
+   * sites no longer wanted (their threat gone) are let go, so what's worked on ahead for them stops too (D-207).
+   */
   want(sites: readonly number[]): void {
+    for (const [site, p] of this.made)
+      if (!sites.includes(site)) {
+        this.made.delete(site);
+        void p.then((f) => f && this.drop(f));
+      }
     this.queue = sites.filter((s) => !this.made.has(s));
     this.pump();
   }

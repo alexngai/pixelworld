@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BakeService, type FromWorker, type InitMessage, type ToWorker } from "../../src/runtime/index";
+import type { Projection } from "@pixelworlds/grid";
+import { BakeService, requestKey, type FromWorker, type InitMessage, type ToWorker } from "../../src/runtime/index";
 
 /** A pool of bake workers: tiles spread across them, and a tile's later bakes go to the one keeping its meshes. */
 
@@ -35,9 +36,9 @@ class FakeWorker {
 const init = { type: "init", tileSize: 32, margin: 8, floor: 0, worldWidth: 256, worldHeight: 256 } as unknown as InitMessage;
 const slice = { x0: 0, y0: 0, width: 1, height: 1, layers: {} };
 
-async function pool(workers: number, prepare: (t: { tx: number; ground?: boolean }) => unknown = () => ({ slice })) {
+async function pool(workers: number, prepare: (t: { tx: number; ground?: boolean }, projection?: Projection) => unknown = () => ({ slice })) {
   const made: FakeWorker[] = [];
-  const svc = await BakeService.create(init, async (t) => prepare(t) as never, () => {
+  const svc = await BakeService.create(init, async (t, p) => prepare(t, p) as never, () => {
     const w = new FakeWorker();
     made.push(w);
     return w as unknown as Worker;
@@ -140,6 +141,49 @@ describe("a pool of bake workers", () => {
     expect(done).toEqual(["0,0"]);
     svc.setProjection(undefined);
     expect(made[0]!.sent.at(-1)).toEqual({ type: "projection" });
+    svc.dispose();
+  });
+
+  it("bakes a tile asked for in a projection of its own (D-207): prepared and baked in it, kept apart, and not let go when the service's changes", async () => {
+    const prepared: [number, number | undefined][] = [];
+    const { svc, made } = await pool(1, (t, p) => {
+      prepared.push([t.tx, p?.yaw]);
+      return { slice };
+    });
+    const done: string[] = [];
+    svc.onTile = (r) => done.push(`${r.key}:${r.projection?.yaw ?? "-"}`);
+    const turned: Projection = { x: [14, -18, 0], y: [13, 11, -8], d: [1.2, 0.7, 1 / 3], yaw: -29 };
+    const ahead = { rotation: 2 as const, tx: 0, ty: 0, projection: turned };
+    svc.want([ahead]);
+    await tick();
+    expect(prepared).toEqual([[0, -29]]);
+    expect(made[0]!.sent.at(-1)).toMatchObject({ type: "bakeTile", tx: 0, rotation: 2, projection: turned });
+    // the view turns meanwhile: the tile baked ahead still comes back, as its own projection's
+    svc.setProjection({ x: [14, -14, 0], y: [7, 7, -8], d: [1, 1, 1 / 3] });
+    made[0]!.answer();
+    await tick();
+    expect(done).toEqual([`${requestKey(ahead)}:-29`]);
+    expect(requestKey(ahead)).not.toBe("2:0,0");
+    expect(svc.isDone(requestKey(ahead)) && !svc.isDone("2:0,0")).toBe(true);
+    // the same tile in the service's projection is another request, baked without one of its own
+    svc.want([ahead, { rotation: 2, tx: 0, ty: 0 }]);
+    await tick();
+    const last = made[0]!.sent.at(-1) as { type: string; projection?: Projection };
+    expect([last.type, last.projection]).toEqual(["bakeTile", undefined]);
+    svc.dispose();
+  });
+
+  it("keeps a tile's meshes by yaw (D-207): its bake at another yaw needn't wait for the worker holding the first", async () => {
+    const { svc, made } = await pool(2);
+    const turned: Projection = { x: [14, -18, 0], y: [13, 11, -8], d: [1.2, 0.7, 1 / 3], yaw: -29 };
+    svc.want([{ rotation: 0, tx: 0, ty: 0 }]);
+    await tick();
+    made[0]!.answer();
+    await tick();
+    // both idle: 0,0 at another yaw goes to the first free worker, though worker 0 keeps 0,0's unturned meshes
+    svc.want([{ rotation: 0, tx: 1, ty: 0 }, { rotation: 0, tx: 0, ty: 0, projection: turned }]);
+    await tick();
+    expect(made.map((w) => w.tiles)).toEqual([["0,0", "1,0"], ["0,0"]]);
     svc.dispose();
   });
 });

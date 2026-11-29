@@ -9,6 +9,7 @@ import {
   TileCache,
   MAX_REVEALS,
   objectInSlice,
+  requestKey,
   revealRect,
   tileKey,
   worldDepthRange,
@@ -40,6 +41,7 @@ import type {
   FrameInfo,
   LayerContext,
   LayerRegistry,
+  PrefetchOptions,
   TileBake,
   TileStore,
   ViewCamera,
@@ -402,6 +404,11 @@ class View implements WorldView {
           (res.cells ?? "") !== this.tileEdits.cellsFor(res.tx, res.ty) ||
           (res.cut ?? "") !== (res.bare ? "" : this.tileEdits.cutFor(res.tx, res.ty, res.rotation, !!res.cutaway)));
       if (outdated) this.service.forget(res.key);
+      // baked ahead for another projection (D-207): into the cache, never drawn
+      if (res.projection) {
+        if (res.image && !res.fromCache && !res.modelsFailed) void this.cache?.put(this.keyFor(res.projection)(res, res.removed, res.cells, res.cut), res.image);
+        return;
+      }
       // kept under the objects it was made without, so it is right for the cache whenever it was made
       const put = (img: typeof res.image) => {
         if (img && !res.fromCache && !res.modelsFailed && !res.ground) void this.cache?.put(this.cacheKey(res, res.removed, res.cells, res.cut), img);
@@ -621,21 +628,63 @@ class View implements WorldView {
     return this.baked.at(this.cam.rotation, x, y);
   }
 
-  prefetch(x: number, y: number, radius?: number): Promise<void> {
-    if (this.stopped) return Promise.resolve();
+  prefetch(x: number, y: number, radius?: number | PrefetchOptions): Promise<void> {
+    const o = typeof radius === "object" ? radius : { radius };
+    const projection = o.projection === undefined ? undefined : resolveProjection(o.projection);
+    // another projection's tiles are kept in the cache alone: without one, nowhere to keep them
+    if (this.stopped || o.signal?.aborted || (projection && !this.cache && !sameProjection(projection, this.cam.projection))) return Promise.resolve();
+    const area: PrefetchArea = {
+      x,
+      y,
+      ...(o.radius === undefined ? {} : { radius: Math.max(0, o.radius) }),
+      ...(projection ? { projection } : {}),
+      ...(o.zoom ? { zoom: Math.max(1, o.zoom) } : {}),
+      ...(o.rotations?.length ? { rotations: o.rotations } : {}),
+    };
     // the next frame asks for its tiles
-    return this.prefetches.add(radius === undefined ? { x, y } : { x, y, radius: Math.max(0, radius) });
+    const done = this.prefetches.add(area);
+    o.signal?.addEventListener("abort", () => this.prefetches.drop(area), { once: true });
+    return done;
   }
 
-  /** A prefetch's tiles in a rotation: within its radius, or those a view centred there would show. */
+  /**
+   * A prefetch's tiles in a rotation (or its own rotations): within its radius, or those a view centred there would show. For
+   * another projection (D-207), those the view waits on there (`inView`, with the ring around it), tile by tile in each
+   * rotation that shows it, so a worker meshes a tile once for all of them, nearest first. Marked with the projection,
+   * they're kept in the cache, not drawn.
+   */
   private prefetchTiles(r: Rotation, area: PrefetchArea): TileRequest[] {
-    if (area.radius !== undefined) return this.tiles.around(r, area.x, area.y, area.radius);
-    const rs = this.rs;
-    const h = this.query.heightAt(area.x, area.y) ?? this.camera.h;
-    const c = project(area.x * rs, area.y * rs, h * rs, r, this.cam.projection);
-    const width = this.cam.internalWidth;
-    const height = this.cam.internalHeight;
-    return this.tiles.visibleFrom(r, { left: Math.floor(c.sx - width / 2), top: Math.floor(c.sy - height / 2), width, height });
+    const cam = this.cam;
+    const p = area.projection ?? cam.projection;
+    const off = !sameProjection(p, cam.projection);
+    const one = (rot: Rotation): TileRequest[] => {
+      if (area.radius !== undefined) return this.tiles.around(rot, area.x, area.y, area.radius);
+      const rs = this.rs;
+      const h = this.query.heightAt(area.x, area.y) ?? this.camera.h;
+      const c = project(area.x * rs, area.y * rs, h * rs, rot, p);
+      const zoom = area.zoom ?? cam.zoom;
+      const width = Math.ceil(cam.canvasWidth / zoom);
+      const height = Math.ceil(cam.canvasHeight / zoom);
+      const view = { left: Math.floor(c.sx - width / 2), top: Math.floor(c.sy - height / 2), width, height };
+      return off ? this.tiles.inView(rot, view, p) : this.tiles.visibleFrom(rot, view);
+    };
+    const lists = (area.rotations ?? [r]).map(one);
+    if (lists.length === 1 && !off) return lists[0]!;
+    const byTile = new Map<string, TileRequest[]>();
+    for (let i = 0; lists.some((l) => i < l.length); i++)
+      for (const l of lists) {
+        const t = l[i];
+        if (!t) continue;
+        const at = byTile.get(`${t.tx},${t.ty}`) ?? [];
+        if (!at.length) byTile.set(`${t.tx},${t.ty}`, at);
+        at.push({ rotation: t.rotation, tx: t.tx, ty: t.ty, ...(off ? { projection: p } : {}) });
+      }
+    return [...byTile.values()].flat();
+  }
+
+  /** Whether a wanted tile is baked: on the GPU and up to date, or one for another projection (D-207) done, kept in the cache. */
+  private bakedFor(t: TileRequest): boolean {
+    return t.projection ? this.service.isDone(requestKey(t)) : this.has(tileKey(t.rotation, t.tx, t.ty, t.bare, t.ground, t.cutaway));
   }
 
   /** The tiles the view will show `lookAhead` seconds along the camera's motion, if it moves. */
@@ -723,21 +772,24 @@ class View implements WorldView {
       : [];
     // the cutaway variants of the tiles cuts reach (D-167), shown or not: ready when the cutaway is turned on
     const cutaway = order.filter((t) => this.tileEdits.hasCuts(t.tx, t.ty, r)).map((t) => ({ rotation: r, tx: t.tx, ty: t.ty, cutaway: true }));
-    this.wanted = bakeOrder(order, this.aheadTiles(r, info), asked, [...this.bareWanted(r, order), ...cutaway], ground);
+    // those asked for another projection (D-207) after everything else the view wants, into the cache
+    const later = asked.filter((t) => t.projection);
+    this.wanted = bakeOrder(order, this.aheadTiles(r, info), later.length ? asked.filter((t) => !t.projection) : asked, [...this.bareWanted(r, order), ...cutaway], ground);
+    if (later.length) this.wanted.push(...later);
     // a tile baked while idle and wanted now: asked for again, the cache has it
     if (this.idleDone.size)
       for (const t of this.wanted) {
         const k = tileKey(t.rotation, t.tx, t.ty, false, false, t.cutaway);
-        if (!t.bare && this.idleDone.delete(k)) this.service.forget(k);
+        if (!t.bare && !t.projection && this.idleDone.delete(k)) this.service.forget(k);
       }
     // nothing else waiting and the camera still: one tile at a time for later (another rotation, around
     // the view); while it moves, the look-ahead has the tiles that matter
     const still = Math.hypot(this.motion.vx, this.motion.vy) < IDLE_SPEED;
-    const busy = !still || this.wanted.some((t) => !this.has(tileKey(t.rotation, t.tx, t.ty, t.bare, t.ground, t.cutaway)));
+    const busy = !still || this.wanted.some((t) => !this.bakedFor(t));
     const idle = this.idleBake && !busy ? this.nextIdle(r, info) : null;
     if (idle) this.idleAsked.add(tileKey(idle.rotation, idle.tx, idle.ty, false, false, idle.cutaway));
     this.service.want(idle ? [...this.wanted, idle] : this.wanted);
-    if (this.prefetches.size) this.prefetches.settle((t) => this.has(tileKey(t.rotation, t.tx, t.ty)));
+    if (this.prefetches.size) this.prefetches.settle((t) => (t.projection ? this.bakedFor(t) : this.has(tileKey(t.rotation, t.tx, t.ty))));
 
     const drawTiles: GpuImage[] = [];
     // tiles' ground alone, under everything while they bake (a whole tile leaves holes where its neighbours' buildings stand)
@@ -993,7 +1045,7 @@ class View implements WorldView {
       groundTiles: t.ground,
       tilesFromCache: t.fromCache,
       tilesPerRotation: this.tiles.count,
-      tilesPending: this.wanted.filter((t) => !this.has(tileKey(t.rotation, t.tx, t.ty, t.bare, t.ground))).length,
+      tilesPending: this.wanted.filter((t) => (t.projection ? !this.bakedFor(t) : !this.has(tileKey(t.rotation, t.tx, t.ty, t.bare, t.ground)))).length,
       ...chunkStats(this.w.store),
       gpuTiles: [...this.gpu.values()].filter((e) => e.img).length,
       gpuMB: this.gpuBytes / (1024 * 1024),

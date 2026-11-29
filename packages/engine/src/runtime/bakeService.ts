@@ -1,7 +1,7 @@
-import type { Rotation } from "@pixelworlds/grid";
+import { projectionKey, type Rotation } from "@pixelworlds/grid";
 import type { BakedImage, Projection } from "@pixelworlds/bake";
 import { loadPlugin, type Box, type ObjectInstance, type PluginReport } from "@pixelworlds/generators";
-import { BakeHost } from "./bakeHost";
+import { BakeHost, sceneOut } from "./bakeHost";
 import { ModelFailures } from "./modelFailures";
 import {
   sliceTransferables,
@@ -39,9 +39,17 @@ export interface TileRequest {
    * tile, so the view switches between them at once (`WorldView.cutaway`).
    */
   cutaway?: boolean;
+  /**
+   * Baked in this projection, not the service's (D-207): a tile baked ahead
+   * for a view in another (`WorldView.prefetch`). Changing the service's
+   * projection doesn't let it go.
+   */
+  projection?: Projection;
 }
 
-const requestKey = (t: TileRequest): TileKey => tileKey(t.rotation, t.tx, t.ty, t.bare, t.ground, t.cutaway);
+/** A request's key: its tile's, and another projection's apart. */
+export const requestKey = (t: TileRequest): TileKey =>
+  tileKey(t.rotation, t.tx, t.ty, t.bare, t.ground, t.cutaway) + (t.projection ? `@${projectionKey(t.projection)}` : "");
 
 /**
  * What `prepare` hands back: a cached image, or a terrain slice to bake.
@@ -107,11 +115,12 @@ interface Baker {
   worker: Worker | null;
   /** A sprite or object bake, or a tile being prepared or baked; null while idle. */
   job: { id: number; tile: (TileRequest & { key: TileKey; removed?: number[]; cells?: string; cut?: string }) | null; epoch: number } | null;
-  /** Tiles (tx,ty) whose meshes its BakeHost keeps, oldest first, as the host evicts them. */
+  /** Tiles whose meshes its BakeHost keeps ("yaw|tx,ty", `meshAt`), oldest first, as the host evicts them; those baked ahead in a projection of their own (D-207) apart. */
   meshes: string[];
+  ahead: string[];
 }
 
-/** Tile scenes (meshes) the bakers keep between them, for a tile's other rotations and its bare variant. */
+/** Tile scenes (meshes) the bakers keep between them, for a tile's other rotations and its bare variant; as many again for tiles baked ahead (D-207). */
 const MESH_SCENES = 6;
 
 /**
@@ -129,7 +138,7 @@ export class BakeService {
   private done = new Set<TileKey>();
   /** Tiles being prepared or baked. */
   private inFlight = new Set<TileKey>();
-  /** The baker that keeps a tile's meshes (tx,ty). */
+  /** The baker that keeps a tile's meshes ("yaw|tx,ty", `meshAt`). */
   private owners = new Map<string, Baker>();
   /** Scenes each baker keeps (its share of MESH_SCENES). */
   private meshScenes = MESH_SCENES;
@@ -228,7 +237,7 @@ export class BakeService {
           clearTimeout(timer);
           this.renderer = msg.renderer;
           this.mode = "worker";
-          const b: Baker = { transport: { send: (m, t = []) => worker.postMessage(m, t) }, worker, job: null, meshes: [] };
+          const b: Baker = { transport: { send: (m, t = []) => worker.postMessage(m, t) }, worker, job: null, meshes: [], ahead: [] };
           worker.onmessage = (e: MessageEvent<FromWorker>) => this.receive(b, e.data);
           resolve(b);
         } else if (msg.type === "error") {
@@ -250,7 +259,7 @@ export class BakeService {
       if (msg.type === "ready") this.renderer = msg.renderer;
       else queue.push(msg);
     });
-    const b: Baker = { transport: { send: () => {} }, worker: null, job: null, meshes: [] };
+    const b: Baker = { transport: { send: () => {} }, worker: null, job: null, meshes: [], ahead: [] };
     b.transport = {
       send: (m) => {
         // Defer so callers see the same async behaviour as with a worker.
@@ -294,7 +303,8 @@ export class BakeService {
   /**
    * Bake in another projection from now on (D-205): the bakers are told, and
    * every tile done or under way is forgotten (one still baking is let go when
-   * it comes back). Sprites asked for after this are baked in it too.
+   * it comes back, but one asked for in a projection of its own, D-207).
+   * Sprites asked for after this are baked in it too.
    */
   setProjection(projection: Projection | undefined): void {
     if (this.disposed) return;
@@ -373,7 +383,7 @@ export class BakeService {
     for (const t of this.wanted) {
       const key = requestKey(t);
       if (this.done.has(key) || this.inFlight.has(key)) continue;
-      const owner = this.owners.get(`${t.tx},${t.ty}`);
+      const owner = this.owners.get(this.meshAt(t));
       if (owner === undefined || owner === b) return t;
     }
     return null;
@@ -404,10 +414,10 @@ export class BakeService {
     const tile = { ...t, key, removed: undefined as number[] | undefined, cells: undefined as string | undefined, cut: undefined as string | undefined };
     b.job = { id, tile, epoch: this.epoch };
     this.inFlight.add(key);
-    this.prepare(t, this.projection).then(
+    this.prepare(t, t.projection ?? this.projection).then(
       (prepared) => {
-        // the projection changed while it was prepared: let go
-        if (b.job?.id === id && b.job.epoch !== this.epoch) return this.finish(b, id, null, null, false);
+        // the projection changed while it was prepared: let go (but a tile in a projection of its own)
+        if (b.job?.id === id && b.job.epoch !== this.epoch && !t.projection) return this.finish(b, id, null, null, false);
         tile.removed = prepared.removed?.length ? prepared.removed : undefined;
         tile.cells = prepared.cells || undefined;
         tile.cut = prepared.cut || undefined;
@@ -419,8 +429,9 @@ export class BakeService {
           const removed = tile.removed ? { removed: tile.removed } : {};
           const cells = tile.cells ? { cells: tile.cells } : {};
           const cut = tile.cut ? { cut: tile.cut } : {};
+          const projection = t.projection ? { projection: t.projection } : {};
           b.transport.send(
-            { type: "bakeTile", id, rotation: t.rotation, tx: t.tx, ty: t.ty, ...variant, slice: prepared.slice, ...removed, ...cells, ...cut },
+            { type: "bakeTile", id, rotation: t.rotation, tx: t.tx, ty: t.ty, ...variant, ...projection, slice: prepared.slice, ...removed, ...cells, ...cut },
             sliceTransferables(prepared.slice),
           );
         }
@@ -432,16 +443,23 @@ export class BakeService {
     );
   }
 
-  /** As its BakeHost does: a baked tile's meshes are kept, first in first out, up to the baker's share. */
+  /** Where a tile's meshes are kept, as its BakeHost keeps them: by the yaw they're voxelised at (D-205) and the tile. */
+  private meshAt(t: TileRequest): string {
+    return `${(t.projection ?? this.projection)?.yaw ?? 0}|${t.tx},${t.ty}`;
+  }
+
+  /** As its BakeHost does: a baked tile's meshes are kept, first in first out, up to the baker's share (`sceneOut`). */
   private keepMeshes(b: Baker, t: TileRequest): void {
-    const at = `${t.tx},${t.ty}`;
+    const at = this.meshAt(t);
     this.owners.set(at, b);
-    if (b.meshes.includes(at)) return;
-    b.meshes.push(at);
-    if (b.meshes.length > this.meshScenes) {
-      const old = b.meshes.shift()!;
-      if (this.owners.get(old) === b) this.owners.delete(old);
+    if (b.meshes.includes(at) || b.ahead.includes(at)) return;
+    const lane = t.projection ? b.ahead : b.meshes;
+    const out = sceneOut(lane, at, this.meshScenes, !!t.projection);
+    if (out !== undefined) {
+      lane.splice(lane.indexOf(out), 1);
+      if (this.owners.get(out) === b) this.owners.delete(out);
     }
+    lane.push(at);
   }
 
   private receive(b: Baker, msg: FromWorker): void {
@@ -471,7 +489,7 @@ export class BakeService {
     if (sprite) {
       this.spriteJobs.delete(id);
       sprite(image);
-    } else if (job?.tile && job.epoch !== this.epoch) {
+    } else if (job?.tile && job.epoch !== this.epoch && !job.tile.projection) {
       // asked for in the projection before (D-205): let go
     } else if (job?.tile) {
       const p = job.tile;
@@ -493,7 +511,8 @@ export class BakeService {
       const removed = p.removed ? { removed: p.removed } : {};
       const cells = p.cells ? { cells: p.cells } : {};
       const cut = p.cut ? { cut: p.cut } : {};
-      this.onTile({ key, rotation: t.rotation, tx: t.tx, ty: t.ty, ...variant, image, stats, fromCache, modelsFailed, ...removed, ...cells, ...cut });
+      const projection = p.projection ? { projection: p.projection } : {};
+      this.onTile({ key, rotation: t.rotation, tx: t.tx, ty: t.ty, ...variant, ...projection, image, stats, fromCache, modelsFailed, ...removed, ...cells, ...cut });
     }
     this.pump();
   }

@@ -381,6 +381,29 @@ export interface ViewStats {
   modelsFailed: number;
 }
 
+/** What `WorldView.prefetch` bakes, beyond a place (D-207). */
+export interface PrefetchOptions {
+  /** The tiles within this many cells of the place; none: those a view centred there would show. */
+  radius?: number;
+  /**
+   * For a view in this projection, such as one turned by a yaw that a later
+   * `setProjection` turns to: its tiles are baked into the tile cache only,
+   * never drawn or held on the GPU, after everything the view itself wants
+   * (its look-ahead, other prefetches), and `setProjection` to it finds them
+   * there. Without a radius, those a view centred there waits on (`ready`):
+   * the tiles it would show and the ring around them. Where tiles aren't
+   * kept (no cache) it resolves at once. The view's own projection, or once
+   * the view turns to it: as without.
+   */
+  projection?: ProjectionPreset | Projection;
+  /** For a view at this zoom, without a radius (default the camera's): a lower zoom shows more tiles. */
+  zoom?: number;
+  /** In these quarter turns (default the camera's, as it turns); each tile in all of them before the next tile. */
+  rotations?: readonly Rotation[];
+  /** Cancels the request: its tiles not baked yet aren't, and its promise resolves (one under way still finishes and is kept). */
+  signal?: AbortSignal;
+}
+
 /** One tile bake's timings (`recordBakes`). */
 export interface TileBake {
   rotation: number;
@@ -507,9 +530,11 @@ export interface WorldView extends ControllerView {
    * fast player is heading, the next stop. Without a radius, the tiles a
    * view centred there would show; with one, the tiles within that many
    * cells. Resolves once they are baked in the current rotation (or when
-   * the view is destroyed).
+   * the view is destroyed). With options, for a view at another zoom, in
+   * other rotations, or in another projection (baked for later, kept in the
+   * tile cache: `PrefetchOptions.projection`, D-207); cancelled by a signal.
    */
-  prefetch(x: number, y: number, radius?: number): Promise<void>;
+  prefetch(x: number, y: number, radius?: number | PrefetchOptions): Promise<void>;
   /** Something changed that the engine can't see: redraw, and make `ready()` wait for it. */
   invalidate(): void;
   /** Set the drawing size (device pixels); with `size` omitted the view follows the canvas instead. */

@@ -3,151 +3,13 @@
  "zoning": "character",
  "zones": 55,
  "candidates": 20166,
- "passed": 2423,
+ "passed": 2568,
  "sites": [
-  {
-   "x0": 408,
-   "y0": 196,
-   "cell": 2,
-   "toward": [
-    -1,
-    1
-   ],
-   "score": 0.689,
-   "parts": {
-    "readability": 0.97,
-    "interactables": 0.652,
-    "character": 0.442
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.943,
-    "clearance": 0.949,
-    "water": 0.9,
-    "fire": 1,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 1,
-    "landmark": 0.8,
-    "signature": 0.161,
-    "richness": 0.287,
-    "age": 0.55
-   },
-   "facts": {
-    "buildings": 7,
-    "hiddenCells": 4,
-    "water": 13,
-    "burnable": 11,
-    "cut": 13,
-    "landmark": "pont-neuf-north",
-    "typology": "building.residential"
-   },
-   "cutObjects": [
-    23784
-   ],
-   "zone": 33,
-   "name": "by the Pont Neuf",
-   "lon": 2.342,
-   "lat": 48.859
-  },
-  {
-   "x0": 120,
-   "y0": 228,
-   "cell": 1,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.675,
-   "parts": {
-    "readability": 0.838,
-    "interactables": 0.717,
-    "character": 0.474
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.667,
-    "clearance": 0.75,
-    "water": 0,
-    "fire": 1,
-    "topples": 1,
-    "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 1,
-    "landmark": 0.608,
-    "signature": 0.504,
-    "richness": 0.246,
-    "age": 0.527
-   },
-   "facts": {
-    "buildings": 11,
-    "hiddenCells": 4,
-    "water": 0,
-    "burnable": 8,
-    "cut": 16,
-    "landmark": "eiffel-tower",
-    "typology": "building.haussmann"
-   },
-   "cutObjects": [
-    1705,
-    5153,
-    14836,
-    22103
-   ],
-   "zone": 34,
-   "name": "haussmann blocks",
-   "lon": 2.302,
-   "lat": 48.856
-  },
-  {
-   "x0": 108,
-   "y0": 140,
-   "cell": 1,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.671,
-   "parts": {
-    "readability": 0.95,
-    "interactables": 0.733,
-    "character": 0.275
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.832,
-    "clearance": 1,
-    "water": 1,
-    "fire": 1,
-    "topples": 1,
-    "leaps": 0.333,
-    "bands": 0.667,
-    "chokepoints": 0.333,
-    "landmark": 0.092,
-    "signature": 0.383,
-    "richness": 0.215,
-    "age": 0.529
-   },
-   "facts": {
-    "buildings": 7,
-    "hiddenCells": 1,
-    "water": 4,
-    "burnable": 12,
-    "cut": 0,
-    "landmark": "eiffel-tower",
-    "typology": "building.haussmann"
-   },
-   "cutObjects": [],
-   "zone": 18,
-   "name": "haussmann blocks",
-   "lon": 2.3,
-   "lat": 48.864
-  },
   {
    "x0": 104,
    "y0": 208,
    "cell": 1,
+   "angle": 0,
    "toward": [
     1,
     1
@@ -191,101 +53,148 @@
    "lat": 48.858
   },
   {
-   "x0": 452,
-   "y0": 236,
-   "cell": 1,
+   "x0": 468,
+   "y0": 240,
+   "cell": 2,
+   "angle": 28,
    "toward": [
     1,
-    1
+    -1
    ],
-   "score": 0.667,
+   "score": 0.666,
    "parts": {
-    "readability": 0.948,
-    "interactables": 0.633,
-    "character": 0.38
+    "readability": 0.952,
+    "interactables": 0.517,
+    "character": 0.544
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.828,
+    "terraced": 0.841,
     "clearance": 1,
-    "water": 0,
-    "fire": 1,
-    "topples": 0.5,
-    "leaps": 0.667,
-    "bands": 0.667,
+    "water": 1,
+    "fire": 0.667,
+    "topples": 0,
+    "leaps": 0.333,
+    "bands": 0.333,
     "chokepoints": 1,
-    "landmark": 0.692,
-    "signature": 0.049,
-    "richness": 0.232,
-    "age": 0.667
+    "landmark": 0.8,
+    "signature": 0.403,
+    "richness": 0.379,
+    "age": 0.588
    },
    "facts": {
-    "buildings": 6,
-    "hiddenCells": 1,
-    "water": 0,
-    "burnable": 12,
+    "buildings": 5,
+    "hiddenCells": 4,
+    "water": 10,
+    "burnable": 2,
     "cut": 0,
-    "landmark": "pont-neuf-north",
+    "landmark": "notre-dame",
     "typology": "building.commercial"
    },
    "cutObjects": [],
    "zone": 40,
-   "name": "commercial blocks",
-   "lon": 2.347,
+   "name": "by the Notre Dame",
+   "area": "Le Marais",
+   "lon": 2.35,
    "lat": 48.855
   },
   {
-   "x0": 248,
+   "x0": 260,
    "y0": 160,
+   "cell": 1,
+   "angle": 23,
+   "toward": [
+    1,
+    -1
+   ],
+   "score": 0.663,
+   "parts": {
+    "readability": 0.956,
+    "interactables": 0.715,
+    "character": 0.262
+   },
+   "terms": {
+    "hidden": 1,
+    "terraced": 0.855,
+    "clearance": 1,
+    "water": 1,
+    "fire": 0.875,
+    "topples": 0.5,
+    "leaps": 1,
+    "bands": 0.667,
+    "chokepoints": 0.333,
+    "landmark": 0.176,
+    "signature": 0.185,
+    "richness": 0.213,
+    "age": 0.668
+   },
+   "facts": {
+    "buildings": 6,
+    "hiddenCells": 0,
+    "water": 12,
+    "burnable": 18,
+    "cut": 0,
+    "landmark": "pont-alexandre-iii",
+    "typology": "building.residential"
+   },
+   "cutObjects": [],
+   "zone": 24,
+   "name": "residential blocks",
+   "lon": 2.321,
+   "lat": 48.862
+  },
+  {
+   "x0": 408,
+   "y0": 196,
    "cell": 2,
+   "angle": 19,
    "toward": [
     1,
     1
    ],
-   "score": 0.641,
+   "score": 0.639,
    "parts": {
-    "readability": 0.834,
-    "interactables": 0.683,
-    "character": 0.424
+    "readability": 0.9,
+    "interactables": 0.602,
+    "character": 0.416
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.514,
-    "clearance": 0.918,
-    "water": 1,
+    "terraced": 0.742,
+    "clearance": 0.91,
+    "water": 0.9,
     "fire": 1,
     "topples": 0,
-    "leaps": 1,
-    "bands": 0.667,
-    "chokepoints": 0.667,
-    "landmark": 0.668,
-    "signature": 0.223,
-    "richness": 0.268,
-    "age": 0.598
+    "leaps": 0.667,
+    "bands": 0.333,
+    "chokepoints": 1,
+    "landmark": 0.6,
+    "signature": 0.167,
+    "richness": 0.297,
+    "age": 0.742
    },
    "facts": {
-    "buildings": 11,
-    "hiddenCells": 5,
-    "water": 1,
-    "burnable": 16,
-    "cut": 21,
-    "landmark": "pont-alexandre-iii",
-    "typology": "building.commercial"
+    "buildings": 6,
+    "hiddenCells": 4,
+    "water": 13,
+    "burnable": 15,
+    "cut": 23,
+    "landmark": "pont-neuf-north",
+    "typology": "building.residential"
    },
    "cutObjects": [
-    10470,
-    13607,
-    15882
+    52089
    ],
-   "zone": 24,
-   "name": "commercial blocks",
-   "lon": 2.32,
-   "lat": 48.862
+   "zone": 33,
+   "name": "by the Pont Neuf",
+   "lon": 2.342,
+   "lat": 48.859
   },
   {
    "x0": 288,
    "y0": 32,
    "cell": 1,
+   "angle": 0,
    "toward": [
     -1,
     -1
@@ -329,234 +238,159 @@
    "lat": 48.874
   },
   {
-   "x0": 16,
-   "y0": 208,
-   "cell": 1,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.63,
-   "parts": {
-    "readability": 0.933,
-    "interactables": 0.733,
-    "character": 0.301
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.778,
-    "clearance": 1,
-    "water": 0,
-    "fire": 1,
-    "topples": 1,
-    "leaps": 1,
-    "bands": 0.667,
-    "chokepoints": 0.667,
-    "landmark": 0.2,
-    "signature": 0.381,
-    "richness": 0.304,
-    "age": 0.338
-   },
-   "facts": {
-    "buildings": 9,
-    "hiddenCells": 8,
-    "water": 0,
-    "burnable": 5,
-    "cut": 0,
-    "landmark": "eiffel-tower",
-    "typology": "building.modern"
-   },
-   "cutObjects": [],
-   "zone": 29,
-   "name": "modern blocks",
-   "lon": 2.288,
-   "lat": 48.858
-  },
-  {
-   "x0": 516,
-   "y0": 284,
-   "cell": 1,
-   "toward": [
-    -1,
-    1
-   ],
-   "score": 0.628,
-   "parts": {
-    "readability": 0.966,
-    "interactables": 0.617,
-    "character": 0.304
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.925,
-    "clearance": 0.953,
-    "water": 1,
-    "fire": 1,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 0.667,
-    "landmark": 0.206,
-    "signature": 0.333,
-    "richness": 0.234,
-    "age": 0.558
-   },
-   "facts": {
-    "buildings": 9,
-    "hiddenCells": 5,
-    "water": 6,
-    "burnable": 3,
-    "cut": 3,
-    "landmark": "notre-dame",
-    "typology": "building.residential"
-   },
-   "cutObjects": [
-    4789
-   ],
-   "zone": 43,
-   "name": "residential blocks",
-   "lon": 2.356,
-   "lat": 48.851
-  },
-  {
-   "x0": 100,
-   "y0": 112,
-   "cell": 1,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.627,
-   "parts": {
-    "readability": 0.957,
-    "interactables": 0.583,
-    "character": 0.331
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.895,
-    "clearance": 0.953,
-    "water": 0,
-    "fire": 1,
-    "topples": 0.5,
-    "leaps": 1,
-    "bands": 0.667,
-    "chokepoints": 0.333,
-    "landmark": 0.06,
-    "signature": 0.547,
-    "richness": 0.246,
-    "age": 0.578
-   },
-   "facts": {
-    "buildings": 9,
-    "hiddenCells": 4,
-    "water": 0,
-    "burnable": 11,
-    "cut": 3,
-    "landmark": "arc-de-triomphe",
-    "typology": "building.haussmann"
-   },
-   "cutObjects": [
-    282,
-    3279
-   ],
-   "zone": 18,
-   "name": "haussmann blocks",
-   "lon": 2.299,
-   "lat": 48.867
-  },
-  {
-   "x0": 204,
-   "y0": 280,
-   "cell": 1,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.625,
-   "parts": {
-    "readability": 0.907,
-    "interactables": 0.783,
-    "character": 0.335
-   },
-   "terms": {
-    "hidden": 0.958,
-    "terraced": 0.754,
-    "clearance": 1,
-    "water": 0,
-    "fire": 1,
-    "topples": 1,
-    "leaps": 1,
-    "bands": 0.667,
-    "chokepoints": 1,
-    "landmark": 0.243,
-    "signature": 0.491,
-    "richness": 0.212,
-    "age": 0.415
-   },
-   "facts": {
-    "buildings": 11,
-    "hiddenCells": 10,
-    "water": 0,
-    "burnable": 10,
-    "cut": 0,
-    "landmark": "invalides-dome",
-    "typology": "building.haussmann"
-   },
-   "cutObjects": [],
-   "zone": 46,
-   "name": "haussmann blocks",
-   "lon": 2.313,
-   "lat": 48.852
-  },
-  {
-   "x0": 28,
-   "y0": 244,
-   "cell": 1,
+   "x0": 152,
+   "y0": 252,
+   "cell": 2,
+   "angle": -44,
    "toward": [
     -1,
     -1
    ],
-   "score": 0.62,
+   "score": 0.627,
    "parts": {
-    "readability": 0.909,
-    "interactables": 0.633,
-    "character": 0.277
+    "readability": 0.874,
+    "interactables": 0.498,
+    "character": 0.511
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.695,
-    "clearance": 1,
+    "terraced": 0.589,
+    "clearance": 0.988,
     "water": 0,
-    "fire": 1,
-    "topples": 1,
+    "fire": 0.875,
+    "topples": 0,
     "leaps": 1,
-    "bands": 0.667,
-    "chokepoints": 0,
-    "landmark": 0.181,
-    "signature": 0.354,
-    "richness": 0.276,
-    "age": 0.315
+    "bands": 0.333,
+    "chokepoints": 1,
+    "landmark": 0.699,
+    "signature": 0.332,
+    "richness": 0.437,
+    "age": 0.617
    },
    "facts": {
     "buildings": 8,
-    "hiddenCells": 2,
+    "hiddenCells": 3,
     "water": 0,
-    "burnable": 6,
+    "burnable": 18,
+    "cut": 3,
+    "landmark": "invalides-dome",
+    "typology": "building.haussmann"
+   },
+   "cutObjects": [
+    2548,
+    14151
+   ],
+   "zone": 44,
+   "name": "haussmann blocks",
+   "lon": 2.307,
+   "lat": 48.854
+  },
+  {
+   "x0": 436,
+   "y0": 248,
+   "cell": 2,
+   "angle": 28,
+   "toward": [
+    1,
+    1
+   ],
+   "score": 0.623,
+   "parts": {
+    "readability": 0.85,
+    "interactables": 0.668,
+    "character": 0.416
+   },
+   "terms": {
+    "hidden": 1,
+    "terraced": 0.674,
+    "clearance": 0.793,
+    "water": 0.9,
+    "fire": 1,
+    "topples": 0,
+    "leaps": 0.667,
+    "bands": 0.667,
+    "chokepoints": 1,
+    "landmark": 0.667,
+    "signature": 0.168,
+    "richness": 0.265,
+    "age": 0.658
+   },
+   "facts": {
+    "buildings": 9,
+    "hiddenCells": 7,
+    "water": 13,
+    "burnable": 14,
+    "cut": 53,
+    "landmark": "pont-neuf-north",
+    "typology": "building.residential"
+   },
+   "cutObjects": [
+    103,
+    503,
+    648,
+    5110,
+    9950,
+    9951,
+    12743,
+    15659,
+    17046,
+    23104
+   ],
+   "zone": 49,
+   "name": "residential blocks",
+   "lon": 2.345,
+   "lat": 48.854
+  },
+  {
+   "x0": 556,
+   "y0": 292,
+   "cell": 2,
+   "angle": -42,
+   "toward": [
+    -1,
+    -1
+   ],
+   "score": 0.622,
+   "parts": {
+    "readability": 0.934,
+    "interactables": 0.805,
+    "character": 0.272
+   },
+   "terms": {
+    "hidden": 0.958,
+    "terraced": 0.841,
+    "clearance": 1,
+    "water": 1,
+    "fire": 0.813,
+    "topples": 0.5,
+    "leaps": 1,
+    "bands": 0.667,
+    "chokepoints": 1,
+    "landmark": 0.025,
+    "signature": 0.276,
+    "richness": 0.326,
+    "age": 0.667
+   },
+   "facts": {
+    "buildings": 12,
+    "hiddenCells": 10,
+    "water": 7,
+    "burnable": 19,
     "cut": 0,
-    "landmark": "eiffel-tower",
+    "landmark": "notre-dame",
     "typology": "building.haussmann"
    },
    "cutObjects": [],
-   "zone": 42,
+   "zone": 41,
    "name": "haussmann blocks",
-   "lon": 2.289,
-   "lat": 48.855
+   "lon": 2.362,
+   "lat": 48.85
   },
   {
    "x0": 88,
    "y0": 36,
    "cell": 1,
+   "angle": 0,
    "toward": [
     -1,
     1
@@ -598,57 +432,10 @@
    "lat": 48.873
   },
   {
-   "x0": 420,
-   "y0": 220,
-   "cell": 2,
-   "toward": [
-    -1,
-    -1
-   ],
-   "score": 0.613,
-   "parts": {
-    "readability": 0.936,
-    "interactables": 0.467,
-    "character": 0.426
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.803,
-    "clearance": 0.98,
-    "water": 1,
-    "fire": 1,
-    "topples": 0,
-    "leaps": 0,
-    "bands": 0.333,
-    "chokepoints": 0.667,
-    "landmark": 0.8,
-    "signature": 0.09,
-    "richness": 0.289,
-    "age": 0.579
-   },
-   "facts": {
-    "buildings": 9,
-    "hiddenCells": 3,
-    "water": 11,
-    "burnable": 10,
-    "cut": 5,
-    "landmark": "pont-neuf-north",
-    "typology": "building.commercial"
-   },
-   "cutObjects": [
-    10374,
-    14694,
-    19153
-   ],
-   "zone": 40,
-   "name": "by the Pont Neuf",
-   "lon": 2.343,
-   "lat": 48.857
-  },
-  {
    "x0": 216,
    "y0": 204,
    "cell": 1,
+   "angle": 0,
    "toward": [
     -1,
     1
@@ -690,197 +477,111 @@
    "lat": 48.858
   },
   {
-   "x0": 496,
-   "y0": 236,
-   "cell": 2,
+   "x0": 532,
+   "y0": 16,
+   "cell": 1,
+   "angle": 0,
    "toward": [
     -1,
-    1
+    -1
    ],
-   "score": 0.609,
+   "score": 0.61,
    "parts": {
-    "readability": 0.976,
-    "interactables": 0.554,
-    "character": 0.248
+    "readability": 0.863,
+    "interactables": 0.783,
+    "character": 0.257
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.919,
-    "clearance": 1,
-    "water": 1,
-    "fire": 0.25,
-    "topples": 0,
+    "terraced": 0.623,
+    "clearance": 0.906,
+    "water": 0,
+    "fire": 1,
+    "topples": 1,
     "leaps": 1,
-    "bands": 0.333,
+    "bands": 0.667,
     "chokepoints": 1,
-    "landmark": 0.253,
-    "signature": 0.159,
-    "richness": 0.209,
-    "age": 0.481
+    "landmark": 0,
+    "signature": 0.264,
+    "richness": 0.34,
+    "age": 0.617
    },
    "facts": {
-    "buildings": 5,
-    "hiddenCells": 1,
-    "water": 6,
-    "burnable": 28,
-    "cut": 0,
-    "landmark": "notre-dame",
-    "typology": "building.residential"
+    "buildings": 9,
+    "hiddenCells": 8,
+    "water": 0,
+    "burnable": 6,
+    "cut": 6,
+    "typology": "building.commercial"
    },
-   "cutObjects": [],
-   "zone": 43,
-   "name": "residential blocks near Le Marais",
-   "area": "Le Marais",
-   "lon": 2.354,
-   "lat": 48.855
+   "cutObjects": [
+    13553,
+    19360
+   ],
+   "zone": 9,
+   "name": "commercial blocks",
+   "lon": 2.358,
+   "lat": 48.875
   },
   {
-   "x0": 92,
-   "y0": 200,
+   "x0": 476,
+   "y0": 152,
    "cell": 1,
+   "angle": 17,
    "toward": [
     1,
     1
    ],
-   "score": 0.608,
-   "parts": {
-    "readability": 0.837,
-    "interactables": 0.567,
-    "character": 0.391
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.651,
-    "clearance": 0.766,
-    "water": 1,
-    "fire": 0,
-    "topples": 1,
-    "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 0,
-    "landmark": 0.294,
-    "signature": 0.56,
-    "richness": 0.217,
-    "age": 0.535
-   },
-   "facts": {
-    "buildings": 8,
-    "hiddenCells": 0,
-    "water": 0,
-    "burnable": 0,
-    "cut": 15,
-    "landmark": "eiffel-tower",
-    "typology": "building.haussmann"
-   },
-   "cutObjects": [
-    5096,
-    9608,
-    14887,
-    16866,
-    23713,
-    23950
-   ],
-   "floor": 17.6,
-   "zone": 31,
-   "name": "rooftops by the Eiffel Tower",
-   "lon": 2.298,
-   "lat": 48.859
-  },
-  {
-   "x0": 60,
-   "y0": 228,
-   "cell": 1,
-   "toward": [
-    -1,
-    -1
-   ],
    "score": 0.604,
    "parts": {
-    "readability": 0.886,
-    "interactables": 0.617,
-    "character": 0.268
+    "readability": 0.846,
+    "interactables": 0.717,
+    "character": 0.302
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.685,
-    "clearance": 0.922,
+    "terraced": 0.772,
+    "clearance": 0.656,
     "water": 0,
     "fire": 1,
     "topples": 1,
-    "leaps": 0.667,
+    "leaps": 1,
     "bands": 0.333,
-    "chokepoints": 0.667,
-    "landmark": 0.304,
-    "signature": 0.143,
-    "richness": 0.219,
-    "age": 0.529
-   },
-   "facts": {
-    "buildings": 7,
-    "hiddenCells": 2,
-    "water": 0,
-    "burnable": 9,
-    "cut": 5,
-    "landmark": "eiffel-tower",
-    "typology": "building.residential"
-   },
-   "cutObjects": [
-    3707,
-    8237
-   ],
-   "zone": 38,
-   "name": "by the Eiffel Tower",
-   "lon": 2.294,
-   "lat": 48.856
-  },
-  {
-   "x0": 556,
-   "y0": 288,
-   "cell": 2,
-   "toward": [
-    -1,
-    -1
-   ],
-   "score": 0.602,
-   "parts": {
-    "readability": 0.909,
-    "interactables": 0.658,
-    "character": 0.258
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.697,
-    "clearance": 1,
-    "water": 1,
-    "fire": 0.5,
-    "topples": 0.5,
-    "leaps": 0.333,
-    "bands": 0.667,
     "chokepoints": 1,
-    "landmark": 0.03,
-    "signature": 0.215,
-    "richness": 0.313,
-    "age": 0.708
+    "landmark": 0.063,
+    "signature": 0.419,
+    "richness": 0.295,
+    "age": 0.558
    },
    "facts": {
-    "buildings": 10,
-    "hiddenCells": 6,
-    "water": 6,
-    "burnable": 24,
-    "cut": 0,
-    "landmark": "notre-dame",
+    "buildings": 11,
+    "hiddenCells": 7,
+    "water": 0,
+    "burnable": 15,
+    "cut": 22,
+    "landmark": "pont-neuf-north",
     "typology": "building.haussmann"
    },
-   "cutObjects": [],
-   "zone": 41,
-   "name": "haussmann blocks",
-   "lon": 2.362,
-   "lat": 48.85
+   "cutObjects": [
+    2579,
+    4086,
+    4884,
+    6104,
+    9753,
+    14908,
+    17573
+   ],
+   "zone": 22,
+   "name": "haussmann blocks near Le Marais",
+   "area": "Le Marais",
+   "lon": 2.35,
+   "lat": 48.863
   },
   {
    "x0": 128,
    "y0": 28,
    "cell": 1,
+   "angle": 0,
    "toward": [
     -1,
     -1
@@ -922,100 +623,291 @@
    "lat": 48.874
   },
   {
-   "x0": 352,
-   "y0": 208,
+   "x0": 68,
+   "y0": 148,
    "cell": 2,
+   "angle": -28,
    "toward": [
     -1,
-    -1
+    1
    ],
-   "score": 0.593,
+   "score": 0.596,
    "parts": {
-    "readability": 0.888,
-    "interactables": 0.579,
-    "character": 0.267
+    "readability": 0.937,
+    "interactables": 0.61,
+    "character": 0.201
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.655,
-    "clearance": 0.965,
+    "terraced": 0.795,
+    "clearance": 0.996,
     "water": 1,
-    "fire": 0.75,
-    "topples": 0,
-    "leaps": 0.667,
-    "bands": 0.333,
-    "chokepoints": 1,
-    "landmark": 0.195,
-    "signature": 0.158,
-    "richness": 0.292,
-    "age": 0.59
-   },
-   "facts": {
-    "buildings": 7,
-    "hiddenCells": 1,
-    "water": 2,
-    "burnable": 20,
-    "cut": 9,
-    "landmark": "pont-neuf-south",
-    "typology": "building.residential"
-   },
-   "cutObjects": [
-    6601,
-    14116
-   ],
-   "zone": 35,
-   "name": "residential blocks",
-   "lon": 2.334,
-   "lat": 48.858
-  },
-  {
-   "x0": 160,
-   "y0": 264,
-   "cell": 2,
-   "toward": [
-    -1,
-    -1
-   ],
-   "score": 0.593,
-   "parts": {
-    "readability": 0.934,
-    "interactables": 0.483,
-    "character": 0.324
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.779,
-    "clearance": 1,
-    "water": 0,
-    "fire": 1,
+    "fire": 0.625,
     "topples": 0,
     "leaps": 1,
-    "bands": 0.667,
-    "chokepoints": 0.333,
-    "landmark": 0.225,
-    "signature": 0.225,
-    "richness": 0.427,
-    "age": 0.55
+    "bands": 0.333,
+    "chokepoints": 1,
+    "landmark": 0.188,
+    "signature": 0.13,
+    "richness": 0.221,
+    "age": 0.338
    },
    "facts": {
     "buildings": 10,
-    "hiddenCells": 1,
+    "hiddenCells": 3,
+    "water": 8,
+    "burnable": 22,
+    "cut": 1,
+    "landmark": "eiffel-tower",
+    "typology": "building.residential"
+   },
+   "cutObjects": [
+    4170
+   ],
+   "zone": 27,
+   "name": "residential blocks",
+   "lon": 2.295,
+   "lat": 48.863
+  },
+  {
+   "x0": 500,
+   "y0": 112,
+   "cell": 1,
+   "angle": 19,
+   "toward": [
+    1,
+    -1
+   ],
+   "score": 0.596,
+   "parts": {
+    "readability": 0.937,
+    "interactables": 0.567,
+    "character": 0.241
+   },
+   "terms": {
+    "hidden": 1,
+    "terraced": 0.789,
+    "clearance": 1,
+    "water": 0,
+    "fire": 1,
+    "topples": 1,
+    "leaps": 0,
+    "bands": 0.333,
+    "chokepoints": 1,
+    "landmark": 0,
+    "signature": 0.367,
+    "richness": 0.204,
+    "age": 0.529
+   },
+   "facts": {
+    "buildings": 10,
+    "hiddenCells": 2,
     "water": 0,
     "burnable": 12,
     "cut": 0,
-    "landmark": "invalides-dome",
-    "typology": "building.commercial"
+    "typology": "building.haussmann"
    },
    "cutObjects": [],
-   "zone": 44,
-   "name": "commercial blocks",
-   "lon": 2.308,
-   "lat": 48.853
+   "zone": 20,
+   "name": "haussmann blocks",
+   "lon": 2.354,
+   "lat": 48.867
+  },
+  {
+   "x0": 20,
+   "y0": 68,
+   "cell": 1,
+   "angle": -34,
+   "toward": [
+    1,
+    -1
+   ],
+   "score": 0.593,
+   "parts": {
+    "readability": 0.881,
+    "interactables": 0.633,
+    "character": 0.354
+   },
+   "terms": {
+    "hidden": 1,
+    "terraced": 0.812,
+    "clearance": 0.75,
+    "water": 0,
+    "fire": 0.667,
+    "topples": 0.5,
+    "leaps": 1,
+    "bands": 0.667,
+    "chokepoints": 1,
+    "landmark": 0.154,
+    "signature": 0.58,
+    "richness": 0.217,
+    "age": 0.529
+   },
+   "facts": {
+    "buildings": 7,
+    "hiddenCells": 8,
+    "water": 0,
+    "burnable": 2,
+    "cut": 16,
+    "landmark": "arc-de-triomphe",
+    "typology": "building.haussmann"
+   },
+   "cutObjects": [
+    9170,
+    14931,
+    21184
+   ],
+   "zone": 0,
+   "name": "haussmann blocks",
+   "lon": 2.288,
+   "lat": 48.871
+  },
+  {
+   "x0": 20,
+   "y0": 204,
+   "cell": 1,
+   "angle": 43,
+   "toward": [
+    1,
+    1
+   ],
+   "score": 0.588,
+   "parts": {
+    "readability": 0.914,
+    "interactables": 0.517,
+    "character": 0.293
+   },
+   "terms": {
+    "hidden": 1,
+    "terraced": 0.803,
+    "clearance": 0.891,
+    "water": 1,
+    "fire": 0,
+    "topples": 1,
+    "leaps": 0.667,
+    "bands": 0.333,
+    "chokepoints": 0,
+    "landmark": 0.216,
+    "signature": 0.291,
+    "richness": 0.264,
+    "age": 0.496
+   },
+   "facts": {
+    "buildings": 4,
+    "hiddenCells": 0,
+    "water": 0,
+    "burnable": 0,
+    "cut": 7,
+    "landmark": "eiffel-tower",
+    "typology": "building.residential"
+   },
+   "cutObjects": [
+    3996
+   ],
+   "floor": 18.3,
+   "zone": 29,
+   "name": "tower rooftops",
+   "lon": 2.288,
+   "lat": 48.858
+  },
+  {
+   "x0": 480,
+   "y0": 284,
+   "cell": 2,
+   "angle": 28,
+   "toward": [
+    1,
+    -1
+   ],
+   "score": 0.585,
+   "parts": {
+    "readability": 0.922,
+    "interactables": 0.501,
+    "character": 0.309
+   },
+   "terms": {
+    "hidden": 1,
+    "terraced": 0.75,
+    "clearance": 0.988,
+    "water": 1,
+    "fire": 0.563,
+    "topples": 0,
+    "leaps": 0.333,
+    "bands": 0.333,
+    "chokepoints": 1,
+    "landmark": 0.291,
+    "signature": 0.23,
+    "richness": 0.308,
+    "age": 0.507
+   },
+   "facts": {
+    "buildings": 6,
+    "hiddenCells": 3,
+    "water": 8,
+    "burnable": 23,
+    "cut": 3,
+    "landmark": "notre-dame",
+    "typology": "building.residential"
+   },
+   "cutObjects": [
+    13589,
+    13600
+   ],
+   "zone": 52,
+   "name": "by the Notre Dame",
+   "lon": 2.351,
+   "lat": 48.851
+  },
+  {
+   "x0": 120,
+   "y0": 52,
+   "cell": 1,
+   "angle": 44,
+   "toward": [
+    1,
+    1
+   ],
+   "score": 0.583,
+   "parts": {
+    "readability": 0.952,
+    "interactables": 0.627,
+    "character": 0.245
+   },
+   "terms": {
+    "hidden": 1,
+    "terraced": 0.84,
+    "clearance": 1,
+    "water": 0,
+    "fire": 0.625,
+    "topples": 0.5,
+    "leaps": 1,
+    "bands": 0.667,
+    "chokepoints": 1,
+    "landmark": 0.186,
+    "signature": 0.06,
+    "richness": 0.318,
+    "age": 0.613
+   },
+   "facts": {
+    "buildings": 9,
+    "hiddenCells": 8,
+    "water": 0,
+    "burnable": 22,
+    "cut": 0,
+    "landmark": "arc-de-triomphe",
+    "typology": "building.residential"
+   },
+   "cutObjects": [],
+   "zone": 2,
+   "name": "residential blocks",
+   "lon": 2.302,
+   "lat": 48.872
   },
   {
    "x0": 548,
    "y0": 56,
    "cell": 1,
+   "angle": 0,
    "toward": [
     1,
     1
@@ -1063,6 +955,7 @@
    "x0": 384,
    "y0": 220,
    "cell": 2,
+   "angle": 0,
    "toward": [
     -1,
     -1
@@ -1110,97 +1003,10 @@
    "lat": 48.857
   },
   {
-   "x0": 48,
-   "y0": 40,
-   "cell": 1,
-   "toward": [
-    -1,
-    -1
-   ],
-   "score": 0.571,
-   "parts": {
-    "readability": 0.964,
-    "interactables": 0.4,
-    "character": 0.368
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.881,
-    "clearance": 1,
-    "water": 0,
-    "fire": 1,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0,
-    "chokepoints": 0.667,
-    "landmark": 0.306,
-    "signature": 0.531,
-    "richness": 0.187,
-    "age": 0.467
-   },
-   "facts": {
-    "buildings": 8,
-    "hiddenCells": 5,
-    "water": 0,
-    "burnable": 11,
-    "cut": 0,
-    "landmark": "arc-de-triomphe",
-    "typology": "building.haussmann"
-   },
-   "cutObjects": [],
-   "zone": 1,
-   "name": "by the Arc De Triomphe",
-   "lon": 2.292,
-   "lat": 48.873
-  },
-  {
-   "x0": 76,
-   "y0": 140,
-   "cell": 2,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.57,
-   "parts": {
-    "readability": 0.927,
-    "interactables": 0.56,
-    "character": 0.186
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.756,
-    "clearance": 1,
-    "water": 1,
-    "fire": 0.625,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 0.667,
-    "landmark": 0.151,
-    "signature": 0.08,
-    "richness": 0.235,
-    "age": 0.388
-   },
-   "facts": {
-    "buildings": 8,
-    "hiddenCells": 3,
-    "water": 1,
-    "burnable": 22,
-    "cut": 0,
-    "landmark": "eiffel-tower",
-    "typology": "building.commercial"
-   },
-   "cutObjects": [],
-   "zone": 27,
-   "name": "commercial blocks",
-   "lon": 2.296,
-   "lat": 48.864
-  },
-  {
    "x0": 316,
    "y0": 72,
    "cell": 1,
+   "angle": 0,
    "toward": [
     -1,
     1
@@ -1247,56 +1053,10 @@
    "lat": 48.87
   },
   {
-   "x0": 284,
-   "y0": 88,
-   "cell": 1,
-   "toward": [
-    -1,
-    -1
-   ],
-   "score": 0.569,
-   "parts": {
-    "readability": 0.887,
-    "interactables": 0.683,
-    "character": 0.12
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.753,
-    "clearance": 0.844,
-    "water": 0,
-    "fire": 1,
-    "topples": 0.5,
-    "leaps": 1,
-    "bands": 0.667,
-    "chokepoints": 1,
-    "landmark": 0.137,
-    "signature": 0.033,
-    "richness": 0.244,
-    "age": 0.056
-   },
-   "facts": {
-    "buildings": 12,
-    "hiddenCells": 5,
-    "water": 0,
-    "burnable": 12,
-    "cut": 10,
-    "landmark": "palais-garnier",
-    "typology": "building.residential"
-   },
-   "cutObjects": [
-    7149,
-    22879
-   ],
-   "zone": 16,
-   "name": "residential blocks",
-   "lon": 2.324,
-   "lat": 48.869
-  },
-  {
    "x0": 180,
    "y0": 116,
    "cell": 2,
+   "angle": 0,
    "toward": [
     1,
     1
@@ -1341,6 +1101,7 @@
    "x0": 176,
    "y0": 32,
    "cell": 2,
+   "angle": 0,
    "toward": [
     1,
     1
@@ -1391,286 +1152,239 @@
    "lat": 48.873
   },
   {
-   "x0": 120,
-   "y0": 52,
-   "cell": 2,
+   "x0": 324,
+   "y0": 192,
+   "cell": 1,
+   "angle": 26,
    "toward": [
     1,
-    1
-   ],
-   "score": 0.566,
-   "parts": {
-    "readability": 0.917,
-    "interactables": 0.37,
-    "character": 0.406
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.829,
-    "clearance": 0.875,
-    "water": 0,
-    "fire": 0.688,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 0.333,
-    "landmark": 0.609,
-    "signature": 0.125,
-    "richness": 0.404,
-    "age": 0.565
-   },
-   "facts": {
-    "buildings": 13,
-    "hiddenCells": 3,
-    "water": 0,
-    "burnable": 21,
-    "cut": 32,
-    "landmark": "arc-de-triomphe",
-    "typology": "building.commercial"
-   },
-   "cutObjects": [
-    10542,
-    17746,
-    19618
-   ],
-   "zone": 2,
-   "name": "commercial blocks",
-   "lon": 2.302,
-   "lat": 48.872
-  },
-  {
-   "x0": 104,
-   "y0": 272,
-   "cell": 1,
-   "toward": [
-    -1,
     -1
    ],
-   "score": 0.56,
+   "score": 0.557,
    "parts": {
-    "readability": 0.869,
-    "interactables": 0.617,
-    "character": 0.316
+    "readability": 0.951,
+    "interactables": 0.367,
+    "character": 0.322
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.666,
-    "clearance": 0.875,
+    "terraced": 0.837,
+    "clearance": 1,
+    "water": 1,
+    "fire": 0,
+    "topples": 0,
+    "leaps": 0.667,
+    "bands": 0.333,
+    "chokepoints": 0.333,
+    "landmark": 0.048,
+    "signature": 0.579,
+    "richness": 0.219,
+    "age": 0.529
+   },
+   "facts": {
+    "buildings": 5,
+    "hiddenCells": 1,
+    "water": 12,
+    "burnable": 0,
+    "cut": 0,
+    "landmark": "pont-neuf-south",
+    "typology": "building.haussmann"
+   },
+   "cutObjects": [],
+   "zone": 35,
+   "name": "haussmann blocks",
+   "lon": 2.33,
+   "lat": 48.859
+  },
+  {
+   "x0": 300,
+   "y0": 224,
+   "cell": 1,
+   "angle": -39,
+   "toward": [
+    1,
+    -1
+   ],
+   "score": 0.557,
+   "parts": {
+    "readability": 0.86,
+    "interactables": 0.683,
+    "character": 0.239
+   },
+   "terms": {
+    "hidden": 1,
+    "terraced": 0.572,
+    "clearance": 0.953,
     "water": 0,
     "fire": 1,
     "topples": 1,
-    "leaps": 0.667,
-    "bands": 0.333,
-    "chokepoints": 0.667,
-    "landmark": 0.091,
-    "signature": 0.645,
-    "richness": 0.22,
-    "age": 0.267
+    "leaps": 0.333,
+    "bands": 0.667,
+    "chokepoints": 1,
+    "landmark": 0,
+    "signature": 0.283,
+    "richness": 0.299,
+    "age": 0.532
    },
    "facts": {
     "buildings": 10,
     "hiddenCells": 9,
     "water": 0,
-    "burnable": 4,
-    "cut": 8,
-    "landmark": "eiffel-tower",
-    "typology": "building.hbm"
+    "burnable": 6,
+    "cut": 3,
+    "typology": "building.commercial"
    },
    "cutObjects": [
-    12949,
-    15171,
-    16878
+    18156
    ],
-   "zone": 51,
-   "name": "hbm blocks",
-   "lon": 2.3,
-   "lat": 48.852
-  },
-  {
-   "x0": 296,
-   "y0": 284,
-   "cell": 2,
-   "toward": [
-    -1,
-    -1
-   ],
-   "score": 0.557,
-   "parts": {
-    "readability": 0.943,
-    "interactables": 0.505,
-    "character": 0.204
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.809,
-    "clearance": 1,
-    "water": 0,
-    "fire": 0.813,
-    "topples": 0,
-    "leaps": 0.667,
-    "bands": 0.667,
-    "chokepoints": 1,
-    "landmark": 0,
-    "signature": 0.203,
-    "richness": 0.232,
-    "age": 0.568
-   },
-   "facts": {
-    "buildings": 5,
-    "hiddenCells": 4,
-    "water": 0,
-    "burnable": 19,
-    "cut": 0,
-    "typology": "building.residential"
-   },
-   "cutObjects": [],
-   "zone": 47,
-   "name": "residential blocks",
+   "zone": 35,
+   "name": "commercial blocks",
    "lon": 2.326,
-   "lat": 48.851
+   "lat": 48.857
   },
   {
-   "x0": 44,
-   "y0": 24,
+   "x0": 328,
+   "y0": 136,
    "cell": 1,
+   "angle": 25,
    "toward": [
-    -1,
-    -1
+    1,
+    1
    ],
    "score": 0.555,
    "parts": {
-    "readability": 0.925,
-    "interactables": 0.417,
-    "character": 0.341
+    "readability": 0.899,
+    "interactables": 0.617,
+    "character": 0.191
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.749,
+    "terraced": 0.663,
     "clearance": 1,
     "water": 0,
     "fire": 1,
-    "topples": 0,
+    "topples": 0.5,
     "leaps": 1,
     "bands": 0.333,
-    "chokepoints": 0.333,
-    "landmark": 0.29,
-    "signature": 0.381,
-    "richness": 0.224,
-    "age": 0.558
+    "chokepoints": 1,
+    "landmark": 0.061,
+    "signature": 0.163,
+    "richness": 0.161,
+    "age": 0.556
    },
    "facts": {
-    "buildings": 8,
-    "hiddenCells": 5,
+    "buildings": 5,
+    "hiddenCells": 7,
     "water": 0,
-    "burnable": 8,
+    "burnable": 15,
     "cut": 0,
-    "landmark": "arc-de-triomphe",
-    "typology": "building.haussmann"
+    "landmark": "palais-garnier",
+    "typology": "building.residential"
    },
    "cutObjects": [],
-   "zone": 1,
-   "name": "by the Arc De Triomphe",
-   "lon": 2.291,
-   "lat": 48.875
+   "zone": 19,
+   "name": "residential blocks",
+   "lon": 2.33,
+   "lat": 48.864
   },
   {
-   "x0": 440,
-   "y0": 60,
-   "cell": 1,
+   "x0": 108,
+   "y0": 136,
+   "cell": 2,
+   "angle": -12,
    "toward": [
     1,
     1
    ],
    "score": 0.554,
    "parts": {
-    "readability": 0.851,
-    "interactables": 0.517,
-    "character": 0.288
+    "readability": 0.946,
+    "interactables": 0.473,
+    "character": 0.226
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.685,
-    "clearance": 0.781,
-    "water": 0,
+    "terraced": 0.819,
+    "clearance": 1,
+    "water": 0.6,
     "fire": 1,
     "topples": 0,
-    "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 1,
-    "landmark": 0,
-    "signature": 0.485,
-    "richness": 0.245,
-    "age": 0.543
-   },
-   "facts": {
-    "buildings": 9,
-    "hiddenCells": 4,
-    "water": 0,
-    "burnable": 8,
-    "cut": 14,
-    "typology": "building.haussmann"
-   },
-   "cutObjects": [
-    17008
-   ],
-   "zone": 15,
-   "name": "haussmann blocks",
-   "lon": 2.345,
-   "lat": 48.871
-  },
-  {
-   "x0": 516,
-   "y0": 116,
-   "cell": 2,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.55,
-   "parts": {
-    "readability": 0.896,
-    "interactables": 0.517,
-    "character": 0.267
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.673,
-    "clearance": 0.977,
-    "water": 0,
-    "fire": 1,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 1,
-    "landmark": 0,
-    "signature": 0.4,
-    "richness": 0.296,
-    "age": 0.491
+    "leaps": 0.333,
+    "bands": 0.667,
+    "chokepoints": 0.333,
+    "landmark": 0.083,
+    "signature": 0.205,
+    "richness": 0.243,
+    "age": 0.529
    },
    "facts": {
     "buildings": 7,
-    "hiddenCells": 6,
-    "water": 0,
-    "burnable": 12,
-    "cut": 6,
+    "hiddenCells": 4,
+    "water": 16,
+    "burnable": 13,
+    "cut": 0,
+    "landmark": "eiffel-tower",
     "typology": "building.haussmann"
    },
-   "cutObjects": [
-    9148,
-    12744,
-    12915,
-    23791
+   "cutObjects": [],
+   "zone": 18,
+   "name": "haussmann blocks",
+   "lon": 2.301,
+   "lat": 48.864
+  },
+  {
+   "x0": 488,
+   "y0": 212,
+   "cell": 2,
+   "angle": 22,
+   "toward": [
+    -1,
+    1
    ],
-   "zone": 20,
-   "name": "haussmann blocks near Le Marais",
+   "score": 0.553,
+   "parts": {
+    "readability": 0.952,
+    "interactables": 0.417,
+    "character": 0.268
+   },
+   "terms": {
+    "hidden": 1,
+    "terraced": 0.87,
+    "clearance": 0.965,
+    "water": 0,
+    "fire": 0.333,
+    "topples": 0,
+    "leaps": 1,
+    "bands": 0.333,
+    "chokepoints": 1,
+    "landmark": 0.193,
+    "signature": 0.2,
+    "richness": 0.23,
+    "age": 0.617
+   },
+   "facts": {
+    "buildings": 11,
+    "hiddenCells": 3,
+    "water": 0,
+    "burnable": 1,
+    "cut": 9,
+    "landmark": "notre-dame",
+    "typology": "building.commercial"
+   },
+   "cutObjects": [
+    23019
+   ],
+   "zone": 37,
+   "name": "commercial blocks near Le Marais",
    "area": "Le Marais",
-   "lon": 2.356,
-   "lat": 48.866
+   "lon": 2.353,
+   "lat": 48.857
   },
   {
    "x0": 336,
    "y0": 36,
    "cell": 2,
+   "angle": 0,
    "toward": [
     1,
     1
@@ -1714,53 +1428,10 @@
    "lat": 48.873
   },
   {
-   "x0": 356,
-   "y0": 60,
-   "cell": 1,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.544,
-   "parts": {
-    "readability": 0.914,
-    "interactables": 0.35,
-    "character": 0.449
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.714,
-    "clearance": 1,
-    "water": 0,
-    "fire": 0.667,
-    "topples": 0,
-    "leaps": 0.667,
-    "bands": 0,
-    "chokepoints": 1,
-    "landmark": 0.875,
-    "signature": 0.141,
-    "richness": 0.261,
-    "age": 0.529
-   },
-   "facts": {
-    "buildings": 6,
-    "hiddenCells": 7,
-    "water": 0,
-    "burnable": 2,
-    "cut": 0,
-    "landmark": "palais-garnier",
-    "typology": "building.commercial"
-   },
-   "cutObjects": [],
-   "zone": 14,
-   "name": "by the Palais Garnier",
-   "lon": 2.334,
-   "lat": 48.871
-  },
-  {
    "x0": 572,
    "y0": 40,
    "cell": 1,
+   "angle": 0,
    "toward": [
     1,
     1
@@ -1805,57 +1476,238 @@
    "lat": 48.873
   },
   {
-   "x0": 548,
-   "y0": 260,
+   "x0": 356,
+   "y0": 60,
+   "cell": 1,
+   "angle": -10,
+   "toward": [
+    1,
+    1
+   ],
+   "score": 0.54,
+   "parts": {
+    "readability": 0.933,
+    "interactables": 0.35,
+    "character": 0.447
+   },
+   "terms": {
+    "hidden": 1,
+    "terraced": 0.776,
+    "clearance": 1,
+    "water": 0,
+    "fire": 1,
+    "topples": 0,
+    "leaps": 0.333,
+    "bands": 0,
+    "chokepoints": 1,
+    "landmark": 0.875,
+    "signature": 0.135,
+    "richness": 0.26,
+    "age": 0.529
+   },
+   "facts": {
+    "buildings": 6,
+    "hiddenCells": 8,
+    "water": 0,
+    "burnable": 6,
+    "cut": 0,
+    "landmark": "palais-garnier",
+    "typology": "building.commercial"
+   },
+   "cutObjects": [],
+   "zone": 14,
+   "name": "by the Palais Garnier",
+   "lon": 2.334,
+   "lat": 48.871
+  },
+  {
+   "x0": 272,
+   "y0": 108,
    "cell": 2,
+   "angle": 26,
+   "toward": [
+    -1,
+    1
+   ],
+   "score": 0.54,
+   "parts": {
+    "readability": 0.941,
+    "interactables": 0.417,
+    "character": 0.215
+   },
+   "terms": {
+    "hidden": 1,
+    "terraced": 0.831,
+    "clearance": 0.969,
+    "water": 0,
+    "fire": 1,
+    "topples": 0,
+    "leaps": 0.333,
+    "bands": 0.333,
+    "chokepoints": 1,
+    "landmark": 0.089,
+    "signature": 0.151,
+    "richness": 0.23,
+    "age": 0.568
+   },
+   "facts": {
+    "buildings": 5,
+    "hiddenCells": 0,
+    "water": 0,
+    "burnable": 6,
+    "cut": 8,
+    "landmark": "pont-alexandre-iii",
+    "typology": "building.commercial"
+   },
+   "cutObjects": [
+    7684
+   ],
+   "zone": 16,
+   "name": "commercial blocks",
+   "lon": 2.323,
+   "lat": 48.867
+  },
+  {
+   "x0": 28,
+   "y0": 244,
+   "cell": 1,
+   "angle": 42,
    "toward": [
     -1,
     -1
    ],
-   "score": 0.543,
+   "score": 0.539,
    "parts": {
-    "readability": 0.831,
+    "readability": 0.878,
     "interactables": 0.467,
-    "character": 0.317
+    "character": 0.285
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.478,
-    "clearance": 0.949,
+    "terraced": 0.595,
+    "clearance": 1,
+    "water": 0,
+    "fire": 1,
+    "topples": 0.5,
+    "leaps": 0.667,
+    "bands": 0.333,
+    "chokepoints": 0.333,
+    "landmark": 0.181,
+    "signature": 0.373,
+    "richness": 0.285,
+    "age": 0.315
+   },
+   "facts": {
+    "buildings": 6,
+    "hiddenCells": 5,
+    "water": 0,
+    "burnable": 10,
+    "cut": 0,
+    "landmark": "eiffel-tower",
+    "typology": "building.haussmann"
+   },
+   "cutObjects": [],
+   "zone": 42,
+   "name": "haussmann blocks",
+   "lon": 2.289,
+   "lat": 48.855
+  },
+  {
+   "x0": 576,
+   "y0": 92,
+   "cell": 2,
+   "angle": -37,
+   "toward": [
+    -1,
+    -1
+   ],
+   "score": 0.538,
+   "parts": {
+    "readability": 0.886,
+    "interactables": 0.517,
+    "character": 0.179
+   },
+   "terms": {
+    "hidden": 1,
+    "terraced": 0.619,
+    "clearance": 1,
     "water": 0,
     "fire": 1,
     "topples": 0,
-    "leaps": 0.667,
+    "leaps": 1,
     "bands": 0.333,
     "chokepoints": 1,
-    "landmark": 0.08,
-    "signature": 0.367,
-    "richness": 0.442,
-    "age": 0.481
+    "landmark": 0,
+    "signature": 0.144,
+    "richness": 0.259,
+    "age": 0.475
    },
    "facts": {
-    "buildings": 8,
+    "buildings": 6,
     "hiddenCells": 3,
     "water": 0,
-    "burnable": 12,
-    "cut": 13,
-    "landmark": "notre-dame",
+    "burnable": 14,
+    "cut": 0,
     "typology": "building.residential"
    },
-   "cutObjects": [
-    11379,
-    11637
+   "cutObjects": [],
+   "zone": 23,
+   "name": "residential blocks",
+   "lon": 2.365,
+   "lat": 48.868
+  },
+  {
+   "x0": 192,
+   "y0": 76,
+   "cell": 1,
+   "angle": 33,
+   "toward": [
+    1,
+    -1
    ],
-   "zone": 37,
-   "name": "residential blocks near Le Marais",
-   "area": "Le Marais",
-   "lon": 2.361,
-   "lat": 48.853
+   "score": 0.538,
+   "parts": {
+    "readability": 0.907,
+    "interactables": 0.411,
+    "character": 0.292
+   },
+   "terms": {
+    "hidden": 1,
+    "terraced": 0.715,
+    "clearance": 0.969,
+    "water": 0,
+    "fire": 0.188,
+    "topples": 0.5,
+    "leaps": 0.667,
+    "bands": 0.667,
+    "chokepoints": 0.333,
+    "landmark": 0.233,
+    "signature": 0.304,
+    "richness": 0.22,
+    "age": 0.503
+   },
+   "facts": {
+    "buildings": 7,
+    "hiddenCells": 4,
+    "water": 0,
+    "burnable": 29,
+    "cut": 2,
+    "landmark": "grand-palais",
+    "typology": "building.haussmann"
+   },
+   "cutObjects": [
+    3900
+   ],
+   "zone": 3,
+   "name": "haussmann blocks",
+   "lon": 2.312,
+   "lat": 48.87
   },
   {
    "x0": 180,
    "y0": 228,
    "cell": 2,
+   "angle": 0,
    "toward": [
     -1,
     -1
@@ -1904,56 +1756,57 @@
    "lat": 48.856
   },
   {
-   "x0": 172,
-   "y0": 72,
-   "cell": 2,
+   "x0": 444,
+   "y0": 64,
+   "cell": 1,
+   "angle": 14,
    "toward": [
     1,
-    1
+    -1
    ],
-   "score": 0.533,
+   "score": 0.534,
    "parts": {
-    "readability": 0.914,
-    "interactables": 0.451,
-    "character": 0.328
+    "readability": 0.904,
+    "interactables": 0.467,
+    "character": 0.2
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.749,
-    "clearance": 0.957,
+    "terraced": 0.77,
+    "clearance": 0.891,
     "water": 0,
-    "fire": 0.563,
+    "fire": 1,
     "topples": 0,
     "leaps": 1,
     "bands": 0.333,
-    "chokepoints": 1,
-    "landmark": 0.214,
-    "signature": 0.38,
-    "richness": 0.37,
-    "age": 0.379
+    "chokepoints": 0.667,
+    "landmark": 0,
+    "signature": 0.211,
+    "richness": 0.274,
+    "age": 0.458
    },
    "facts": {
-    "buildings": 10,
-    "hiddenCells": 8,
+    "buildings": 7,
+    "hiddenCells": 3,
     "water": 0,
-    "burnable": 23,
-    "cut": 11,
-    "landmark": "grand-palais",
-    "typology": "building.modern"
+    "burnable": 10,
+    "cut": 7,
+    "typology": "building.residential"
    },
    "cutObjects": [
-    7961,
-    23560
+    3221,
+    12247
    ],
-   "zone": 3,
-   "name": "modern blocks",
-   "lon": 2.309,
-   "lat": 48.87
+   "zone": 12,
+   "name": "residential blocks",
+   "lon": 2.346,
+   "lat": 48.871
   },
   {
    "x0": 352,
    "y0": 284,
    "cell": 2,
+   "angle": 0,
    "toward": [
     -1,
     -1
@@ -1999,574 +1852,445 @@
    "lat": 48.851
   },
   {
-   "x0": 540,
-   "y0": 16,
+   "x0": 228,
+   "y0": 232,
    "cell": 2,
+   "angle": 15,
    "toward": [
-    -1,
+    1,
     1
    ],
    "score": 0.532,
    "parts": {
-    "readability": 0.922,
-    "interactables": 0.417,
-    "character": 0.232
+    "readability": 0.885,
+    "interactables": 0.507,
+    "character": 0.259
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.748,
+    "terraced": 0.625,
     "clearance": 0.988,
     "water": 0,
-    "fire": 1,
+    "fire": 0.938,
     "topples": 0,
-    "leaps": 0.333,
+    "leaps": 1,
     "bands": 0.333,
     "chokepoints": 1,
-    "landmark": 0,
-    "signature": 0.216,
-    "richness": 0.335,
-    "age": 0.554
+    "landmark": 0.265,
+    "signature": 0.221,
+    "richness": 0.162,
+    "age": 0.487
    },
    "facts": {
-    "buildings": 9,
-    "hiddenCells": 3,
+    "buildings": 8,
+    "hiddenCells": 7,
     "water": 0,
-    "burnable": 9,
+    "burnable": 17,
     "cut": 3,
+    "landmark": "invalides-dome",
     "typology": "building.residential"
    },
    "cutObjects": [
-    18822
+    17876
    ],
-   "zone": 11,
+   "zone": 46,
    "name": "residential blocks",
-   "lon": 2.36,
-   "lat": 48.875
-  },
-  {
-   "x0": 552,
-   "y0": 188,
-   "cell": 1,
-   "toward": [
-    -1,
-    -1
-   ],
-   "score": 0.528,
-   "parts": {
-    "readability": 0.847,
-    "interactables": 0.483,
-    "character": 0.244
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.648,
-    "clearance": 0.813,
-    "water": 0,
-    "fire": 1,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0.667,
-    "chokepoints": 0.333,
-    "landmark": 0,
-    "signature": 0.346,
-    "richness": 0.271,
-    "age": 0.484
-   },
-   "facts": {
-    "buildings": 9,
-    "hiddenCells": 4,
-    "water": 0,
-    "burnable": 3,
-    "cut": 12,
-    "typology": "building.residential"
-   },
-   "cutObjects": [
-    3085,
-    5603,
-    16976
-   ],
-   "zone": 37,
-   "name": "Le Marais",
-   "area": "Le Marais",
-   "lon": 2.361,
-   "lat": 48.86
-  },
-  {
-   "x0": 564,
-   "y0": 112,
-   "cell": 1,
-   "toward": [
-    -1,
-    -1
-   ],
-   "score": 0.525,
-   "parts": {
-    "readability": 0.916,
-    "interactables": 0.417,
-    "character": 0.253
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.836,
-    "clearance": 0.859,
-    "water": 0,
-    "fire": 1,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 0.333,
-    "landmark": 0,
-    "signature": 0.354,
-    "richness": 0.271,
-    "age": 0.529
-   },
-   "facts": {
-    "buildings": 11,
-    "hiddenCells": 5,
-    "water": 0,
-    "burnable": 7,
-    "cut": 9,
-    "typology": "building.residential"
-   },
-   "cutObjects": [
-    5519,
-    6054,
-    7813,
-    10850,
-    18059
-   ],
-   "zone": 26,
-   "name": "residential blocks",
-   "lon": 2.362,
-   "lat": 48.867
-  },
-  {
-   "x0": 56,
-   "y0": 240,
-   "cell": 1,
-   "toward": [
-    -1,
-    -1
-   ],
-   "score": 0.524,
-   "parts": {
-    "readability": 0.694,
-    "interactables": 0.683,
-    "character": 0.286
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.37,
-    "clearance": 0.531,
-    "water": 0,
-    "fire": 1,
-    "topples": 1,
-    "leaps": 0.333,
-    "bands": 0.667,
-    "chokepoints": 1,
-    "landmark": 0.253,
-    "signature": 0.281,
-    "richness": 0.332,
-    "age": 0.285
-   },
-   "facts": {
-    "buildings": 7,
-    "hiddenCells": 8,
-    "water": 0,
-    "burnable": 10,
-    "cut": 30,
-    "landmark": "eiffel-tower",
-    "typology": "building.commercial"
-   },
-   "cutObjects": [
-    6606,
-    23480,
-    23483
-   ],
-   "zone": 38,
-   "name": "commercial blocks",
-   "lon": 2.293,
+   "lon": 2.317,
    "lat": 48.855
   },
   {
-   "x0": 296,
-   "y0": 76,
-   "cell": 1,
+   "x0": 216,
+   "y0": 280,
+   "cell": 2,
+   "angle": 0,
+   "toward": [
+    1,
+    1
+   ],
+   "score": 0.526,
+   "parts": {
+    "readability": 0.886,
+    "interactables": 0.36,
+    "character": 0.41
+   },
+   "terms": {
+    "hidden": 1,
+    "terraced": 0.675,
+    "clearance": 0.934,
+    "water": 0,
+    "fire": 0.625,
+    "topples": 0,
+    "leaps": 0.333,
+    "bands": 0.333,
+    "chokepoints": 1,
+    "landmark": 0.68,
+    "signature": 0.222,
+    "richness": 0.259,
+    "age": 0.495
+   },
+   "facts": {
+    "buildings": 8,
+    "hiddenCells": 7,
+    "water": 0,
+    "burnable": 22,
+    "cut": 17,
+    "landmark": "invalides-dome",
+    "typology": "building.residential"
+   },
+   "cutObjects": [
+    601,
+    13165,
+    22830
+   ],
+   "zone": 46,
+   "name": "residential blocks",
+   "lon": 2.315,
+   "lat": 48.851
+  },
+  {
+   "x0": 444,
+   "y0": 208,
+   "cell": 2,
+   "angle": 21,
+   "toward": [
+    1,
+    1
+   ],
+   "score": 0.526,
+   "parts": {
+    "readability": 0.928,
+    "interactables": 0.428,
+    "character": 0.28
+   },
+   "terms": {
+    "hidden": 1,
+    "terraced": 0.761,
+    "clearance": 1,
+    "water": 1,
+    "fire": 0.188,
+    "topples": 0,
+    "leaps": 1,
+    "bands": 0,
+    "chokepoints": 0.667,
+    "landmark": 0.265,
+    "signature": 0.099,
+    "richness": 0.359,
+    "age": 0.542
+   },
+   "facts": {
+    "buildings": 7,
+    "hiddenCells": 7,
+    "water": 5,
+    "burnable": 29,
+    "cut": 0,
+    "landmark": "pont-neuf-north",
+    "typology": "building.residential"
+   },
+   "cutObjects": [],
+   "zone": 33,
+   "name": "residential blocks",
+   "lon": 2.347,
+   "lat": 48.858
+  },
+  {
+   "x0": 292,
+   "y0": 184,
+   "cell": 2,
+   "angle": 23,
    "toward": [
     -1,
     1
    ],
    "score": 0.521,
    "parts": {
-    "readability": 0.662,
-    "interactables": 0.567,
-    "character": 0.36
+    "readability": 0.908,
+    "interactables": 0.533,
+    "character": 0.28
    },
    "terms": {
-    "hidden": 1,
-    "terraced": 0.668,
-    "clearance": 0.047,
-    "water": 0,
-    "fire": 1,
-    "topples": 0.5,
-    "leaps": 0.667,
-    "bands": 0.333,
-    "chokepoints": 1,
-    "landmark": 0.671,
-    "signature": 0.043,
-    "richness": 0.225,
-    "age": 0.597
-   },
-   "facts": {
-    "buildings": 5,
-    "hiddenCells": 5,
-    "water": 0,
-    "burnable": 12,
-    "cut": 61,
-    "landmark": "palais-garnier",
-    "typology": "building.residential"
-   },
-   "cutObjects": [
-    3402
-   ],
-   "zone": 16,
-   "name": "residential blocks",
-   "lon": 2.326,
-   "lat": 48.87
-  },
-  {
-   "x0": 440,
-   "y0": 168,
-   "cell": 2,
-   "toward": [
-    -1,
-    -1
-   ],
-   "score": 0.52,
-   "parts": {
-    "readability": 0.884,
-    "interactables": 0.417,
-    "character": 0.298
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.652,
-    "clearance": 0.953,
+    "hidden": 0.958,
+    "terraced": 0.763,
+    "clearance": 0.992,
     "water": 0,
     "fire": 1,
     "topples": 0,
-    "leaps": 0.333,
-    "bands": 0.333,
+    "leaps": 0.667,
+    "bands": 0.667,
     "chokepoints": 1,
-    "landmark": 0.209,
-    "signature": 0.355,
-    "richness": 0.255,
-    "age": 0.429
+    "landmark": 0.001,
+    "signature": 0.359,
+    "richness": 0.321,
+    "age": 0.613
    },
    "facts": {
     "buildings": 7,
-    "hiddenCells": 6,
+    "hiddenCells": 10,
     "water": 0,
-    "burnable": 7,
-    "cut": 12,
-    "landmark": "pont-neuf-north",
-    "typology": "building.residential"
-   },
-   "cutObjects": [
-    2220,
-    11427,
-    16605,
-    23169
-   ],
-   "zone": 22,
-   "name": "residential blocks",
-   "lon": 2.346,
-   "lat": 48.861
-  },
-  {
-   "x0": 288,
-   "y0": 184,
-   "cell": 2,
-   "toward": [
-    -1,
-    -1
-   ],
-   "score": 0.517,
-   "parts": {
-    "readability": 0.844,
-    "interactables": 0.383,
-    "character": 0.312
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.502,
-    "clearance": 0.973,
-    "water": 0,
-    "fire": 1,
-    "topples": 0,
-    "leaps": 0.333,
-    "bands": 0.667,
-    "chokepoints": 0.333,
-    "landmark": 0.016,
-    "signature": 0.441,
-    "richness": 0.327,
-    "age": 0.619
-   },
-   "facts": {
-    "buildings": 5,
-    "hiddenCells": 3,
-    "water": 0,
-    "burnable": 8,
-    "cut": 7,
+    "burnable": 6,
+    "cut": 2,
     "landmark": "pont-alexandre-iii",
     "typology": "building.residential"
    },
    "cutObjects": [
-    1280,
-    7026
+    11340
    ],
    "zone": 35,
    "name": "residential blocks",
-   "lon": 2.325,
+   "lon": 2.326,
    "lat": 48.86
   },
   {
-   "x0": 516,
-   "y0": 16,
-   "cell": 1,
+   "x0": 300,
+   "y0": 116,
+   "cell": 2,
+   "angle": 28,
+   "toward": [
+    1,
+    1
+   ],
+   "score": 0.519,
+   "parts": {
+    "readability": 0.892,
+    "interactables": 0.517,
+    "character": 0.271
+   },
+   "terms": {
+    "hidden": 1,
+    "terraced": 0.718,
+    "clearance": 0.906,
+    "water": 0,
+    "fire": 1,
+    "topples": 0,
+    "leaps": 1,
+    "bands": 0.333,
+    "chokepoints": 1,
+    "landmark": 0.094,
+    "signature": 0.275,
+    "richness": 0.282,
+    "age": 0.596
+   },
+   "facts": {
+    "buildings": 12,
+    "hiddenCells": 9,
+    "water": 0,
+    "burnable": 15,
+    "cut": 24,
+    "landmark": "palais-garnier",
+    "typology": "building.residential"
+   },
+   "cutObjects": [
+    280,
+    11732,
+    15585,
+    22184
+   ],
+   "zone": 19,
+   "name": "residential blocks",
+   "lon": 2.327,
+   "lat": 48.866
+  },
+  {
+   "x0": 560,
+   "y0": 204,
+   "cell": 2,
+   "angle": 30,
    "toward": [
     -1,
     -1
    ],
-   "score": 0.512,
+   "score": 0.518,
    "parts": {
-    "readability": 0.899,
-    "interactables": 0.367,
-    "character": 0.251
+    "readability": 0.883,
+    "interactables": 0.46,
+    "character": 0.218
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.664,
-    "clearance": 1,
+    "terraced": 0.612,
+    "clearance": 0.996,
     "water": 0,
-    "fire": 1,
+    "fire": 0.625,
     "topples": 0,
-    "leaps": 0.667,
+    "leaps": 1,
     "bands": 0.333,
-    "chokepoints": 0.333,
+    "chokepoints": 1,
     "landmark": 0,
-    "signature": 0.343,
-    "richness": 0.277,
-    "age": 0.529
+    "signature": 0.242,
+    "richness": 0.281,
+    "age": 0.499
    },
    "facts": {
-    "buildings": 8,
-    "hiddenCells": 3,
-    "water": 0,
-    "burnable": 12,
-    "cut": 0,
-    "typology": "building.commercial"
-   },
-   "cutObjects": [],
-   "zone": 9,
-   "name": "commercial blocks",
-   "lon": 2.356,
-   "lat": 48.875
-  },
-  {
-   "x0": 460,
-   "y0": 292,
-   "cell": 1,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.504,
-   "parts": {
-    "readability": 0.855,
-    "interactables": 0.333,
-    "character": 0.352
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.621,
-    "clearance": 0.875,
-    "water": 0,
-    "fire": 1,
-    "topples": 0,
-    "leaps": 0.333,
-    "bands": 0.667,
-    "chokepoints": 0,
-    "landmark": 0.277,
-    "signature": 0.372,
-    "richness": 0.293,
-    "age": 0.558
-   },
-   "facts": {
-    "buildings": 12,
+    "buildings": 13,
     "hiddenCells": 5,
     "water": 0,
-    "burnable": 9,
-    "cut": 8,
-    "landmark": "notre-dame",
-    "typology": "building.haussmann"
-   },
-   "cutObjects": [
-    7745,
-    14459
-   ],
-   "zone": 52,
-   "name": "haussmann blocks",
-   "lon": 2.348,
-   "lat": 48.85
-  },
-  {
-   "x0": 320,
-   "y0": 132,
-   "cell": 1,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.501,
-   "parts": {
-    "readability": 0.869,
-    "interactables": 0.417,
-    "character": 0.192
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.654,
-    "clearance": 0.891,
-    "water": 0,
-    "fire": 1,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 0.333,
-    "landmark": 0.071,
-    "signature": 0.119,
-    "richness": 0.188,
-    "age": 0.586
-   },
-   "facts": {
-    "buildings": 9,
-    "hiddenCells": 3,
-    "water": 0,
-    "burnable": 12,
-    "cut": 7,
-    "landmark": "palais-garnier",
+    "burnable": 22,
+    "cut": 1,
     "typology": "building.commercial"
    },
    "cutObjects": [
-    6963,
-    22877
+    12552
    ],
-   "zone": 19,
-   "name": "commercial blocks",
-   "lon": 2.329,
-   "lat": 48.865
+   "zone": 37,
+   "name": "Le Marais",
+   "area": "Le Marais",
+   "lon": 2.362,
+   "lat": 48.858
   },
   {
-   "x0": 100,
-   "y0": 292,
+   "x0": 84,
+   "y0": 276,
    "cell": 1,
+   "angle": 45,
    "toward": [
     1,
     1
    ],
-   "score": 0.5,
+   "score": 0.513,
    "parts": {
-    "readability": 0.797,
-    "interactables": 0.483,
-    "character": 0.285
+    "readability": 0.827,
+    "interactables": 0.533,
+    "character": 0.35
    },
    "terms": {
-    "hidden": 1,
-    "terraced": 0.492,
-    "clearance": 0.797,
+    "hidden": 0.958,
+    "terraced": 0.641,
+    "clearance": 0.813,
     "water": 0,
-    "fire": 1,
-    "topples": 0,
+    "fire": 0,
+    "topples": 0.5,
     "leaps": 1,
     "bands": 0.667,
-    "chokepoints": 0.333,
-    "landmark": 0.025,
-    "signature": 0.494,
-    "richness": 0.255,
-    "age": 0.438
+    "chokepoints": 1,
+    "landmark": 0.106,
+    "signature": 0.667,
+    "richness": 0.264,
+    "age": 0.346
    },
    "facts": {
-    "buildings": 5,
-    "hiddenCells": 7,
+    "buildings": 7,
+    "hiddenCells": 10,
     "water": 0,
-    "burnable": 7,
-    "cut": 13,
+    "burnable": 0,
+    "cut": 12,
     "landmark": "eiffel-tower",
     "typology": "building.haussmann"
    },
    "cutObjects": [
-    8275,
-    9226,
-    12369,
-    17183
+    11175,
+    16928,
+    18150
    ],
-   "zone": 51,
+   "zone": 50,
    "name": "haussmann blocks",
-   "lon": 2.299,
-   "lat": 48.85
+   "lon": 2.297,
+   "lat": 48.852
   },
   {
-   "x0": 468,
-   "y0": 72,
-   "cell": 1,
+   "x0": 116,
+   "y0": 284,
+   "cell": 2,
+   "angle": -44,
    "toward": [
-    1,
+    -1,
     -1
    ],
-   "score": 0.5,
+   "score": 0.507,
    "parts": {
-    "readability": 0.91,
-    "interactables": 0.45,
-    "character": 0.162
+    "readability": 0.863,
+    "interactables": 0.583,
+    "character": 0.228
    },
    "terms": {
-    "hidden": 1,
-    "terraced": 0.79,
+    "hidden": 0.958,
+    "terraced": 0.698,
     "clearance": 0.891,
     "water": 0,
     "fire": 1,
     "topples": 0,
     "leaps": 1,
-    "bands": 0,
+    "bands": 0.667,
+    "chokepoints": 1,
+    "landmark": 0.034,
+    "signature": 0.121,
+    "richness": 0.388,
+    "age": 0.563
+   },
+   "facts": {
+    "buildings": 9,
+    "hiddenCells": 10,
+    "water": 0,
+    "burnable": 15,
+    "cut": 28,
+    "landmark": "invalides-dome",
+    "typology": "building.commercial"
+   },
+   "cutObjects": [
+    4675,
+    5856,
+    13432,
+    14010,
+    15264,
+    17817,
+    18418
+   ],
+   "zone": 51,
+   "name": "commercial blocks",
+   "lon": 2.302,
+   "lat": 48.851
+  },
+  {
+   "x0": 536,
+   "y0": 172,
+   "cell": 1,
+   "angle": 39,
+   "toward": [
+    1,
+    1
+   ],
+   "score": 0.507,
+   "parts": {
+    "readability": 0.911,
+    "interactables": 0.417,
+    "character": 0.284
+   },
+   "terms": {
+    "hidden": 1,
+    "terraced": 0.744,
+    "clearance": 0.953,
+    "water": 0,
+    "fire": 0.333,
+    "topples": 0,
+    "leaps": 1,
+    "bands": 0.333,
     "chokepoints": 1,
     "landmark": 0,
-    "signature": 0.145,
-    "richness": 0.242,
-    "age": 0.387
+    "signature": 0.478,
+    "richness": 0.267,
+    "age": 0.492
    },
    "facts": {
     "buildings": 5,
-    "hiddenCells": 6,
+    "hiddenCells": 8,
     "water": 0,
-    "burnable": 14,
-    "cut": 7,
-    "typology": "building.residential"
+    "burnable": 1,
+    "cut": 3,
+    "typology": "building.commercial"
    },
    "cutObjects": [
-    766,
-    5093,
-    17503
+    2140,
+    15508
    ],
-   "zone": 12,
-   "name": "residential blocks",
-   "lon": 2.349,
-   "lat": 48.87
+   "zone": 37,
+   "name": "Le Marais",
+   "area": "Le Marais",
+   "lon": 2.359,
+   "lat": 48.861
   },
   {
    "x0": 400,
    "y0": 20,
    "cell": 1,
+   "angle": 0,
    "toward": [
     -1,
     -1
@@ -2612,147 +2336,303 @@
    "lat": 48.875
   },
   {
-   "x0": 28,
-   "y0": 52,
+   "x0": 80,
+   "y0": 16,
    "cell": 1,
+   "angle": 0,
    "toward": [
     -1,
     -1
    ],
-   "score": 0.494,
+   "score": 0.496,
    "parts": {
-    "readability": 0.778,
-    "interactables": 0.618,
-    "character": 0.244
-   },
-   "terms": {
-    "hidden": 0.958,
-    "terraced": 0.556,
-    "clearance": 0.719,
-    "water": 0,
-    "fire": 0.563,
-    "topples": 0.5,
-    "leaps": 1,
-    "bands": 0.667,
-    "chokepoints": 1,
-    "landmark": 0.214,
-    "signature": 0.226,
-    "richness": 0.177,
-    "age": 0.454
-   },
-   "facts": {
-    "buildings": 8,
-    "hiddenCells": 10,
-    "water": 0,
-    "burnable": 23,
-    "cut": 18,
-    "landmark": "arc-de-triomphe",
-    "typology": "building.residential"
-   },
-   "cutObjects": [
-    2768,
-    18701
-   ],
-   "zone": 0,
-   "name": "residential blocks",
-   "lon": 2.289,
-   "lat": 48.872
-  },
-  {
-   "x0": 560,
-   "y0": 132,
-   "cell": 2,
-   "toward": [
-    -1,
-    -1
-   ],
-   "score": 0.488,
-   "parts": {
-    "readability": 0.855,
-    "interactables": 0.392,
-    "character": 0.193
+    "readability": 0.804,
+    "interactables": 0.35,
+    "character": 0.387
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.528,
-    "clearance": 0.984,
+    "terraced": 0.814,
+    "clearance": 0.438,
     "water": 0,
-    "fire": 0.5,
+    "fire": 1,
+    "topples": 0,
+    "leaps": 1,
+    "bands": 0,
+    "chokepoints": 0.333,
+    "landmark": 0.323,
+    "signature": 0.48,
+    "richness": 0.274,
+    "age": 0.521
+   },
+   "facts": {
+    "buildings": 8,
+    "hiddenCells": 6,
+    "water": 0,
+    "burnable": 6,
+    "cut": 36,
+    "landmark": "arc-de-triomphe",
+    "typology": "building.haussmann"
+   },
+   "cutObjects": [
+    1673,
+    6298,
+    7200,
+    7379,
+    8257,
+    9991,
+    12899,
+    13351,
+    17656,
+    20476
+   ],
+   "zone": 1,
+   "name": "by the Arc De Triomphe",
+   "lon": 2.296,
+   "lat": 48.875
+  },
+  {
+   "x0": 516,
+   "y0": 16,
+   "cell": 1,
+   "angle": 20,
+   "toward": [
+    -1,
+    -1
+   ],
+   "score": 0.484,
+   "parts": {
+    "readability": 0.866,
+    "interactables": 0.417,
+    "character": 0.263
+   },
+   "terms": {
+    "hidden": 1,
+    "terraced": 0.643,
+    "clearance": 0.891,
+    "water": 0,
+    "fire": 1,
     "topples": 0,
     "leaps": 1,
     "bands": 0.333,
-    "chokepoints": 0.667,
+    "chokepoints": 0.333,
     "landmark": 0,
-    "signature": 0.14,
-    "richness": 0.307,
-    "age": 0.493
+    "signature": 0.373,
+    "richness": 0.286,
+    "age": 0.529
    },
    "facts": {
-    "buildings": 10,
-    "hiddenCells": 3,
+    "buildings": 9,
+    "hiddenCells": 8,
     "water": 0,
-    "burnable": 24,
-    "cut": 4,
-    "typology": "building.residential"
+    "burnable": 14,
+    "cut": 7,
+    "typology": "building.commercial"
    },
    "cutObjects": [
-    2877,
-    19271
+    22799
    ],
-   "zone": 26,
-   "name": "residential blocks near Le Marais",
-   "area": "Le Marais",
-   "lon": 2.362,
-   "lat": 48.864
+   "zone": 9,
+   "name": "commercial blocks",
+   "lon": 2.356,
+   "lat": 48.875
   },
   {
-   "x0": 364,
-   "y0": 148,
+   "x0": 420,
+   "y0": 228,
    "cell": 2,
+   "angle": 29,
    "toward": [
     1,
     1
    ],
-   "score": 0.479,
+   "score": 0.484,
    "parts": {
-    "readability": 0.855,
-    "interactables": 0.417,
-    "character": 0.17
+    "readability": 0.791,
+    "interactables": 0.467,
+    "character": 0.419
+   },
+   "terms": {
+    "hidden": 0.854,
+    "terraced": 0.522,
+    "clearance": 1,
+    "water": 1,
+    "fire": 1,
+    "topples": 0,
+    "leaps": 0,
+    "bands": 0.333,
+    "chokepoints": 0.667,
+    "landmark": 0.835,
+    "signature": 0.044,
+    "richness": 0.271,
+    "age": 0.588
+   },
+   "facts": {
+    "buildings": 9,
+    "hiddenCells": 11,
+    "water": 5,
+    "burnable": 12,
+    "cut": 0,
+    "landmark": "pont-neuf-north",
+    "typology": "building.commercial"
+   },
+   "cutObjects": [],
+   "zone": 40,
+   "name": "by the Pont Neuf",
+   "lon": 2.343,
+   "lat": 48.856
+  },
+  {
+   "x0": 468,
+   "y0": 68,
+   "cell": 2,
+   "angle": 0,
+   "toward": [
+    1,
+    1
+   ],
+   "score": 0.483,
+   "parts": {
+    "readability": 0.81,
+    "interactables": 0.427,
+    "character": 0.225
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.517,
-    "clearance": 1,
+    "terraced": 0.469,
+    "clearance": 0.875,
     "water": 0,
-    "fire": 1,
+    "fire": 0.625,
     "topples": 0,
-    "leaps": 0.333,
-    "bands": 0.333,
-    "chokepoints": 1,
-    "landmark": 0.106,
-    "signature": 0.026,
-    "richness": 0.206,
-    "age": 0.529
+    "leaps": 1,
+    "bands": 0.667,
+    "chokepoints": 0.333,
+    "landmark": 0,
+    "signature": 0.266,
+    "richness": 0.281,
+    "age": 0.498
    },
    "facts": {
-    "buildings": 8,
+    "buildings": 13,
     "hiddenCells": 5,
     "water": 0,
-    "burnable": 9,
-    "cut": 0,
-    "landmark": "pont-neuf-north",
+    "burnable": 22,
+    "cut": 32,
     "typology": "building.residential"
    },
-   "cutObjects": [],
-   "zone": 19,
+   "cutObjects": [
+    2154,
+    6995,
+    8752,
+    14614,
+    20801
+   ],
+   "zone": 12,
    "name": "residential blocks",
-   "lon": 2.336,
-   "lat": 48.863
+   "lon": 2.35,
+   "lat": 48.87
+  },
+  {
+   "x0": 556,
+   "y0": 184,
+   "cell": 1,
+   "angle": -45,
+   "toward": [
+    1,
+    1
+   ],
+   "score": 0.476,
+   "parts": {
+    "readability": 0.752,
+    "interactables": 0.633,
+    "character": 0.294
+   },
+   "terms": {
+    "hidden": 0.75,
+    "terraced": 0.679,
+    "clearance": 0.844,
+    "water": 0,
+    "fire": 1,
+    "topples": 0.5,
+    "leaps": 0.667,
+    "bands": 0.667,
+    "chokepoints": 1,
+    "landmark": 0,
+    "signature": 0.542,
+    "richness": 0.248,
+    "age": 0.464
+   },
+   "facts": {
+    "buildings": 10,
+    "hiddenCells": 12,
+    "water": 0,
+    "burnable": 13,
+    "cut": 10,
+    "typology": "building.residential"
+   },
+   "cutObjects": [
+    398,
+    7167,
+    16429,
+    23290
+   ],
+   "zone": 26,
+   "name": "Le Marais",
+   "area": "Le Marais",
+   "lon": 2.361,
+   "lat": 48.86
+  },
+  {
+   "x0": 296,
+   "y0": 284,
+   "cell": 2,
+   "angle": -30,
+   "toward": [
+    -1,
+    -1
+   ],
+   "score": 0.469,
+   "parts": {
+    "readability": 0.833,
+    "interactables": 0.399,
+    "character": 0.207
+   },
+   "terms": {
+    "hidden": 1,
+    "terraced": 0.74,
+    "clearance": 0.645,
+    "water": 0,
+    "fire": 0.438,
+    "topples": 0,
+    "leaps": 0.667,
+    "bands": 0.667,
+    "chokepoints": 0.667,
+    "landmark": 0,
+    "signature": 0.195,
+    "richness": 0.249,
+    "age": 0.577
+   },
+   "facts": {
+    "buildings": 6,
+    "hiddenCells": 6,
+    "water": 0,
+    "burnable": 25,
+    "cut": 91,
+    "typology": "building.residential"
+   },
+   "cutObjects": [
+    15705
+   ],
+   "zone": 47,
+   "name": "residential blocks",
+   "lon": 2.326,
+   "lat": 48.851
   },
   {
    "x0": 44,
    "y0": 136,
    "cell": 2,
+   "angle": 0,
    "toward": [
     1,
     1
@@ -2797,59 +2677,57 @@
    "lat": 48.864
   },
   {
-   "x0": 376,
-   "y0": 40,
-   "cell": 2,
+   "x0": 16,
+   "y0": 32,
+   "cell": 1,
+   "angle": -10,
    "toward": [
     1,
     1
    ],
-   "score": 0.465,
+   "score": 0.463,
    "parts": {
-    "readability": 0.805,
-    "interactables": 0.3,
-    "character": 0.262
+    "readability": 0.672,
+    "interactables": 0.783,
+    "character": 0.289
    },
    "terms": {
-    "hidden": 1,
-    "terraced": 0.481,
-    "clearance": 0.844,
-    "water": 1,
-    "fire": 0,
-    "topples": 0,
+    "hidden": 0.542,
+    "terraced": 0.686,
+    "clearance": 0.891,
+    "water": 0,
+    "fire": 1,
+    "topples": 1,
     "leaps": 1,
-    "bands": 0,
-    "chokepoints": 0,
-    "landmark": 0.233,
-    "signature": 0.194,
-    "richness": 0.301,
-    "age": 0.392
+    "bands": 0.667,
+    "chokepoints": 1,
+    "landmark": 0.183,
+    "signature": 0.387,
+    "richness": 0.216,
+    "age": 0.427
    },
    "facts": {
-    "buildings": 6,
-    "hiddenCells": 0,
+    "buildings": 9,
+    "hiddenCells": 14,
     "water": 0,
-    "burnable": 0,
-    "cut": 40,
-    "landmark": "palais-garnier",
+    "burnable": 13,
+    "cut": 7,
+    "landmark": "arc-de-triomphe",
     "typology": "building.residential"
    },
    "cutObjects": [
-    1981,
-    8437,
-    15551,
-    20989
+    2939
    ],
-   "floor": 18.6,
-   "zone": 7,
-   "name": "tower rooftops",
-   "lon": 2.337,
-   "lat": 48.873
+   "zone": 0,
+   "name": "residential blocks",
+   "lon": 2.288,
+   "lat": 48.874
   },
   {
    "x0": 248,
    "y0": 16,
    "cell": 2,
+   "angle": 0,
    "toward": [
     -1,
     -1
@@ -2895,56 +2773,57 @@
    "lat": 48.875
   },
   {
-   "x0": 576,
-   "y0": 52,
-   "cell": 1,
+   "x0": 368,
+   "y0": 176,
+   "cell": 2,
+   "angle": 21,
    "toward": [
     1,
     1
    ],
-   "score": 0.448,
+   "score": 0.447,
    "parts": {
-    "readability": 0.855,
-    "interactables": 0.3,
-    "character": 0.258
+    "readability": 0.796,
+    "interactables": 0.217,
+    "character": 0.345
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.609,
-    "clearance": 0.891,
+    "terraced": 0.335,
+    "clearance": 0.98,
     "water": 0,
-    "fire": 1,
+    "fire": 0,
     "topples": 0,
-    "leaps": 0.333,
-    "bands": 0,
-    "chokepoints": 0.667,
-    "landmark": 0,
-    "signature": 0.435,
-    "richness": 0.222,
-    "age": 0.479
+    "leaps": 0,
+    "bands": 0.333,
+    "chokepoints": 1,
+    "landmark": 0.194,
+    "signature": 0.727,
+    "richness": 0.205,
+    "age": 0.113
    },
    "facts": {
     "buildings": 5,
-    "hiddenCells": 7,
+    "hiddenCells": 4,
     "water": 0,
-    "burnable": 8,
-    "cut": 7,
-    "typology": "building.haussmann"
+    "burnable": 0,
+    "cut": 5,
+    "landmark": "pont-neuf-north",
+    "typology": "building.palace"
    },
    "cutObjects": [
-    11666,
-    16433,
-    22140
+    18792
    ],
-   "zone": 10,
-   "name": "haussmann blocks",
-   "lon": 2.364,
-   "lat": 48.872
+   "zone": 36,
+   "name": "palace blocks",
+   "lon": 2.336,
+   "lat": 48.861
   },
   {
    "x0": 276,
    "y0": 20,
    "cell": 1,
+   "angle": 0,
    "toward": [
     -1,
     -1
@@ -2992,195 +2871,211 @@
    "lat": 48.875
   },
   {
-   "x0": 484,
-   "y0": 292,
-   "cell": 1,
+   "x0": 440,
+   "y0": 172,
+   "cell": 2,
+   "angle": 0,
    "toward": [
     -1,
     -1
    ],
-   "score": 0.428,
+   "score": 0.436,
    "parts": {
-    "readability": 0.838,
-    "interactables": 0.267,
-    "character": 0.249
+    "readability": 0.82,
+    "interactables": 0.217,
+    "character": 0.324
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.577,
-    "clearance": 0.859,
+    "terraced": 0.44,
+    "clearance": 0.953,
     "water": 0,
-    "fire": 1,
+    "fire": 0,
     "topples": 0,
-    "leaps": 0,
+    "leaps": 0.333,
     "bands": 0.333,
-    "chokepoints": 0.333,
-    "landmark": 0.277,
-    "signature": 0.139,
-    "richness": 0.237,
-    "age": 0.434
+    "chokepoints": 0.667,
+    "landmark": 0.222,
+    "signature": 0.455,
+    "richness": 0.204,
+    "age": 0.466
    },
    "facts": {
     "buildings": 9,
-    "hiddenCells": 7,
+    "hiddenCells": 6,
     "water": 0,
-    "burnable": 8,
-    "cut": 9,
-    "landmark": "notre-dame",
+    "burnable": 0,
+    "cut": 12,
+    "landmark": "pont-neuf-north",
     "typology": "building.residential"
    },
    "cutObjects": [
-    25,
-    9823,
-    13464,
-    16245
+    2220,
+    11427,
+    16605,
+    23169
    ],
-   "zone": 52,
+   "zone": 22,
    "name": "residential blocks",
-   "lon": 2.351,
-   "lat": 48.85
+   "lon": 2.346,
+   "lat": 48.861
   },
   {
-   "x0": 16,
-   "y0": 192,
-   "cell": 1,
+   "x0": 36,
+   "y0": 44,
+   "cell": 2,
+   "angle": -35,
    "toward": [
     1,
     -1
    ],
-   "score": 0.427,
+   "score": 0.417,
    "parts": {
-    "readability": 0.93,
-    "interactables": 0.132,
-    "character": 0.22
+    "readability": 0.767,
+    "interactables": 0.471,
+    "character": 0.329
    },
    "terms": {
-    "hidden": 1,
-    "terraced": 0.768,
-    "clearance": 1,
-    "water": 0,
-    "fire": 0.438,
-    "topples": 0,
-    "leaps": 0,
-    "bands": 0.333,
-    "chokepoints": 0,
-    "landmark": 0.194,
-    "signature": 0.157,
-    "richness": 0.208,
-    "age": 0.419
-   },
-   "facts": {
-    "buildings": 6,
-    "hiddenCells": 4,
-    "water": 0,
-    "burnable": 25,
-    "cut": 0,
-    "landmark": "eiffel-tower",
-    "typology": "building.residential"
-   },
-   "cutObjects": [],
-   "zone": 29,
-   "name": "residential blocks",
-   "lon": 2.288,
-   "lat": 48.859
-  },
-  {
-   "x0": 252,
-   "y0": 92,
-   "cell": 2,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.425,
-   "parts": {
-    "readability": 0.788,
-    "interactables": 0.354,
-    "character": 0.167
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.417,
-    "clearance": 0.852,
+    "hidden": 0.646,
+    "terraced": 0.785,
+    "clearance": 0.965,
     "water": 0,
     "fire": 0.25,
     "topples": 0,
     "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 0.667,
-    "landmark": 0.151,
-    "signature": 0.064,
-    "richness": 0.085,
-    "age": 0.542
+    "bands": 0.667,
+    "chokepoints": 1,
+    "landmark": 0.264,
+    "signature": 0.377,
+    "richness": 0.256,
+    "age": 0.484
    },
    "facts": {
-    "buildings": 10,
-    "hiddenCells": 6,
+    "buildings": 14,
+    "hiddenCells": 13,
     "water": 0,
     "burnable": 28,
-    "cut": 38,
-    "landmark": "grand-palais",
-    "typology": "building.commercial"
+    "cut": 9,
+    "landmark": "arc-de-triomphe",
+    "typology": "building.haussmann"
    },
    "cutObjects": [
-    15232,
-    19855
+    387,
+    6798
    ],
-   "zone": 16,
-   "name": "commercial blocks",
-   "lon": 2.32,
-   "lat": 48.868
+   "zone": 0,
+   "name": "haussmann blocks",
+   "lon": 2.291,
+   "lat": 48.872
   },
   {
-   "x0": 372,
-   "y0": 172,
+   "x0": 408,
+   "y0": 80,
    "cell": 2,
+   "angle": 0,
    "toward": [
     1,
     1
    ],
-   "score": 0.413,
+   "score": 0.409,
    "parts": {
-    "readability": 0.833,
-    "interactables": 0.067,
-    "character": 0.328
+    "readability": 0.749,
+    "interactables": 0.483,
+    "character": 0.198
    },
    "terms": {
-    "hidden": 1,
-    "terraced": 0.445,
-    "clearance": 1,
+    "hidden": 0.854,
+    "terraced": 0.532,
+    "clearance": 0.82,
+    "water": 0,
+    "fire": 0.667,
+    "topples": 0,
+    "leaps": 0.667,
+    "bands": 0.667,
+    "chokepoints": 1,
+    "landmark": 0.081,
+    "signature": 0.202,
+    "richness": 0.286,
+    "age": 0.279
+   },
+   "facts": {
+    "buildings": 10,
+    "hiddenCells": 11,
+    "water": 0,
+    "burnable": 2,
+    "cut": 46,
+    "landmark": "palais-garnier",
+    "typology": "building.commercial"
+   },
+   "cutObjects": [
+    11338,
+    16223,
+    16364,
+    20237,
+    20438,
+    23455,
+    24063
+   ],
+   "zone": 15,
+   "name": "commercial blocks",
+   "lon": 2.342,
+   "lat": 48.869
+  },
+  {
+   "x0": 284,
+   "y0": 72,
+   "cell": 2,
+   "angle": 24,
+   "toward": [
+    -1,
+    1
+   ],
+   "score": 0.402,
+   "parts": {
+    "readability": 0.868,
+    "interactables": 0.167,
+    "character": 0.357
+   },
+   "terms": {
+    "hidden": 0.958,
+    "terraced": 0.66,
+    "clearance": 0.957,
     "water": 0,
     "fire": 0,
     "topples": 0,
     "leaps": 0,
     "bands": 0.333,
-    "chokepoints": 0,
-    "landmark": 0.197,
-    "signature": 0.6,
-    "richness": 0.286,
-    "age": 0.113
+    "chokepoints": 0.667,
+    "landmark": 0.624,
+    "signature": 0.031,
+    "richness": 0.233,
+    "age": 0.683
    },
    "facts": {
-    "buildings": 6,
-    "hiddenCells": 1,
+    "buildings": 7,
+    "hiddenCells": 10,
     "water": 0,
-    "burnable": 0,
-    "cut": 0,
-    "landmark": "pont-neuf-north",
-    "typology": "building.palace"
+    "burnable": 34,
+    "cut": 11,
+    "landmark": "palais-garnier",
+    "typology": "building.residential"
    },
-   "cutObjects": [],
-   "zone": 36,
-   "name": "palace blocks",
-   "lon": 2.337,
-   "lat": 48.861
+   "cutObjects": [
+    13205,
+    15866,
+    18732
+   ],
+   "zone": 16,
+   "name": "residential blocks",
+   "lon": 2.325,
+   "lat": 48.87
   }
  ],
  "references": [
   {
    "name": "Le Marais",
-   "score": 0.559,
-   "rank": 0.068
+   "score": 0.452,
+   "rank": 0.384
   }
  ],
  "samples": [
@@ -3188,6 +3083,7 @@
    "x0": 188,
    "y0": 152,
    "cell": 2,
+   "angle": 0,
    "toward": [
     1,
     -1
@@ -3230,1284 +3126,1536 @@
    "sample": true
   },
   {
-   "x0": 104,
-   "y0": 48,
-   "cell": 2,
+   "x0": 112,
+   "y0": 72,
+   "cell": 1,
+   "angle": 0,
    "toward": [
     1,
     1
    ],
-   "score": 0.539,
+   "score": 0.547,
    "parts": {
-    "readability": 0.895,
-    "interactables": 0.367,
-    "character": 0.435
+    "readability": 0.864,
+    "interactables": 0.433,
+    "character": 0.492
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.697,
-    "clearance": 0.945,
+    "terraced": 0.806,
+    "clearance": 0.688,
+    "water": 0,
+    "fire": 1,
+    "topples": 0,
+    "leaps": 0.667,
+    "bands": 0.667,
+    "chokepoints": 0.333,
+    "landmark": 0.617,
+    "signature": 0.585,
+    "richness": 0.274,
+    "age": 0.421
+   },
+   "facts": {
+    "buildings": 8,
+    "hiddenCells": 9,
+    "water": 0,
+    "burnable": 4,
+    "cut": 20,
+    "landmark": "arc-de-triomphe",
+    "typology": "building.haussmann"
+   },
+   "cutObjects": [
+    6154,
+    6521,
+    10630
+   ],
+   "zone": 13,
+   "name": "haussmann blocks",
+   "lon": 2.301,
+   "lat": 48.87,
+   "sample": true
+  },
+  {
+   "x0": 272,
+   "y0": 208,
+   "cell": 2,
+   "angle": 36,
+   "toward": [
+    1,
+    1
+   ],
+   "score": 0.533,
+   "parts": {
+    "readability": 0.811,
+    "interactables": 0.555,
+    "character": 0.264
+   },
+   "terms": {
+    "hidden": 1,
+    "terraced": 0.396,
+    "clearance": 0.969,
+    "water": 0,
+    "fire": 0.813,
+    "topples": 0,
+    "leaps": 1,
+    "bands": 0.667,
+    "chokepoints": 1,
+    "landmark": 0.069,
+    "signature": 0.344,
+    "richness": 0.209,
+    "age": 0.588
+   },
+   "facts": {
+    "buildings": 13,
+    "hiddenCells": 6,
+    "water": 0,
+    "burnable": 19,
+    "cut": 8,
+    "landmark": "invalides-dome",
+    "typology": "building.haussmann"
+   },
+   "cutObjects": [
+    7647
+   ],
+   "zone": 32,
+   "name": "haussmann blocks",
+   "lon": 2.323,
+   "lat": 48.858,
+   "sample": true
+  },
+  {
+   "x0": 148,
+   "y0": 276,
+   "cell": 2,
+   "angle": -45,
+   "toward": [
+    1,
+    -1
+   ],
+   "score": 0.524,
+   "parts": {
+    "readability": 0.795,
+    "interactables": 0.517,
+    "character": 0.218
+   },
+   "terms": {
+    "hidden": 1,
+    "terraced": 0.316,
+    "clearance": 1,
     "water": 0,
     "fire": 1,
     "topples": 0,
     "leaps": 1,
     "bands": 0.333,
-    "chokepoints": 0,
-    "landmark": 0.717,
-    "signature": 0.083,
-    "richness": 0.414,
-    "age": 0.608
+    "chokepoints": 1,
+    "landmark": 0.157,
+    "signature": 0.036,
+    "richness": 0.313,
+    "age": 0.542
    },
    "facts": {
-    "buildings": 11,
-    "hiddenCells": 7,
+    "buildings": 8,
+    "hiddenCells": 0,
     "water": 0,
-    "burnable": 8,
-    "cut": 14,
-    "landmark": "arc-de-triomphe",
+    "burnable": 16,
+    "cut": 0,
+    "landmark": "invalides-dome",
     "typology": "building.commercial"
    },
-   "cutObjects": [
-    8508,
-    20457
-   ],
-   "zone": 2,
+   "cutObjects": [],
+   "zone": 44,
    "name": "commercial blocks",
-   "lon": 2.3,
-   "lat": 48.872,
+   "lon": 2.306,
+   "lat": 48.852,
    "sample": true
   },
   {
-   "x0": 508,
-   "y0": 240,
-   "cell": 1,
+   "x0": 168,
+   "y0": 272,
+   "cell": 2,
+   "angle": -44,
    "toward": [
     -1,
     -1
    ],
-   "score": 0.53,
+   "score": 0.515,
    "parts": {
-    "readability": 0.809,
+    "readability": 0.816,
     "interactables": 0.517,
-    "character": 0.3
+    "character": 0.307
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.468,
-    "clearance": 0.875,
+    "terraced": 0.386,
+    "clearance": 1,
     "water": 0,
     "fire": 1,
     "topples": 0,
     "leaps": 1,
     "bands": 0.333,
     "chokepoints": 1,
-    "landmark": 0.228,
-    "signature": 0.331,
-    "richness": 0.243,
-    "age": 0.479
+    "landmark": 0.224,
+    "signature": 0.318,
+    "richness": 0.255,
+    "age": 0.535
    },
    "facts": {
-    "buildings": 11,
-    "hiddenCells": 6,
+    "buildings": 5,
+    "hiddenCells": 8,
     "water": 0,
-    "burnable": 9,
-    "cut": 8,
-    "landmark": "notre-dame",
-    "typology": "building.residential"
+    "burnable": 13,
+    "cut": 0,
+    "landmark": "invalides-dome",
+    "typology": "building.haussmann"
    },
-   "cutObjects": [
-    6139,
-    14745
-   ],
-   "zone": 43,
-   "name": "residential blocks near Le Marais",
-   "area": "Le Marais",
-   "lon": 2.355,
-   "lat": 48.855,
+   "cutObjects": [],
+   "zone": 44,
+   "name": "haussmann blocks",
+   "lon": 2.309,
+   "lat": 48.852,
    "sample": true
   },
   {
-   "x0": 496,
-   "y0": 124,
-   "cell": 1,
+   "x0": 108,
+   "y0": 88,
+   "cell": 2,
+   "angle": 0,
    "toward": [
     1,
     1
    ],
-   "score": 0.513,
+   "score": 0.507,
    "parts": {
-    "readability": 0.887,
-    "interactables": 0.417,
-    "character": 0.3
+    "readability": 0.93,
+    "interactables": 0.267,
+    "character": 0.294
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.793,
-    "clearance": 0.797,
-    "water": 0,
-    "fire": 1,
+    "terraced": 0.874,
+    "clearance": 0.871,
+    "water": 1,
+    "fire": 0,
     "topples": 0,
     "leaps": 0.333,
     "bands": 0.333,
-    "chokepoints": 1,
-    "landmark": 0,
-    "signature": 0.486,
-    "richness": 0.318,
-    "age": 0.5
+    "chokepoints": 0,
+    "landmark": 0.109,
+    "signature": 0.425,
+    "richness": 0.273,
+    "age": 0.435
    },
    "facts": {
-    "buildings": 12,
-    "hiddenCells": 7,
+    "buildings": 10,
+    "hiddenCells": 0,
     "water": 0,
-    "burnable": 3,
-    "cut": 13,
-    "typology": "building.haussmann"
+    "burnable": 0,
+    "cut": 33,
+    "landmark": "arc-de-triomphe",
+    "typology": "building.residential"
    },
    "cutObjects": [
-    11498,
-    15014,
-    16526,
-    17419
+    14181,
+    15140,
+    17038,
+    20135
    ],
-   "zone": 20,
-   "name": "haussmann blocks",
-   "lon": 2.353,
-   "lat": 48.866,
+   "floor": 20.6,
+   "zone": 18,
+   "name": "tower rooftops",
+   "lon": 2.301,
+   "lat": 48.868,
    "sample": true
   },
   {
-   "x0": 156,
-   "y0": 128,
+   "x0": 480,
+   "y0": 228,
    "cell": 2,
+   "angle": 20,
    "toward": [
     1,
     1
    ],
    "score": 0.501,
    "parts": {
-    "readability": 0.945,
-    "interactables": 0.282,
-    "character": 0.259
+    "readability": 0.913,
+    "interactables": 0.335,
+    "character": 0.223
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.815,
+    "terraced": 0.709,
     "clearance": 1,
-    "water": 0,
-    "fire": 0.438,
+    "water": 0.9,
+    "fire": 1,
     "topples": 0,
-    "leaps": 0.667,
-    "bands": 0.333,
-    "chokepoints": 0.333,
-    "landmark": 0.239,
-    "signature": 0.206,
-    "richness": 0.232,
-    "age": 0.454
+    "leaps": 0.333,
+    "bands": 0,
+    "chokepoints": 0,
+    "landmark": 0.265,
+    "signature": 0.024,
+    "richness": 0.209,
+    "age": 0.558
    },
    "facts": {
-    "buildings": 11,
-    "hiddenCells": 3,
-    "water": 0,
-    "burnable": 25,
+    "buildings": 5,
+    "hiddenCells": 2,
+    "water": 13,
+    "burnable": 13,
     "cut": 0,
-    "landmark": "grand-palais",
+    "landmark": "notre-dame",
     "typology": "building.commercial"
    },
    "cutObjects": [],
-   "zone": 28,
-   "name": "commercial blocks",
-   "lon": 2.307,
-   "lat": 48.865,
+   "zone": 33,
+   "name": "commercial blocks near Le Marais",
+   "area": "Le Marais",
+   "lon": 2.351,
+   "lat": 48.856,
    "sample": true
   },
   {
-   "x0": 132,
-   "y0": 152,
-   "cell": 2,
+   "x0": 312,
+   "y0": 268,
+   "cell": 1,
+   "angle": 0,
    "toward": [
     -1,
     -1
    ],
-   "score": 0.495,
+   "score": 0.494,
    "parts": {
-    "readability": 0.935,
-    "interactables": 0.364,
-    "character": 0.135
+    "readability": 0.855,
+    "interactables": 0.486,
+    "character": 0.265
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.799,
-    "clearance": 0.98,
-    "water": 1,
-    "fire": 0.313,
-    "topples": 0,
-    "leaps": 0.667,
-    "bands": 0.333,
-    "chokepoints": 0,
-    "landmark": 0.117,
-    "signature": 0.147,
-    "richness": 0.171,
-    "age": 0.09
-   },
-   "facts": {
-    "buildings": 7,
-    "hiddenCells": 0,
-    "water": 12,
-    "burnable": 27,
-    "cut": 5,
-    "landmark": "pont-alexandre-iii",
-    "typology": "building.commercial"
-   },
-   "cutObjects": [
-    4809
-   ],
-   "zone": 27,
-   "name": "commercial blocks",
-   "lon": 2.304,
-   "lat": 48.863,
-   "sample": true
-  },
-  {
-   "x0": 396,
-   "y0": 164,
-   "cell": 2,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.489,
-   "parts": {
-    "readability": 0.795,
-    "interactables": 0.583,
-    "character": 0.249
-   },
-   "terms": {
-    "hidden": 0.958,
-    "terraced": 0.411,
-    "clearance": 0.961,
+    "terraced": 0.621,
+    "clearance": 0.875,
     "water": 0,
-    "fire": 1,
+    "fire": 0.688,
     "topples": 0,
     "leaps": 1,
     "bands": 0.667,
-    "chokepoints": 1,
-    "landmark": 0.225,
-    "signature": 0.173,
-    "richness": 0.213,
-    "age": 0.513
+    "chokepoints": 0.667,
+    "landmark": 0,
+    "signature": 0.518,
+    "richness": 0.214,
+    "age": 0.377
    },
    "facts": {
-    "buildings": 14,
-    "hiddenCells": 10,
+    "buildings": 11,
+    "hiddenCells": 9,
     "water": 0,
-    "burnable": 3,
-    "cut": 10,
-    "landmark": "pont-neuf-north",
+    "burnable": 21,
+    "cut": 8,
     "typology": "building.residential"
    },
    "cutObjects": [
-    7906,
-    13345,
-    13808
+    8208,
+    10117
    ],
-   "zone": 25,
+   "zone": 48,
    "name": "residential blocks",
-   "lon": 2.34,
-   "lat": 48.862,
+   "lon": 2.328,
+   "lat": 48.853,
    "sample": true
   },
   {
-   "x0": 164,
-   "y0": 40,
+   "x0": 80,
+   "y0": 192,
    "cell": 1,
+   "angle": -45,
    "toward": [
     -1,
     -1
    ],
-   "score": 0.477,
+   "score": 0.486,
    "parts": {
-    "readability": 0.856,
-    "interactables": 0.292,
-    "character": 0.272
+    "readability": 0.928,
+    "interactables": 0.326,
+    "character": 0.237
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.688,
-    "clearance": 0.797,
+    "terraced": 0.761,
+    "clearance": 1,
     "water": 0,
-    "fire": 0.5,
+    "fire": 0.063,
     "topples": 0,
-    "leaps": 0.667,
+    "leaps": 1,
     "bands": 0.333,
-    "chokepoints": 0.333,
-    "landmark": 0.063,
-    "signature": 0.392,
-    "richness": 0.223,
-    "age": 0.529
+    "chokepoints": 0.667,
+    "landmark": 0.324,
+    "signature": 0.102,
+    "richness": 0.103,
+    "age": 0.558
    },
    "facts": {
-    "buildings": 12,
-    "hiddenCells": 3,
+    "buildings": 5,
+    "hiddenCells": 6,
     "water": 0,
-    "burnable": 24,
-    "cut": 13,
-    "landmark": "grand-palais",
-    "typology": "building.haussmann"
+    "burnable": 31,
+    "cut": 0,
+    "landmark": "eiffel-tower",
+    "typology": "building.residential"
    },
-   "cutObjects": [
-    7427,
-    18607,
-    21558
-   ],
-   "zone": 2,
-   "name": "haussmann blocks",
-   "lon": 2.308,
-   "lat": 48.873,
+   "cutObjects": [],
+   "zone": 31,
+   "name": "by the Eiffel Tower",
+   "lon": 2.296,
+   "lat": 48.859,
    "sample": true
   },
   {
-   "x0": 568,
-   "y0": 248,
-   "cell": 1,
+   "x0": 552,
+   "y0": 136,
+   "cell": 2,
+   "angle": 40,
    "toward": [
-    -1,
+    1,
     -1
    ],
    "score": 0.466,
    "parts": {
-    "readability": 0.864,
-    "interactables": 0.367,
-    "character": 0.2
+    "readability": 0.842,
+    "interactables": 0.46,
+    "character": 0.215
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.704,
-    "clearance": 0.813,
+    "terraced": 0.497,
+    "clearance": 0.973,
     "water": 0,
-    "fire": 0,
+    "fire": 0.625,
     "topples": 0,
     "leaps": 1,
     "bands": 0.333,
     "chokepoints": 1,
-    "landmark": 0.011,
-    "signature": 0.296,
-    "richness": 0.145,
-    "age": 0.475
+    "landmark": 0,
+    "signature": 0.184,
+    "richness": 0.324,
+    "age": 0.529
    },
    "facts": {
     "buildings": 13,
-    "hiddenCells": 6,
+    "hiddenCells": 9,
     "water": 0,
-    "burnable": 0,
-    "cut": 12,
-    "landmark": "notre-dame",
+    "burnable": 22,
+    "cut": 7,
     "typology": "building.residential"
    },
    "cutObjects": [
-    2646,
-    3466,
-    3748,
-    3920,
-    7640,
-    17651,
-    23601
+    2726,
+    16349,
+    20023,
+    22785
    ],
-   "zone": 37,
+   "zone": 26,
    "name": "residential blocks near Le Marais",
    "area": "Le Marais",
-   "lon": 2.363,
-   "lat": 48.854,
+   "lon": 2.361,
+   "lat": 48.864,
    "sample": true
   },
   {
-   "x0": 136,
-   "y0": 56,
-   "cell": 2,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.46,
-   "parts": {
-    "readability": 0.884,
-    "interactables": 0.283,
-    "character": 0.207
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.704,
-    "clearance": 0.891,
-    "water": 0,
-    "fire": 1,
-    "topples": 0,
-    "leaps": 0,
-    "bands": 0.667,
-    "chokepoints": 0,
-    "landmark": 0.1,
-    "signature": 0.165,
-    "richness": 0.293,
-    "age": 0.365
-   },
-   "facts": {
-    "buildings": 14,
-    "hiddenCells": 4,
-    "water": 0,
-    "burnable": 9,
-    "cut": 28,
-    "landmark": "arc-de-triomphe",
-    "typology": "building.commercial"
-   },
-   "cutObjects": [
-    5050,
-    8477,
-    12355
-   ],
-   "zone": 2,
-   "name": "commercial blocks",
-   "lon": 2.305,
-   "lat": 48.871,
-   "sample": true
-  },
-  {
-   "x0": 216,
-   "y0": 24,
+   "x0": 132,
+   "y0": 84,
    "cell": 1,
+   "angle": -42,
    "toward": [
     -1,
     -1
    ],
-   "score": 0.448,
+   "score": 0.451,
    "parts": {
-    "readability": 0.737,
-    "interactables": 0.483,
-    "character": 0.255
+    "readability": 0.804,
+    "interactables": 0.317,
+    "character": 0.279
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.513,
-    "clearance": 0.531,
+    "terraced": 0.659,
+    "clearance": 0.625,
     "water": 0,
-    "fire": 1,
+    "fire": 0,
     "topples": 0,
-    "leaps": 0.333,
-    "bands": 0.667,
+    "leaps": 0.667,
+    "bands": 0.333,
     "chokepoints": 1,
-    "landmark": 0.02,
-    "signature": 0.4,
-    "richness": 0.214,
-    "age": 0.503
+    "landmark": 0.106,
+    "signature": 0.462,
+    "richness": 0.133,
+    "age": 0.5
    },
    "facts": {
-    "buildings": 9,
-    "hiddenCells": 9,
+    "buildings": 8,
+    "hiddenCells": 6,
     "water": 0,
-    "burnable": 4,
-    "cut": 30,
+    "burnable": 0,
+    "cut": 24,
     "landmark": "grand-palais",
     "typology": "building.haussmann"
    },
    "cutObjects": [
-    2070,
-    2100,
-    3464,
-    13117
+    4595,
+    11459,
+    17628,
+    17674,
+    19384
    ],
-   "zone": 4,
+   "zone": 2,
    "name": "haussmann blocks",
-   "lon": 2.315,
-   "lat": 48.875,
+   "lon": 2.303,
+   "lat": 48.869,
    "sample": true
   },
   {
-   "x0": 404,
-   "y0": 76,
+   "x0": 368,
+   "y0": 148,
    "cell": 2,
+   "angle": 22,
    "toward": [
     1,
     1
    ],
-   "score": 0.443,
+   "score": 0.446,
    "parts": {
-    "readability": 0.806,
-    "interactables": 0.367,
-    "character": 0.254
+    "readability": 0.739,
+    "interactables": 0.517,
+    "character": 0.204
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.517,
-    "clearance": 0.805,
+    "terraced": 0.592,
+    "clearance": 0.445,
     "water": 0,
-    "fire": 0,
+    "fire": 1,
     "topples": 0,
     "leaps": 1,
     "bands": 0.333,
     "chokepoints": 1,
-    "landmark": 0.102,
-    "signature": 0.321,
-    "richness": 0.291,
-    "age": 0.363
+    "landmark": 0.115,
+    "signature": 0.068,
+    "richness": 0.243,
+    "age": 0.588
    },
    "facts": {
-    "buildings": 12,
-    "hiddenCells": 8,
+    "buildings": 5,
+    "hiddenCells": 9,
     "water": 0,
-    "burnable": 0,
-    "cut": 50,
-    "landmark": "palais-garnier",
-    "typology": "building.residential"
-   },
-   "cutObjects": [
-    987,
-    11780,
-    12497,
-    15897,
-    18659,
-    19413
-   ],
-   "zone": 15,
-   "name": "residential blocks",
-   "lon": 2.341,
-   "lat": 48.87,
-   "sample": true
-  },
-  {
-   "x0": 412,
-   "y0": 120,
-   "cell": 1,
-   "toward": [
-    -1,
-    1
-   ],
-   "score": 0.432,
-   "parts": {
-    "readability": 0.875,
-    "interactables": 0.367,
-    "character": 0.217
-   },
-   "terms": {
-    "hidden": 0.958,
-    "terraced": 0.686,
-    "clearance": 0.953,
-    "water": 0,
-    "fire": 0,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 1,
-    "landmark": 0.043,
-    "signature": 0.25,
-    "richness": 0.182,
-    "age": 0.558
-   },
-   "facts": {
-    "buildings": 9,
-    "hiddenCells": 10,
-    "water": 0,
-    "burnable": 0,
-    "cut": 3,
+    "burnable": 3,
+    "cut": 142,
     "landmark": "pont-neuf-north",
     "typology": "building.residential"
    },
    "cutObjects": [
-    19461
+    17246
    ],
-   "zone": 22,
+   "zone": 19,
    "name": "residential blocks",
-   "lon": 2.342,
-   "lat": 48.866,
-   "sample": true
-  },
-  {
-   "x0": 440,
-   "y0": 288,
-   "cell": 1,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.425,
-   "parts": {
-    "readability": 0.833,
-    "interactables": 0.217,
-    "character": 0.339
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.547,
-    "clearance": 0.875,
-    "water": 0,
-    "fire": 1,
-    "topples": 0,
-    "leaps": 0,
-    "bands": 0.333,
-    "chokepoints": 0,
-    "landmark": 0.239,
-    "signature": 0.411,
-    "richness": 0.257,
-    "age": 0.529
-   },
-   "facts": {
-    "buildings": 11,
-    "hiddenCells": 8,
-    "water": 0,
-    "burnable": 5,
-    "cut": 8,
-    "landmark": "notre-dame",
-    "typology": "building.haussmann"
-   },
-   "cutObjects": [
-    5391,
-    11166,
-    11552
-   ],
-   "zone": 49,
-   "name": "haussmann blocks",
-   "lon": 2.345,
-   "lat": 48.851,
-   "sample": true
-  },
-  {
-   "x0": 180,
-   "y0": 44,
-   "cell": 1,
-   "toward": [
-    1,
-    -1
-   ],
-   "score": 0.417,
-   "parts": {
-    "readability": 0.663,
-    "interactables": 0.517,
-    "character": 0.34
-   },
-   "terms": {
-    "hidden": 0.75,
-    "terraced": 0.615,
-    "clearance": 0.563,
-    "water": 0,
-    "fire": 1,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 1,
-    "landmark": 0.099,
-    "signature": 0.544,
-    "richness": 0.274,
-    "age": 0.523
-   },
-   "facts": {
-    "buildings": 9,
-    "hiddenCells": 12,
-    "water": 0,
-    "burnable": 4,
-    "cut": 28,
-    "landmark": "grand-palais",
-    "typology": "building.haussmann"
-   },
-   "cutObjects": [
-    0,
-    965,
-    11693,
-    18914,
-    23887
-   ],
-   "zone": 3,
-   "name": "haussmann blocks",
-   "lon": 2.31,
-   "lat": 48.873,
-   "sample": true
-  },
-  {
-   "x0": 540,
-   "y0": 156,
-   "cell": 1,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.395,
-   "parts": {
-    "readability": 0.744,
-    "interactables": 0.2,
-    "character": 0.216
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.367,
-    "clearance": 0.734,
-    "water": 1,
-    "fire": 0,
-    "topples": 0,
-    "leaps": 0.333,
-    "bands": 0,
-    "chokepoints": 0,
-    "landmark": 0,
-    "signature": 0.318,
-    "richness": 0.193,
-    "age": 0.48
-   },
-   "facts": {
-    "buildings": 3,
-    "hiddenCells": 0,
-    "water": 0,
-    "burnable": 0,
-    "cut": 17,
-    "typology": "building.residential"
-   },
-   "cutObjects": [
-    1447,
-    8739,
-    14766,
-    15907,
-    18359,
-    20168
-   ],
-   "floor": 19.12,
-   "zone": 26,
-   "name": "rooftops near Le Marais",
-   "area": "Le Marais",
-   "lon": 2.359,
+   "lon": 2.336,
    "lat": 48.863,
    "sample": true
   },
   {
-   "x0": 388,
-   "y0": 52,
-   "cell": 2,
+   "x0": 52,
+   "y0": 20,
+   "cell": 1,
+   "angle": 0,
    "toward": [
     1,
     1
    ],
-   "score": 0.385,
+   "score": 0.44,
    "parts": {
-    "readability": 0.686,
-    "interactables": 0.483,
-    "character": 0.243
+    "readability": 0.781,
+    "interactables": 0.25,
+    "character": 0.319
    },
    "terms": {
-    "hidden": 0.75,
-    "terraced": 0.467,
-    "clearance": 0.836,
-    "water": 0,
-    "fire": 0.333,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0.667,
-    "chokepoints": 1,
-    "landmark": 0.188,
-    "signature": 0.097,
-    "richness": 0.286,
-    "age": 0.574
-   },
-   "facts": {
-    "buildings": 11,
-    "hiddenCells": 12,
-    "water": 0,
-    "burnable": 1,
-    "cut": 42,
-    "landmark": "palais-garnier",
-    "typology": "building.residential"
-   },
-   "cutObjects": [
-    5310,
-    7866,
-    10045,
-    18345
-   ],
-   "zone": 7,
-   "name": "residential blocks",
-   "lon": 2.339,
-   "lat": 48.872,
-   "sample": true
-  },
-  {
-   "x0": 156,
-   "y0": 108,
-   "cell": 1,
-   "toward": [
-    -1,
-    -1
-   ],
-   "score": 0.375,
-   "parts": {
-    "readability": 0.793,
-    "interactables": 0.217,
-    "character": 0.297
-   },
-   "terms": {
-    "hidden": 0.958,
-    "terraced": 0.686,
-    "clearance": 0.625,
-    "water": 0,
-    "fire": 1,
-    "topples": 0,
-    "leaps": 0,
-    "bands": 0.333,
-    "chokepoints": 0,
-    "landmark": 0.23,
-    "signature": 0.308,
-    "richness": 0.28,
-    "age": 0.436
-   },
-   "facts": {
-    "buildings": 9,
-    "hiddenCells": 10,
-    "water": 0,
-    "burnable": 16,
-    "cut": 24,
-    "landmark": "grand-palais",
-    "typology": "building.commercial"
-   },
-   "cutObjects": [
-    10422,
-    11812,
-    12850,
-    23164
-   ],
-   "zone": 18,
-   "name": "commercial blocks",
-   "lon": 2.307,
-   "lat": 48.867,
-   "sample": true
-  },
-  {
-   "x0": 112,
-   "y0": 60,
-   "cell": 1,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.356,
-   "parts": {
-    "readability": 0.634,
-    "interactables": 0.433,
-    "character": 0.451
-   },
-   "terms": {
-    "hidden": 0.437,
-    "terraced": 0.729,
-    "clearance": 0.875,
+    "hidden": 1,
+    "terraced": 0.61,
+    "clearance": 0.594,
     "water": 0,
     "fire": 1,
     "topples": 0,
     "leaps": 0.667,
-    "bands": 0.667,
-    "chokepoints": 0.333,
-    "landmark": 0.667,
-    "signature": 0.27,
-    "richness": 0.382,
-    "age": 0.5
-   },
-   "facts": {
-    "buildings": 11,
-    "hiddenCells": 15,
-    "water": 0,
-    "burnable": 3,
-    "cut": 8,
-    "landmark": "arc-de-triomphe",
-    "typology": "building.commercial"
-   },
-   "cutObjects": [
-    8508
-   ],
-   "zone": 13,
-   "name": "commercial blocks",
-   "lon": 2.301,
-   "lat": 48.871,
-   "sample": true
-  },
-  {
-   "x0": 136,
-   "y0": 76,
-   "cell": 1,
-   "toward": [
-    -1,
-    1
-   ],
-   "score": 0.332,
-   "parts": {
-    "readability": 0.769,
-    "interactables": 0.15,
-    "character": 0.262
-   },
-   "terms": {
-    "hidden": 0.958,
-    "terraced": 0.553,
-    "clearance": 0.688,
-    "water": 0,
-    "fire": 0,
-    "topples": 0,
-    "leaps": 1,
     "bands": 0,
     "chokepoints": 0,
-    "landmark": 0.104,
-    "signature": 0.393,
-    "richness": 0.134,
+    "landmark": 0.312,
+    "signature": 0.293,
+    "richness": 0.233,
     "age": 0.529
    },
    "facts": {
-    "buildings": 9,
-    "hiddenCells": 10,
+    "buildings": 7,
+    "hiddenCells": 5,
     "water": 0,
-    "burnable": 0,
-    "cut": 20,
-    "landmark": "grand-palais",
-    "typology": "building.commercial"
+    "burnable": 4,
+    "cut": 26,
+    "landmark": "arc-de-triomphe",
+    "typology": "building.haussmann"
    },
    "cutObjects": [
-    18187,
-    21688,
-    22568
+    23786
    ],
-   "zone": 2,
-   "name": "commercial blocks",
-   "lon": 2.304,
-   "lat": 48.87,
+   "zone": 1,
+   "name": "by the Arc De Triomphe",
+   "lon": 2.293,
+   "lat": 48.875,
    "sample": true
   },
   {
-   "x0": 240,
-   "y0": 192,
+   "x0": 456,
+   "y0": 196,
    "cell": 1,
+   "angle": 21,
    "toward": [
     1,
     1
    ],
-   "score": 0.319,
+   "score": 0.431,
    "parts": {
-    "readability": 0.562,
-    "interactables": 0.467,
-    "character": 0.442
+    "readability": 0.811,
+    "interactables": 0.367,
+    "character": 0.338
    },
    "terms": {
-    "hidden": 0.333,
-    "terraced": 0.619,
-    "clearance": 0.906,
+    "hidden": 0.854,
+    "terraced": 0.652,
+    "clearance": 0.922,
+    "water": 0,
+    "fire": 1,
+    "topples": 0,
+    "leaps": 0.667,
+    "bands": 0.333,
+    "chokepoints": 0.333,
+    "landmark": 0.225,
+    "signature": 0.451,
+    "richness": 0.259,
+    "age": 0.467
+   },
+   "facts": {
+    "buildings": 10,
+    "hiddenCells": 11,
+    "water": 0,
+    "burnable": 5,
+    "cut": 5,
+    "landmark": "pont-neuf-north",
+    "typology": "building.haussmann"
+   },
+   "cutObjects": [
+    2203,
+    12458
+   ],
+   "zone": 33,
+   "name": "haussmann blocks near Le Marais",
+   "area": "Le Marais",
+   "lon": 2.348,
+   "lat": 48.859,
+   "sample": true
+  },
+  {
+   "x0": 504,
+   "y0": 220,
+   "cell": 1,
+   "angle": 24,
+   "toward": [
+    -1,
+    1
+   ],
+   "score": 0.416,
+   "parts": {
+    "readability": 0.799,
+    "interactables": 0.383,
+    "character": 0.332
+   },
+   "terms": {
+    "hidden": 0.75,
+    "terraced": 0.705,
+    "clearance": 1,
+    "water": 0,
+    "fire": 0.667,
+    "topples": 0,
+    "leaps": 1,
+    "bands": 0.667,
+    "chokepoints": 0,
+    "landmark": 0.184,
+    "signature": 0.462,
+    "richness": 0.254,
+    "age": 0.498
+   },
+   "facts": {
+    "buildings": 8,
+    "hiddenCells": 12,
+    "water": 0,
+    "burnable": 2,
+    "cut": 0,
+    "landmark": "notre-dame",
+    "typology": "building.haussmann"
+   },
+   "cutObjects": [],
+   "zone": 33,
+   "name": "Le Marais",
+   "area": "Le Marais",
+   "lon": 2.354,
+   "lat": 48.857,
+   "sample": true
+  },
+  {
+   "x0": 460,
+   "y0": 280,
+   "cell": 1,
+   "angle": -42,
+   "toward": [
+    -1,
+    1
+   ],
+   "score": 0.407,
+   "parts": {
+    "readability": 0.707,
+    "interactables": 0.467,
+    "character": 0.368
+   },
+   "terms": {
+    "hidden": 0.646,
+    "terraced": 0.777,
+    "clearance": 0.734,
     "water": 0,
     "fire": 0.667,
     "topples": 0,
     "leaps": 1,
     "bands": 0.333,
     "chokepoints": 1,
-    "landmark": 0.615,
-    "signature": 0.493,
-    "richness": 0.18,
-    "age": 0.433
+    "landmark": 0.319,
+    "signature": 0.374,
+    "richness": 0.31,
+    "age": 0.554
    },
    "facts": {
-    "buildings": 8,
-    "hiddenCells": 16,
+    "buildings": 12,
+    "hiddenCells": 13,
     "water": 0,
     "burnable": 2,
-    "cut": 6,
-    "landmark": "pont-alexandre-iii",
-    "typology": "building.haussmann"
-   },
-   "cutObjects": [
-    18761,
-    21195
-   ],
-   "zone": 32,
-   "name": "haussmann blocks",
-   "lon": 2.318,
-   "lat": 48.859,
-   "sample": true
-  },
-  {
-   "x0": 316,
-   "y0": 28,
-   "cell": 1,
-   "toward": [
-    1,
-    -1
-   ],
-   "score": 0.302,
-   "parts": {
-    "readability": 0.671,
-    "interactables": 0.25,
-    "character": 0.258
-   },
-   "terms": {
-    "hidden": 0.75,
-    "terraced": 0.604,
-    "clearance": 0.609,
-    "water": 0,
-    "fire": 0,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0,
-    "chokepoints": 0.667,
-    "landmark": 0.267,
-    "signature": 0.308,
-    "richness": 0.185,
-    "age": 0.263
-   },
-   "facts": {
-    "buildings": 5,
-    "hiddenCells": 12,
-    "water": 0,
-    "burnable": 0,
-    "cut": 25,
-    "landmark": "palais-garnier",
-    "typology": "building.commercial"
-   },
-   "cutObjects": [
-    5460
-   ],
-   "zone": 6,
-   "name": "commercial blocks",
-   "lon": 2.329,
-   "lat": 48.874,
-   "sample": true
-  },
-  {
-   "x0": 356,
-   "y0": 28,
-   "cell": 1,
-   "toward": [
-    1,
-    -1
-   ],
-   "score": 0.28,
-   "parts": {
-    "readability": 0.406,
-    "interactables": 0.433,
-    "character": 0.461
-   },
-   "terms": {
-    "hidden": 0.437,
-    "terraced": 0.542,
-    "clearance": 0.188,
-    "water": 0,
-    "fire": 0,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0.667,
-    "chokepoints": 1,
-    "landmark": 0.804,
-    "signature": 0.275,
-    "richness": 0.2,
-    "age": 0.582
-   },
-   "facts": {
-    "buildings": 9,
-    "hiddenCells": 15,
-    "water": 0,
-    "burnable": 0,
-    "cut": 52,
-    "landmark": "palais-garnier",
+    "cut": 17,
+    "landmark": "notre-dame",
     "typology": "building.residential"
    },
    "cutObjects": [
-    555,
-    948,
-    10302,
-    22341
+    1504,
+    11986,
+    12669,
+    14267,
+    18140,
+    20454
    ],
-   "zone": 7,
-   "name": "by the Palais Garnier",
-   "lon": 2.334,
-   "lat": 48.874,
+   "zone": 49,
+   "name": "by the Notre Dame",
+   "lon": 2.348,
+   "lat": 48.852,
    "sample": true
   },
   {
-   "x0": 380,
-   "y0": 292,
-   "cell": 1,
+   "x0": 172,
+   "y0": 288,
+   "cell": 2,
+   "angle": 29,
    "toward": [
     1,
     1
    ],
-   "score": 0.261,
+   "score": 0.398,
    "parts": {
-    "readability": 0.542,
-    "interactables": 0.417,
-    "character": 0.26
-   },
-   "terms": {
-    "hidden": 0.437,
-    "terraced": 0.462,
-    "clearance": 0.828,
-    "water": 0,
-    "fire": 0.333,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 1,
-    "landmark": 0.115,
-    "signature": 0.322,
-    "richness": 0.192,
-    "age": 0.537
-   },
-   "facts": {
-    "buildings": 14,
-    "hiddenCells": 15,
-    "water": 0,
-    "burnable": 1,
-    "cut": 11,
-    "landmark": "pont-neuf-south",
-    "typology": "building.residential"
-   },
-   "cutObjects": [
-    3143,
-    6108,
-    12331,
-    14539,
-    21204
-   ],
-   "zone": 39,
-   "name": "residential blocks",
-   "lon": 2.337,
-   "lat": 48.85,
-   "sample": true
-  },
-  {
-   "x0": 328,
-   "y0": 92,
-   "cell": 1,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.235,
-   "parts": {
-    "readability": 0.553,
-    "interactables": 0.167,
-    "character": 0.327
+    "readability": 0.698,
+    "interactables": 0.507,
+    "character": 0.302
    },
    "terms": {
     "hidden": 0.646,
-    "terraced": 0.655,
-    "clearance": 0.266,
+    "terraced": 0.584,
+    "clearance": 0.93,
     "water": 0,
-    "fire": 0,
+    "fire": 0.938,
     "topples": 0,
-    "leaps": 0.667,
+    "leaps": 1,
     "bands": 0.333,
-    "chokepoints": 0,
-    "landmark": 0.234,
-    "signature": 0.367,
-    "richness": 0.281,
-    "age": 0.508
+    "chokepoints": 1,
+    "landmark": 0.177,
+    "signature": 0.376,
+    "richness": 0.276,
+    "age": 0.448
    },
    "facts": {
     "buildings": 14,
     "hiddenCells": 13,
     "water": 0,
-    "burnable": 0,
-    "cut": 47,
-    "landmark": "palais-garnier",
-    "typology": "building.haussmann"
+    "burnable": 17,
+    "cut": 18,
+    "landmark": "invalides-dome",
+    "typology": "building.residential"
    },
    "cutObjects": [
-    4854,
-    7399,
-    15741
+    2059,
+    5290
    ],
-   "zone": 19,
-   "name": "haussmann blocks",
-   "lon": 2.33,
-   "lat": 48.868,
+   "zone": 45,
+   "name": "residential blocks",
+   "lon": 2.309,
+   "lat": 48.85,
    "sample": true
   },
   {
-   "x0": 384,
-   "y0": 28,
+   "x0": 536,
+   "y0": 128,
    "cell": 1,
+   "angle": 22,
+   "toward": [
+    1,
+    1
+   ],
+   "score": 0.389,
+   "parts": {
+    "readability": 0.753,
+    "interactables": 0.367,
+    "character": 0.265
+   },
+   "terms": {
+    "hidden": 0.854,
+    "terraced": 0.694,
+    "clearance": 0.641,
+    "water": 0,
+    "fire": 1,
+    "topples": 0,
+    "leaps": 1,
+    "bands": 0.333,
+    "chokepoints": 0,
+    "landmark": 0,
+    "signature": 0.415,
+    "richness": 0.283,
+    "age": 0.469
+   },
+   "facts": {
+    "buildings": 13,
+    "hiddenCells": 11,
+    "water": 0,
+    "burnable": 3,
+    "cut": 23,
+    "typology": "building.residential"
+   },
+   "cutObjects": [
+    6420,
+    8301,
+    9934,
+    12608,
+    13214,
+    15246,
+    23801
+   ],
+   "zone": 20,
+   "name": "residential blocks near Le Marais",
+   "area": "Le Marais",
+   "lon": 2.359,
+   "lat": 48.865,
+   "sample": true
+  },
+  {
+   "x0": 304,
+   "y0": 272,
+   "cell": 1,
+   "angle": 0,
+   "toward": [
+    -1,
+    -1
+   ],
+   "score": 0.379,
+   "parts": {
+    "readability": 0.668,
+    "interactables": 0.467,
+    "character": 0.32
+   },
+   "terms": {
+    "hidden": 0.646,
+    "terraced": 0.789,
+    "clearance": 0.563,
+    "water": 0,
+    "fire": 1,
+    "topples": 0,
+    "leaps": 1,
+    "bands": 0.333,
+    "chokepoints": 0.667,
+    "landmark": 0,
+    "signature": 0.584,
+    "richness": 0.263,
+    "age": 0.529
+   },
+   "facts": {
+    "buildings": 10,
+    "hiddenCells": 13,
+    "water": 0,
+    "burnable": 3,
+    "cut": 28,
+    "typology": "building.haussmann"
+   },
+   "cutObjects": [
+    2755,
+    6957,
+    8929,
+    16337,
+    21034
+   ],
+   "zone": 48,
+   "name": "haussmann blocks",
+   "lon": 2.327,
+   "lat": 48.852,
+   "sample": true
+  },
+  {
+   "x0": 200,
+   "y0": 284,
+   "cell": 1,
+   "angle": -11,
+   "toward": [
+    -1,
+    1
+   ],
+   "score": 0.367,
+   "parts": {
+    "readability": 0.928,
+    "interactables": 0.067,
+    "character": 0.247
+   },
+   "terms": {
+    "hidden": 1,
+    "terraced": 0.76,
+    "clearance": 1,
+    "water": 0,
+    "fire": 0,
+    "topples": 0,
+    "leaps": 0,
+    "bands": 0.333,
+    "chokepoints": 0,
+    "landmark": 0.228,
+    "signature": 0.286,
+    "richness": 0.154,
+    "age": 0.363
+   },
+   "facts": {
+    "buildings": 6,
+    "hiddenCells": 9,
+    "water": 0,
+    "burnable": 34,
+    "cut": 0,
+    "landmark": "invalides-dome",
+    "typology": "building.haussmann"
+   },
+   "cutObjects": [],
+   "zone": 45,
+   "name": "haussmann blocks",
+   "lon": 2.313,
+   "lat": 48.851,
+   "sample": true
+  },
+  {
+   "x0": 488,
+   "y0": 300,
+   "cell": 1,
+   "angle": 19,
+   "toward": [
+    -1,
+    1
+   ],
+   "score": 0.344,
+   "parts": {
+    "readability": 0.613,
+    "interactables": 0.467,
+    "character": 0.397
+   },
+   "terms": {
+    "hidden": 0.437,
+    "terraced": 0.722,
+    "clearance": 0.797,
+    "water": 0,
+    "fire": 1,
+    "topples": 0,
+    "leaps": 1,
+    "bands": 0.333,
+    "chokepoints": 0.667,
+    "landmark": 0.241,
+    "signature": 0.576,
+    "richness": 0.329,
+    "age": 0.466
+   },
+   "facts": {
+    "buildings": 11,
+    "hiddenCells": 15,
+    "water": 0,
+    "burnable": 10,
+    "cut": 13,
+    "landmark": "notre-dame",
+    "typology": "building.haussmann"
+   },
+   "cutObjects": [
+    3675,
+    6744,
+    9913,
+    20550
+   ],
+   "zone": 52,
+   "name": "haussmann blocks",
+   "lon": 2.352,
+   "lat": 48.85,
+   "sample": true
+  },
+  {
+   "x0": 316,
+   "y0": 108,
+   "cell": 1,
+   "angle": 32,
    "toward": [
     1,
     -1
    ],
-   "score": 0.2,
+   "score": 0.331,
    "parts": {
-    "readability": 0.383,
-    "interactables": 0.367,
-    "character": 0.445
+    "readability": 0.745,
+    "interactables": 0.317,
+    "character": 0.246
    },
    "terms": {
-    "hidden": 0.229,
-    "terraced": 0.543,
-    "clearance": 0.469,
+    "hidden": 0.646,
+    "terraced": 0.774,
+    "clearance": 0.891,
+    "water": 0,
+    "fire": 0.333,
+    "topples": 0,
+    "leaps": 0.333,
+    "bands": 0.333,
+    "chokepoints": 1,
+    "landmark": 0.158,
+    "signature": 0.161,
+    "richness": 0.281,
+    "age": 0.537
+   },
+   "facts": {
+    "buildings": 7,
+    "hiddenCells": 13,
+    "water": 0,
+    "burnable": 1,
+    "cut": 7,
+    "landmark": "palais-garnier",
+    "typology": "building.residential"
+   },
+   "cutObjects": [
+    7058,
+    18733,
+    23314
+   ],
+   "zone": 19,
+   "name": "residential blocks",
+   "lon": 2.329,
+   "lat": 48.867,
+   "sample": true
+  },
+  {
+   "x0": 280,
+   "y0": 180,
+   "cell": 1,
+   "angle": 25,
+   "toward": [
+    1,
+    -1
+   ],
+   "score": 0.301,
+   "parts": {
+    "readability": 0.654,
+    "interactables": 0.267,
+    "character": 0.312
+   },
+   "terms": {
+    "hidden": 0.646,
+    "terraced": 0.509,
+    "clearance": 0.844,
+    "water": 0,
+    "fire": 0,
+    "topples": 0,
+    "leaps": 0.333,
+    "bands": 0.333,
+    "chokepoints": 1,
+    "landmark": 0.073,
+    "signature": 0.5,
+    "richness": 0.236,
+    "age": 0.539
+   },
+   "facts": {
+    "buildings": 6,
+    "hiddenCells": 13,
+    "water": 0,
+    "burnable": 0,
+    "cut": 10,
+    "landmark": "pont-alexandre-iii",
+    "typology": "building.haussmann"
+   },
+   "cutObjects": [
+    20468
+   ],
+   "zone": 24,
+   "name": "haussmann blocks",
+   "lon": 2.324,
+   "lat": 48.861,
+   "sample": true
+  },
+  {
+   "x0": 404,
+   "y0": 52,
+   "cell": 1,
+   "angle": 14,
+   "toward": [
+    -1,
+    -1
+   ],
+   "score": 0.284,
+   "parts": {
+    "readability": 0.628,
+    "interactables": 0.317,
+    "character": 0.226
+   },
+   "terms": {
+    "hidden": 0.646,
+    "terraced": 0.565,
+    "clearance": 0.672,
+    "water": 0,
+    "fire": 1,
+    "topples": 0,
+    "leaps": 0.333,
+    "bands": 0.333,
+    "chokepoints": 0.333,
+    "landmark": 0.14,
+    "signature": 0.084,
+    "richness": 0.281,
+    "age": 0.588
+   },
+   "facts": {
+    "buildings": 7,
+    "hiddenCells": 13,
+    "water": 0,
+    "burnable": 11,
+    "cut": 21,
+    "landmark": "palais-garnier",
+    "typology": "building.residential"
+   },
+   "cutObjects": [
+    3229,
+    7673,
+    23464
+   ],
+   "zone": 7,
+   "name": "residential blocks",
+   "lon": 2.341,
+   "lat": 48.872,
+   "sample": true
+  },
+  {
+   "x0": 580,
+   "y0": 192,
+   "cell": 1,
+   "angle": 12,
+   "toward": [
+    -1,
+    1
+   ],
+   "score": 0.266,
+   "parts": {
+    "readability": 0.674,
+    "interactables": 0.267,
+    "character": 0.231
+   },
+   "terms": {
+    "hidden": 0.542,
+    "terraced": 0.691,
+    "clearance": 0.891,
     "water": 0,
     "fire": 0,
     "topples": 0,
     "leaps": 1,
     "bands": 0.333,
+    "chokepoints": 0.333,
+    "landmark": 0,
+    "signature": 0.358,
+    "richness": 0.161,
+    "age": 0.558
+   },
+   "facts": {
+    "buildings": 14,
+    "hiddenCells": 14,
+    "water": 0,
+    "burnable": 0,
+    "cut": 7,
+    "typology": "building.residential"
+   },
+   "cutObjects": [
+    5238,
+    15130
+   ],
+   "zone": 26,
+   "name": "residential blocks near Le Marais",
+   "area": "Le Marais",
+   "lon": 2.365,
+   "lat": 48.859,
+   "sample": true
+  },
+  {
+   "x0": 16,
+   "y0": 268,
+   "cell": 2,
+   "angle": 38,
+   "toward": [
+    -1,
+    1
+   ],
+   "score": 0.252,
+   "parts": {
+    "readability": 0.414,
+    "interactables": 0.583,
+    "character": 0.329
+   },
+   "terms": {
+    "hidden": 0.229,
+    "terraced": 0.409,
+    "clearance": 0.754,
+    "water": 0,
+    "fire": 1,
+    "topples": 0,
+    "leaps": 1,
+    "bands": 0.667,
     "chokepoints": 1,
-    "landmark": 0.661,
-    "signature": 0.377,
-    "richness": 0.321,
-    "age": 0.358
+    "landmark": 0.074,
+    "signature": 0.48,
+    "richness": 0.361,
+    "age": 0.482
+   },
+   "facts": {
+    "buildings": 13,
+    "hiddenCells": 17,
+    "water": 0,
+    "burnable": 8,
+    "cut": 63,
+    "landmark": "eiffel-tower",
+    "typology": "building.modern"
+   },
+   "cutObjects": [
+    602,
+    4647,
+    14910,
+    17528,
+    19536,
+    20112,
+    21039
+   ],
+   "zone": 42,
+   "name": "modern blocks",
+   "lon": 2.288,
+   "lat": 48.852,
+   "sample": true
+  },
+  {
+   "x0": 28,
+   "y0": 276,
+   "cell": 1,
+   "angle": 28,
+   "toward": [
+    -1,
+    1
+   ],
+   "score": 0.235,
+   "parts": {
+    "readability": 0.403,
+    "interactables": 0.683,
+    "character": 0.332
+   },
+   "terms": {
+    "hidden": 0.021,
+    "terraced": 0.478,
+    "clearance": 1,
+    "water": 0,
+    "fire": 1,
+    "topples": 0.5,
+    "leaps": 1,
+    "bands": 0.667,
+    "chokepoints": 1,
+    "landmark": 0.077,
+    "signature": 0.48,
+    "richness": 0.337,
+    "age": 0.54
+   },
+   "facts": {
+    "buildings": 9,
+    "hiddenCells": 19,
+    "water": 0,
+    "burnable": 4,
+    "cut": 0,
+    "landmark": "eiffel-tower",
+    "typology": "building.residential"
+   },
+   "cutObjects": [],
+   "zone": 42,
+   "name": "residential blocks",
+   "lon": 2.289,
+   "lat": 48.852,
+   "sample": true
+  },
+  {
+   "x0": 28,
+   "y0": 120,
+   "cell": 1,
+   "angle": 20,
+   "toward": [
+    1,
+    -1
+   ],
+   "score": 0.212,
+   "parts": {
+    "readability": 0.503,
+    "interactables": 0.417,
+    "character": 0.286
+   },
+   "terms": {
+    "hidden": 0.229,
+    "terraced": 0.629,
+    "clearance": 0.844,
+    "water": 0,
+    "fire": 1,
+    "topples": 0,
+    "leaps": 1,
+    "bands": 0.333,
+    "chokepoints": 0.333,
+    "landmark": 0.029,
+    "signature": 0.463,
+    "richness": 0.244,
+    "age": 0.516
    },
    "facts": {
     "buildings": 10,
     "hiddenCells": 17,
     "water": 0,
-    "burnable": 0,
-    "cut": 34,
-    "landmark": "palais-garnier",
-    "typology": "building.residential"
+    "burnable": 12,
+    "cut": 10,
+    "landmark": "eiffel-tower",
+    "typology": "building.haussmann"
    },
    "cutObjects": [
-    563,
-    924,
-    4238,
-    8621
+    19338
    ],
-   "zone": 7,
-   "name": "residential blocks",
-   "lon": 2.338,
-   "lat": 48.874,
+   "zone": 17,
+   "name": "haussmann blocks",
+   "lon": 2.289,
+   "lat": 48.866,
    "sample": true
   },
   {
-   "x0": 496,
-   "y0": 184,
+   "x0": 60,
+   "y0": 16,
    "cell": 1,
+   "angle": -26,
    "toward": [
     1,
     1
    ],
-   "score": 0.138,
+   "score": 0.188,
    "parts": {
-    "readability": 0.502,
-    "interactables": 0.283,
-    "character": 0.195
+    "readability": 0.431,
+    "interactables": 0.367,
+    "character": 0.349
    },
    "terms": {
     "hidden": 0.229,
-    "terraced": 0.55,
-    "clearance": 0.938,
+    "terraced": 0.375,
+    "clearance": 0.859,
+    "water": 0,
+    "fire": 1,
+    "topples": 0,
+    "leaps": 0.667,
+    "bands": 0.333,
+    "chokepoints": 0.333,
+    "landmark": 0.322,
+    "signature": 0.383,
+    "richness": 0.263,
+    "age": 0.479
+   },
+   "facts": {
+    "buildings": 10,
+    "hiddenCells": 17,
+    "water": 0,
+    "burnable": 7,
+    "cut": 9,
+    "landmark": "arc-de-triomphe",
+    "typology": "building.haussmann"
+   },
+   "cutObjects": [
+    4367,
+    12677
+   ],
+   "zone": 1,
+   "name": "by the Arc De Triomphe",
+   "lon": 2.294,
+   "lat": 48.875,
+   "sample": true
+  },
+  {
+   "x0": 272,
+   "y0": 180,
+   "cell": 1,
+   "angle": 23,
+   "toward": [
+    -1,
+    -1
+   ],
+   "score": 0.165,
+   "parts": {
+    "readability": 0.374,
+    "interactables": 0.517,
+    "character": 0.327
+   },
+   "terms": {
+    "hidden": 0.021,
+    "terraced": 0.591,
+    "clearance": 0.75,
+    "water": 0,
+    "fire": 1,
+    "topples": 0,
+    "leaps": 1,
+    "bands": 0.333,
+    "chokepoints": 1,
+    "landmark": 0.101,
+    "signature": 0.476,
+    "richness": 0.278,
+    "age": 0.56
+   },
+   "facts": {
+    "buildings": 14,
+    "hiddenCells": 19,
+    "water": 0,
+    "burnable": 5,
+    "cut": 16,
+    "landmark": "pont-alexandre-iii",
+    "typology": "building.residential"
+   },
+   "cutObjects": [
+    4227,
+    21799
+   ],
+   "zone": 24,
+   "name": "residential blocks",
+   "lon": 2.323,
+   "lat": 48.861,
+   "sample": true
+  },
+  {
+   "x0": 160,
+   "y0": 168,
+   "cell": 1,
+   "angle": 0,
+   "toward": [
+    -1,
+    -1
+   ],
+   "score": 0.131,
+   "parts": {
+    "readability": 0.319,
+    "interactables": 0.383,
+    "character": 0.35
+   },
+   "terms": {
+    "hidden": 0.125,
+    "terraced": 0.422,
+    "clearance": 0.547,
+    "water": 0,
+    "fire": 0.667,
+    "topples": 0,
+    "leaps": 0.333,
+    "bands": 0.667,
+    "chokepoints": 0.667,
+    "landmark": 0.196,
+    "signature": 0.616,
+    "richness": 0.282,
+    "age": 0.243
+   },
+   "facts": {
+    "buildings": 8,
+    "hiddenCells": 18,
+    "water": 0,
+    "burnable": 2,
+    "cut": 29,
+    "landmark": "pont-alexandre-iii",
+    "typology": "building.hbm"
+   },
+   "cutObjects": [
+    611,
+    4120,
+    8756,
+    21451
+   ],
+   "zone": 28,
+   "name": "hbm blocks",
+   "lon": 2.307,
+   "lat": 48.862,
+   "sample": true
+  },
+  {
+   "x0": 508,
+   "y0": 204,
+   "cell": 1,
+   "angle": 27,
+   "toward": [
+    1,
+    -1
+   ],
+   "score": 0.084,
+   "parts": {
+    "readability": 0.377,
+    "interactables": 0.3,
+    "character": 0.306
+   },
+   "terms": {
+    "hidden": 0.021,
+    "terraced": 0.692,
+    "clearance": 0.641,
     "water": 0,
     "fire": 0,
     "topples": 0,
     "leaps": 1,
-    "bands": 0.667,
-    "chokepoints": 0,
-    "landmark": 0.067,
-    "signature": 0.161,
-    "richness": 0.251,
-    "age": 0.425
+    "bands": 0,
+    "chokepoints": 1,
+    "landmark": 0.121,
+    "signature": 0.456,
+    "richness": 0.179,
+    "age": 0.588
    },
    "facts": {
-    "buildings": 12,
-    "hiddenCells": 17,
+    "buildings": 7,
+    "hiddenCells": 19,
     "water": 0,
     "burnable": 0,
-    "cut": 4,
+    "cut": 23,
     "landmark": "notre-dame",
     "typology": "building.residential"
    },
    "cutObjects": [
-    3588,
-    8166
+    1458,
+    3634,
+    3667,
+    15052,
+    15521,
+    16335,
+    20448,
+    21495
    ],
-   "zone": 33,
+   "zone": 37,
    "name": "Le Marais",
    "area": "Le Marais",
-   "lon": 2.353,
-   "lat": 48.86,
+   "lon": 2.355,
+   "lat": 48.858,
    "sample": true
   }
  ]

@@ -212,6 +212,8 @@ Status values:
 | D-203 | Quick fixes from the second playtest: the map's move cells stand out, directions as screen arrows, a hint that names its targets, tooltips kept clear, a seed in board links | Accepted |
 | D-204 | The cutaway fades only what's in the way of what's looked at | Accepted |
 | D-205 | Views at any angle: a fight's board turned to its streets, and its view turned to match | Accepted |
+| D-206 | Third playtest pass: puzzle trust, readability, Mortar artillery, procedural audio, and minimap yaw | Accepted |
+| D-207 | A view's tiles baked ahead in another projection: a turned fight's view baked while its fight is made | Accepted |
 
 ---
 
@@ -2926,13 +2928,14 @@ The point is more room for visual interest; both halves are wanted.
     - `dominantAngle(query, area)` gives the angle the buildings in a rectangle keep to: θ = arg(Σ L·e^{4iφ}) / 4 over their footprints' edges (length L, direction φ), with its coherence |Σ L·e^{4iφ}| / Σ L.
     - `bakeTopDown(…, { angle })` draws a turned board's map along it.
   - **The game:**
-    - Each block's board is turned to its buildings' angle, to the whole degree, so the boards of a district share their tiles. It isn't turned where their coherence is under 0.5 or the angle is under 2°.
+    - Each block's board is turned to its buildings' angle, to the whole degree, so the boards of a district share their tiles. It isn't turned where their coherence is under 0.5 or the angle is under 10° (first 2°: below 10° the buildings are nearly square to the board anyway, and turning only roughens the ground and kerbs).
+    - A surveyed board's angle is the pool's (`boards.json`'s `angle`, written by the survey), so every page in a co-op room turns it alike, whatever each has razed (the joint finale, D-187). Only a board linked by hand works its angle out at runtime.
     - The fight's view is turned by minus that angle (`yawProjection(STEEP_PROJECTION, −angle)`), so the board is an axis-aligned diamond. It is turned back when the squad moves on.
     - Q and E still turn it by quarters.
     - The cutaway, the picking, a unit's shudder and the hidden cells march view rays along `cameraRay`.
     - The veil, the map's art and the city map's outline of the board follow the board's turn.
     - Invaders face their aims along the board.
-    - The survey's boards stay unturned.
+    - The survey scores each board turned (Phase 3).
 - **Tested:**
   - Unit tests:
     - Projecting and unprojecting at a yaw round-trip in every rotation.
@@ -2955,12 +2958,18 @@ The point is more room for visual interest; both halves are wanted.
   - `ObjectBuildOptions.yaw` (`packages/generators/src/assets.ts`) rotates footprint polygons, courtyards, street-front hints (`hints.front`), and line endpoints into the view's turned frame before `footprintMask`, so angled city streets rasterise axis-aligned with zero staircasing across all city packs and generators.
   - `meshVoxels` and `meshLines` (`packages/generators/src/voxel.ts`) accept `yaw` (radians) to rotate emitted vertices, normals, and per-column world cell ownership (`"column"`) back into world space.
   - `Baker` (`packages/bake/src/baker.ts`) rotates the default `SUN_DIR` by `−proj.yaw` when `proj.yaw` is set so turned buildings and entities keep canonical 3-shade lighting from the upper-left of the screen in all four quarter-turns.
-  - `BakeHost` (`packages/engine/src/runtime/bakeHost.ts`) passes `projection.yaw` into `buildObjects` for tiles, lone cutaway ghosts, objects, and rotated top-down areas (`bakeArea`), and clears its mesh cache when the view's yaw changes.
+  - `BakeHost` (`packages/engine/src/runtime/bakeHost.ts`) passes `projection.yaw` into `buildObjects` for tiles, lone cutaway ghosts, objects, and rotated top-down areas (`bakeArea`), and clears its mesh cache when the view's yaw changes (since D-207 it keeps its scenes by yaw instead).
   - Tested: a +29°-turned rectangular building drops from >200 staircased vertices to a 36-vertex box with exact rotated normals and world coordinates; visually verified on Lower East Side (−45°) and Midtown Manhattan (+29°) with crisp cornices, window rows, cutaway ghosts, 90° `Q` turns, and matching top-down minimaps; all `size-limit` budgets and city pack checks pass.
+- **Phase 3 (the survey scores boards as they're played):**
+  - Each candidate's angle comes from the game's rule (`dominantAngle` over its square, whole degrees, 0 under coherence 0.5 or under 10°), and its board is cut turned about its middle: the coarse pass reads the raster under the turned cells, the fine pass cuts the real board turned, and rooftop floors are found on it.
+  - Each side is a diagonal of the board's frame (`Site.toward`); its camera's ray is that diagonal turned in the world, `cameraRay(yawProjection(STEEP_PROJECTION, −angle), r)`. The hidden cells, the clearest side, the cut in front and the landmark behind follow the ray; terracing runs along the board's diagonal; the objects counted for character are those round the board in its frame. The ray still rises two steps, as the survey always had it.
+  - A run kept across a reload (D-188) resumes only on the very pool it was saved with: it keeps the pool's fingerprint (`poolKey`: each board's place, floor and angle, in order), not just its length. The re-run reordered San Francisco's 80 boards without changing their count, so a run saved before would have resumed on other blocks.
+  - The pools keep each board's `angle`; `tools/survey-boards.mjs` takes it from there (its own reckoning only for an older pool), so `boards.json`, the game and the survey turn a board alike. `tools/survey-play.mjs` cuts the board turned and keys a turned board `@angle` in `play.json`, so a fight tried on it unturned isn't taken for its own. The gallery shows the angle, turns its view and bakes the card along the board.
+  - Tested: with every angle held at 0, the survey's output for all six cities is the same as before, every site, sample and term; a unit test pins two unturned Hong Kong boards' terms as the survey measured them before, and checks every turned Hong Kong site's angle, buildings and hidden cells against its board cut turned and seen from the turned ray.
+  - Re-run (survey 153 s for the six cities, most of it the angles; 425 fights tried in 221 s): 235 of 440 pool sites are turned (New York 143 of 187, Paris 40 of 64, Tokyo 19 of 28, San Francisco 22 of 110, Hong Kong 9 of 25, Kyoto 2 of 26). Boards kept and unturned score as they did; boards kept and turned score a little lower (New York's 26 by 0.074 on the mean), mostly for hidden cells: unturned, Manhattan's view looked about 16° off its avenues, turned it looks across the blocks. New York's pool changed most (121 in, 126 out); 11 boards rated good fail a gate once turned (hidden cells, too few buildings, the open ground split) and 9 rated fine lost the election.
+- **A new angle's first fight (D-207):** start tiles (`tools/prebake.mjs`) still don't cover turned views, but a turned fight's view is baked ahead into the tile cache while its fight is made (`prefetch` with a `projection`), so the turn at its start finds most of its tiles there rather than baking the whole view then.
 - **Not done:**
-  - Start tiles (`tools/prebake.mjs`) don't cover turned views, so the first fight on a new angle bakes its view (D-206 holds the scouting note on `view.ready()` so turned boards don't pop in under the HUD).
   - A layer that keeps sprites of its own bakes them again only if it follows `FrameInfo.projection`, as the board overlay and traffic do.
-  - The survey still scores boards unturned.
 
 ### D-206: Third playtest pass — puzzle trust, readability, Mortar artillery, procedural audio, and minimap yaw (accepted)
 - **Why:** a full live playtest across NYC and SF exposed puzzle-trust bugs (tooltips buried under world badges, hints clearing on first rig click, green Outlook after casualties, `evacuate` previewing "It hits nothing", ghost chasm arrivals, stale Q/E threat arrows), visual crowding (fused HP pips, building badges clipping under the Bonus bar, `"0 m tall"` rooftop skyscrapers, pin/district overlaps on the overworld), a harsh Wave 1 loss economy, flat enemy variety across waves, silence, and first-paint pop-in on turned boards.
@@ -2970,3 +2979,45 @@ The point is more room for visual interest; both halves are wanted.
   - **Spatial & UX polish:** held the fight scouting overlay on `view.ready()` (capped at 2.2s) to eliminate turned-board first-paint pop-in; added screen-space roof-quad picking assist in `cellUnder()` for usable cells; updated `Minimap` (`packages/engine/src/minimap.ts`) to respect `view.camera.projection` yaw; added setup Back buttons, an explicit `Undo move` bar button during the strike phase, a `?` Field Guide help drawer + Squad symbol legend, and narrow-viewport mobile layout polish.
 - **Checked:** `pnpm lint`, `pnpm typecheck`, full `pnpm test` (`111 passed | 1 skipped`, `960` tests), `pnpm package:build`, `pnpm package:check`, `pnpm package:size`, `pnpm test:e2e:smoke` (10/10), and live browser verification on desktop (`1280×800`) and mobile (`390×844`) with 0 console errors.
 
+### D-207: A view's tiles baked ahead in another projection: a turned fight's view baked while its fight is made (accepted)
+- **Why:** a fight on a turned board (D-205) turns the view to a new projection when it starts, and every tile of the turned view baked only then. D-206 holds the scouting note on `view.ready()` for at most 2.2 s, but a cold turned view took 3.5 to 5.5 s, and the board popped in under the HUD. Start tiles (`tools/prebake.mjs`) can't cover every angle. The owner wanted these views baked ahead, while the squad looks over the city.
+- **What:**
+  - **`prefetch` for another projection (engine):** `WorldView.prefetch(x, y, options)` takes `PrefetchOptions`: `radius`, `projection`, `zoom`, `rotations` and `signal`. A plain number is still the radius, and without options nothing changes.
+    - With a `projection` other than the view's, it bakes for later the tiles a view centred there would wait on (`ready`): those it shows at `zoom` and the ring around them, in each of `rotations`. They go into the tile cache under that projection's key, never onto the GPU or the screen.
+    - They come after everything the view itself wants (visible tiles, ground, look-ahead, other prefetches) and before baking while idle. They're baked nearest first, each tile in every rotation before the next, so a worker meshes it once for all four.
+    - Aborting `signal` lets the request go and resolves it; a tile already baking finishes and is kept. Without a cache it resolves at once. Once the view is turned to that projection, it is an ordinary prefetch.
+  - **The bake service and worker:** a tile request may carry its own projection (`TileRequest.projection`, `BakeTileMessage.projection`).
+    - The worker bakes it with `msg.projection ?? init.projection`, hero paint too.
+    - The service keys it apart (`requestKey`) and doesn't drop it when the view's projection changes (D-205's epoch), so a tile under way when the fight starts still reaches the cache.
+  - **Scenes kept by yaw:** meshes depend on the yaw (D-205 Phase 2), so a worker keeps tile scenes by "yaw|tx,ty" and no longer clears them when the view turns. It keeps them in two lanes of its share each: the view's own tiles, oldest out first, and tiles baked ahead. The view's bakes while idle don't push out the scenes baked ahead.
+    - The ahead lane keeps the first scenes of a yaw (`sceneOut`), the ones nearest the place; its last place takes each new tile as it comes, so a tile's four rotations share one mesh. When the fight starts, its cuts (D-168: what hides the board, cut always) change roughly half of its tiles: the ones in front of the board. Those tiles bake again, but they are only drawn again, not meshed. A mesh is about 0.8 s of a Manhattan tile's 0.95 s.
+    - The service mirrors both lanes to route a tile back to the worker that holds its scene.
+  - **The game:**
+    - When a fight is made (`fightOn`, on the ahead path and for a linked board), a turned board's view starts baking ahead: the board's middle, at `yawProjection(STEEP_PROJECTION, −angle)`, in all four quarter turns. The fight picks its side only as it starts (`bestRotation`: Midtown went from 0 to 2).
+    - The zoom is what `Fight.frameBoard` would pick: the board's corners in the turned projection, fitted to the space the panels leave, taken as 78% × 75% of the canvas (`Fight.freeSpace` at 1280×800). The estimate matched the fight's zoom (3 for a cell-1 board, 1 for a cell-2 board) on the boards tried.
+    - The bake-ahead is let go when the fight starts (`turnTo`), or when its board is taken off unfought (`dropBoard`).
+  - **The city map stops asking when closed:** `CityMap.close` leaves its from-above map nothing to bake. Its bakes go before tiles in the bake service, and on a cold cache it kept both workers busy for a minute and more after the map closed, during the fight. With the map baking, the tiles of a turned fight in a New York wave took 17 to 23 s to be drawn.
+- **Tested:**
+  - Unit tests:
+    - The service prepares and bakes a tile in its own projection, keeps it apart, and delivers it after the view's projection changes.
+    - A tile at another yaw doesn't wait for the worker that holds the unturned scene.
+    - The worker bakes a tile in its own projection and keeps scenes by yaw across a turn. The view's bakes don't push out the scenes baked ahead, and the first of a yaw are kept.
+    - A cancelled prefetch resolves, and its tiles are no longer wanted.
+    - `TileGrid.inView` takes another projection.
+  - In headless Chromium, on an empty tile cache (a fresh context), with 2 bake workers at 1280×800, timed from the turn to every tile the view waits on drawn:
+    - **Midtown** (`?city=0&board=308,408,1&seed=5`, −29°, 7 tiles): 5.4–5.5 s before, 3.3–3.6 s with the bake-ahead. The puzzle search gave it about 7 s, most of it spent on the city view at the block, and it got 7 or 8 of its 22 tile bakes done.
+    - **A New York wave** (seed 5, the Financial District block at 52,1000, −13°, 11 tiles):
+
+      | Looking over the map | Without bake-ahead | With bake-ahead | Tile bakes done ahead |
+      | --- | --- | --- | --- |
+      | 20 s | 4.4 s | 3.8 s | 13 of 50 |
+      | 35 s | 4.8 s | 2.1 s | 29 of 50 |
+      | 60 s | 3.5 s | 0.7 s | all, in 56 s |
+
+      In the 60 s run, 11 tiles came from the cache and the 6 cut ones baked again on kept scenes.
+    - **An unturned San Francisco block** (Rowhouse blocks, 392,532): 1.75 s without the bake-ahead and 1.69 s with it. No bake-ahead is made for an unturned board.
+  - `pnpm typecheck`, `pnpm lint`, `pnpm vitest run`, `tools/pack-check.mjs` and size-limit pass. The engine entry's budget rose from 102 to 103 KB (102.2 KB).
+- **Not done:**
+  - On a cold first wave, the city map's bakes from above come first while it is open, so a short look over the map leaves the bake-ahead partly done.
+  - Several fights made ahead each bake their view in order, the first made first. Of a district's boards at one angle, only the first-baked one's scenes stay kept.
+  - The zoom's panel space is a constant measured at one layout. A phone layout may bake a ring too many or too few.
