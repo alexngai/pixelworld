@@ -197,7 +197,11 @@ interface Side {
 }
 /** A board direction's heading in the world (none: the board's east), turned with the board (D-205). */
 const heading = (b: Board, dir = -1) => (dir < 0 ? 0 : Math.atan2(DIRS[dir]![1], DIRS[dir]![0])) + ((b.angle ?? 0) * Math.PI) / 180;
-const pips = (hp: number, max: number) => [...Array(Math.max(0, hp)).fill("■"), ...Array(Math.max(0, max - hp)).fill("□")].join("\u2009");
+/** Hit points as a bar of segments, one a point (after Into the Breach): lit in the text's colour while it lasts. */
+const pips = (hp: number, max: number) => `<span class="hpbar">${"<i></i>".repeat(Math.max(0, hp))}${'<i class="off"></i>'.repeat(Math.max(0, max - hp))}</span>`;
+/** People, as a mark: a figure before a count. */
+const PERSON = `<svg class="person" viewBox="0 0 5 8" aria-label="people"><rect x="1.5" width="2" height="2"/><rect x="1" y="2.5" width="3" height="3"/><rect x="1" y="5.5" width="1" height="2.5"/><rect x="3" y="5.5" width="1" height="2.5"/></svg>`;
+const peopleMark = (n: number, sign = "") => `<span class="ppl">${sign}${PERSON}${n >= 1000 ? `${(n / 1000).toFixed(1)}k` : Math.round(n)}</span>`;
 
 /** Steps a view ray rises toward the camera over `towardCamera`'s way: two in the 2:1 view, three in the higher one (D-195), at any yaw (D-205). */
 export function rayRise(view: WorldView): number {
@@ -788,7 +792,7 @@ export class Fight {
     }
     if (l.text !== text || l.cls !== cls) {
       l.el.className = `label ${cls}${id ? "" : " rise"}`;
-      l.el.textContent = text;
+      l.el.innerHTML = text;
       Object.assign(l, { text, cls, w: l.el.offsetWidth, hgt: l.el.offsetHeight, minor: cls === "building" || cls === "building empty" });
     }
     Object.assign(l, { x: p.x, y: p.y, h: h ?? planeAt(this.c, k), dy });
@@ -1093,7 +1097,7 @@ export class Fight {
         case "structure": {
           const s = c.arena.structures[e.id]!;
           const at = s.cells.includes(lastAt) ? lastAt : s.cells[0]!;
-          steps.push(word(at, e.people >= 0.5 ? `−${Math.round(e.people)} people` : `−${e.amount}`, "lost"), {
+          steps.push(word(at, e.people >= 0.5 ? peopleMark(e.people, "−") : `−${e.amount}`, "lost"), {
             ms: 0,
             start: () => {
               if (!e.destroyed) sound.hit();
@@ -1335,27 +1339,24 @@ export class Fight {
       keep.add(id);
       const f = FIGHTERS[shown.roster[u]!];
       const n = order.get(u);
-      this.label(id, shown.pos[u]!, `${n ? `${n} ` : ""}${pips(shown.hp[u]!, f.hp)}`, teamOf(shown, u) === SQUAD ? (this.acted.has(u) ? "rig done" : "rig") : u === this.striking ? "invader striking" : "invader");
+      this.label(id, shown.pos[u]!, `${n ? `<b class="order">${n}</b>` : ""}${pips(shown.hp[u]!, f.hp)}`, teamOf(shown, u) === SQUAD ? (this.acted.has(u) ? "rig done" : "rig") : u === this.striking ? "invader striking" : "invader");
     }
-    arriving(shown).forEach(({ kind, at }, i) => {
+    arriving(shown).forEach(({ at }, i) => {
       keep.add(`arrive-${i}`);
-      this.label(`arrive-${i}`, at, `▼ ${FIGHTERS[kind].name}`, "arrive", 16);
+      this.label(`arrive-${i}`, at, "▼", "arrive", 16);
     });
     this.preview?.tags.forEach((t, i) => {
       keep.add(`tag-${i}`);
       this.label(`tag-${i}`, t.k, t.text, `${t.cls} preview`, 52);
     });
-    // each building standing on the board (D-191): its hit points and the people in it; red when the invaders strike it, pulsing when
-    // the strike looked at hurts it, faint when it's empty
+    // each building standing on the board (D-191): its hit points as a bar; red, with the people in it, when the invaders strike it,
+    // pulsing when the strike looked at hurts it, faint when it's empty; its people and height whole on hover (the tooltip)
     if (this.phase !== "over")
       shown.arena.structures.forEach((st, id) => {
         if (shown.structHp[id]! <= 0 || !st.cells.length) return;
         const bid = `bld-${id}`;
         keep.add(bid);
         const at = this.middleCell(st.cells);
-        const people = shown.evacuated[id]
-          ? "empty"
-          : `${st.people >= 1000 ? `${(st.people / 1000).toFixed(1)}k` : st.people} people${shown.evacuating[id] ? " · evacuating" : ""}`;
         const cls = this.preview?.hurt.includes(id)
           ? "building hurt preview"
           : st.cells.some((k) => danger.has(k))
@@ -1365,9 +1366,8 @@ export class Fight {
               : shown.evacuated[id]
                 ? "building empty"
                 : "building";
-        const m = Math.round(riseAt(shown, at));
-        const height = shown.arena.floor !== undefined ? (m ? `+${m} m` : "floor") : `${m} m`;
-        this.label(bid, at, `${pips(shown.structHp[id]!, st.hp)} ${people} · ${height}`, cls, 8);
+        const atStake = !shown.evacuated[id] && (cls.includes("threat") || cls.includes("hurt"));
+        this.label(bid, at, `${pips(shown.structHp[id]!, st.hp)}${atStake ? ` ${peopleMark(st.people)}` : ""}`, cls, 8);
       });
     // each cell the invaders will hit (D-194): a badge with the damage, where it lands
     if (plan)
@@ -1830,7 +1830,7 @@ export class Fight {
       if (e.t === "damage") tags.push({ k: d.pos[e.unit]!, text: `−${e.amount}`, cls: "hurt" });
       if (e.t === "down") tags.push({ k: e.at, text: e.drowned ? "drowns" : "down", cls: "hurt" });
       if (e.t === "fall") tags.push({ k: d.pos[e.unit]!, text: "falls", cls: "hurt" });
-      if (e.t === "structure") tags.push({ k: d.arena.structures[e.id]!.cells[0]!, text: e.people >= 0.5 ? `−${Math.round(e.people)} people` : `−${e.amount}`, cls: "lost" });
+      if (e.t === "structure") tags.push({ k: d.arena.structures[e.id]!.cells[0]!, text: e.people >= 0.5 ? peopleMark(e.people, "−") : `−${e.amount}`, cls: "lost" });
       if (e.t === "evacuate") tags.push({ k: d.arena.structures[e.id]!.cells[0]!, text: "evacuate", cls: "good" });
     }
     const hurt = d.arena.structures.flatMap((_, id) => (d.structHp[id]! < c.structHp[id]! ? [id] : []));
@@ -2404,7 +2404,7 @@ export function strikeWords(c: Combat, log: readonly CombatEvent[]): string {
   }
   return [
     ...[...units].map(([u, x]) => [FIGHTERS[c.roster[u]!].name, x.moved ? "knocked" : "", x.end || (x.dmg ? `−${x.dmg}` : "")].filter(Boolean).join(" ")),
-    ...[...hit].map(([id, b]) => `${c.arena.structures[id]!.name.replace(/^building\./, "").replace(/\./g, " ")} ${b.people >= 0.5 ? `−${Math.round(b.people)} people` : `−${b.dmg} hp`}${b.down ? ", comes down" : ""}`),
+    ...[...hit].map(([id, b]) => `${c.arena.structures[id]!.name.replace(/^building\./, "").replace(/\./g, " ")} ${b.people >= 0.5 ? peopleMark(b.people, "−") : `−${b.dmg} hp`}${b.down ? ", comes down" : ""}`),
   ].join(" · ");
 }
 

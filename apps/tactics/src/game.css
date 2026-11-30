@@ -348,6 +348,39 @@ kbd {
   letter-spacing: 0.06em;
   font-size: 11px;
 }
+/* hit points as segments, one a point (after Into the Breach): lit in the text's colour, spent dark */
+.hpbar {
+  display: inline-flex;
+  gap: 1px;
+  padding: 1px;
+  vertical-align: middle;
+  background: #14121f;
+}
+.hpbar i {
+  width: 5px;
+  height: 7px;
+  background: currentColor;
+}
+.hpbar i.off {
+  background: #3d394d;
+}
+/* people: a figure before a count, kept on one line */
+.ppl {
+  white-space: nowrap;
+}
+.person {
+  width: 5px;
+  height: 8px;
+  margin-right: 2px;
+  vertical-align: -1px;
+  fill: currentColor;
+}
+.fight .card .hp {
+  color: var(--good);
+}
+.fight .threat .hp {
+  color: var(--enemy);
+}
 
 /* the city from above */
 .citymap {
@@ -433,8 +466,19 @@ kbd {
   background: rgba(14, 13, 22, 0.78);
   will-change: transform;
 }
+/* a unit's: its hit points as a bar (an invader's place in the order before it), framed close */
+.label.rig,
+.label.invader {
+  padding: 2px;
+  font-size: 10px;
+}
 .label.rig {
-  color: var(--rig);
+  color: var(--good);
+}
+.label.rig .hpbar i,
+.label.invader .hpbar i {
+  width: 6px;
+  height: 8px;
 }
 .label.rig.done {
   opacity: 0.6;
@@ -442,9 +486,15 @@ kbd {
 .label.invader {
   color: var(--enemy);
 }
+.label .order {
+  display: inline-block;
+  min-width: 9px;
+  margin-right: 2px;
+  text-align: center;
+  vertical-align: middle;
+}
 .label.striking {
-  background: var(--enemy);
-  color: #1e1c2b;
+  outline: 2px solid var(--enemy);
   font-weight: bold;
   animation: pulse 0.38s ease-in-out infinite alternate;
 }
@@ -868,11 +918,16 @@ kbd {
   }
 }
 
-/* each building's hit points and people on the board (D-191) */
+/* each building's hit points on the board (D-191), and its people where the invaders strike it */
 .label.building {
+  padding: 1px;
   font-size: 10px;
-  color: #d9e6f2;
+  color: #b9dcbf;
   opacity: 0.85;
+}
+.label.building .hpbar i {
+  width: 4px;
+  height: 5px;
 }
 .label.building.threat {
   color: var(--enemy);
@@ -884,6 +939,7 @@ kbd {
 .label.building.evac {
   color: var(--good);
   opacity: 1;
+  outline: 1px solid var(--good);
 }
 .label.building.hurt {
   color: #ff5a50;
