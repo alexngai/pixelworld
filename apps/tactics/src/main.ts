@@ -481,6 +481,18 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
   };
   campaign?.listen(lookAhead);
   lookAhead();
+  /**
+   * The depot after a block; the fights made ahead meanwhile made again when it changed the squad's weapons: a fight is made
+   * hard for the squad it's made with (`generatePuzzle` turns down those its greedy turn holds), and re-armed it'd be easier.
+   */
+  const toDepot = async (title: string, paid: string) => {
+    const was = JSON.stringify(run.rigs);
+    await depot(ui, run, title, paid, seed++, "Back to the city");
+    persist();
+    if (JSON.stringify(run.rigs) === was) return;
+    ahead?.clear();
+    lookAhead();
+  };
 
   /**
    * A block fought once, its result standing (D-208): paid for and `report`ed before its result shows, so a reload there
@@ -702,8 +714,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
         lookAhead();
         if (!o) continue;
         if (campaign.front.over) break;
-        await depot(ui, run, site.name, depotLine(o), seed++, "Back to the city");
-        persist();
+        await toDepot(site.name, depotLine(o));
         continue;
       }
       const where = campaign.front.districts[t.district]?.name;
@@ -730,8 +741,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
         left = null;
         await settle(site, back.done, back.puzzle.combat, where, (o, start) => campaign.fought(id, start, o), "<p>The fight was over when the page reloaded.</p>");
         if (campaign.front.over) break;
-        await depot(ui, run, site.name, depotLine(back.done), seed++, "Back to the city");
-        persist();
+        await toDepot(site.name, depotLine(back.done));
         continue;
       }
       fighting = true;
@@ -760,8 +770,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
         continue;
       }
       if (campaign.front.over) break;
-      await depot(ui, run, site.name, depotLine(o), seed++, "Back to the city");
-      persist();
+      await toDepot(site.name, depotLine(o));
     }
   }
 
