@@ -2,7 +2,8 @@
 /**
  * Can a fight be made on each surveyed board (D-178, docs/tactics/map-survey.md)?
  * A puzzle made on each board in the pools as the game makes one (the first
- * squad, three rounds, six seconds), and the fight played by the
+ * squad, three rounds, one invader then two arriving, six seconds and, when
+ * that comes to nothing, fifteen more on another seed), and the fight played by the
  * simulation's bots and measured (apps/tactics/src/sim.ts, D-181); the
  * outcome kept by board in apps/tactics/survey/play.json, boards already
  * tried not tried again. A board is cut turned to its pool's angle, as the
@@ -111,8 +112,9 @@ try {
     boards.remove(board);
     const t0 = performance.now();
     let tried = 0;
-    // as the game makes its first block's (apps/tactics/src/main.ts)
-    const puzzle = await generatePuzzle(arena, { seed: 1, timeMs: 6000, attempts: 400, rounds: 3, arrivals: [1, 2], squad, onProgress: (t) => (tried = t) });
+    // as the game makes a block's (apps/tactics/src/main.ts): MAKE_MS, then RETRY_MAKE_MS when that comes to nothing
+    const make = (seed, timeMs) => generatePuzzle(arena, { seed, timeMs, attempts: 400, rounds: 3, arrivals: [1, 2], squad, onProgress: (t) => (tried = t) });
+    const puzzle = (await make(1, 6000)) ?? (await make(2, 15000));
     const ms = Math.round(performance.now() - t0);
     if (!puzzle) {
       out[keyOf(b.world, b)] = { ok: false, tried, ms };

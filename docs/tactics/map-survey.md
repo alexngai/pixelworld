@@ -335,7 +335,9 @@ position that passes the gates. Then it runs the rest of the pipeline (D-178):
    passes the gates is elected whatever its zone's quota, the floor or its
    neighbours; one rated bad never is.
 2. **Fights tried** (`tools/survey-play.mjs`): a puzzle made on every site and
-   sample as the game makes one (the first squad, three rounds, six seconds),
+   sample as the game makes one (the first squad, three rounds, one invader
+   then two arriving (D-208), six seconds and, when that comes to nothing,
+   fifteen more on another seed, as the game retries),
    in ten processes. The outcome is kept by board in
    `apps/tactics/survey/play.json`, so only boards not tried before are tried
    (`--again` tries them all).
@@ -373,6 +375,13 @@ draws from, the ones without a fight left out:
 | Kyoto | 25 | 2 | 23 |
 | Tokyo | 24 | 5 | 19 |
 | Hong Kong | 20 | 7 | 13 |
+
+Re-run with escalating arrivals (D-208): 611 boards in 318 s, then the 159
+without a fight tried again with the game's retry (241 s, 148 made one). The
+boards drawn from: New York 154 → 185, San Francisco 80 → 108, Paris 53 → 62,
+Hong Kong 16 → 25, Tokyo 23 → 28, Kyoto 24 → 24; two boards or fewer a city
+left out for no fight. Nearly every board left out before had run out of its
+six seconds, not of positions.
 
 Seven of the 42 New York sites rated good make no fight. `?city=0&board=x0,y0,cell` plays one board: the gallery's
 "play this board" link. The old search round each hand-picked place (D-169)
