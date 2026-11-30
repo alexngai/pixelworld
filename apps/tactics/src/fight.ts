@@ -701,33 +701,35 @@ export class Fight {
     return { left: left + 8, right: right - 8, top: top + 8, bottom: bottom - 8 };
   }
 
-  /** Under a rooftop board's roofs: the board and a cell round it, nothing from two cells out, where the veil around it lies (D-198). */
+  /** Under a rooftop board's roofs: the cleared area round the board, nothing outside where the veil around it lies (D-198). */
   private veilUnder(): void {
     const [x0, y0, w, h, near] = this.aroundBoard();
     this.under!.set({ x0, y0, w, h }, near.map((n) => (n ? 255 : 0)));
   }
 
   /**
-   * The world cells round the board, two more each way (x0, y0, width, height), and which of them are the board's or within a
-   * cell of it: their middles at most a world cell off it, along its own axes (a board turned to its streets, D-205).
+   * The world cells round the board (x0, y0, width, height) and which of them lie inside the clear halo along the board's
+   * own axes (D-197, D-205): twice the board+1-cell radius from the board's middle, padded so the outer ring stays veiled.
    */
   private aroundBoard(): [number, number, number, number, Uint8Array] {
     const b = this.board;
+    const margin = (Math.max(b.w, b.h) * b.cell) / 2 + 2;
+    const pad = Math.ceil(margin * Math.SQRT2) + 1;
     const [bx0, by0, bx1, by1] = boardBounds(b);
-    const [x0, y0] = [Math.floor(bx0) - 2, Math.floor(by0) - 2];
-    const [x1, y1] = [Math.ceil(bx1) + 2, Math.ceil(by1) + 2];
+    const [x0, y0] = [Math.floor(bx0) - pad, Math.floor(by0) - pad];
+    const [x1, y1] = [Math.ceil(bx1) + pad, Math.ceil(by1) + pad];
     const [w, h] = [x1 - x0, y1 - y0];
     const near = new Uint8Array(w * h);
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
         const p = toBoard(b, x0 + x + 0.5, y0 + y + 0.5);
         const off = Math.max(0, -p.x, p.x - b.w, -p.y, p.y - b.h) * b.cell;
-        near[y * w + x] = off <= 1 ? 1 : 0;
+        near[y * w + x] = off <= margin ? 1 : 0;
       }
     return [x0, y0, w, h, near];
   }
 
-  /** The veil over the city but the board and a cell round it, thickest from two cells out (D-197). */
+  /** The veil over the city beyond the cleared halo round the board (D-197). */
   private veilAround(): void {
     const [x0, y0, w, h, near] = this.aroundBoard();
     this.veil.set({ x0, y0, w, h }, near.map((n) => (n ? 0 : 255)));
