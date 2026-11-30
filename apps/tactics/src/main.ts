@@ -6,16 +6,16 @@ import { cityPlugin as sanFrancisco } from "@pixelworlds/city-sf";
 import { cityPlugin as tokyo } from "@pixelworlds/city-tokyo";
 import { STEEP_PROJECTION, cameraController, createWorldView, yawProjection, type WorldView } from "@pixelworlds/engine";
 import { Boards, boardBounds, dominantAngle, toWorld, type Board, type BoardSpec } from "@pixelworlds/engine/boards";
-import { OVERRUN, SQUAD, SQUADS, arenaFromBoard, cloneCombat, rooftop, teamOf, toWire, fromWire, type Combat, type FighterKind, type Loadout, type Puzzle, type Squad, type Threat } from "@pixelworlds/tactics";
+import { FightRun, OVERRUN, SQUAD, SQUADS, arenaFromBoard, atStake, fallen, objectiveMet, objectiveText, trustCost, cloneCombat, rooftop, teamOf, toWire, fromWire, type Combat, type FighterKind, type Loadout, type Puzzle, type Squad, type Threat } from "@pixelworlds/tactics";
 import { Brain } from "./brain";
 import { loadRoutes } from "@pixelworlds/sim";
 import { Ahead } from "./ahead";
 import { CityMap } from "./cityMap";
 import { FIGHT_ROUNDS, coopCampaign, roomCode, soloCampaign, type JointOut } from "./coop";
-import { Fight, type FightOutcome } from "./fight";
+import { Fight, type FightOutcome, type FightSave } from "./fight";
 import "./game.css";
 import { chooseThreat, drawFront } from "./overworld";
-import { depot, isUnlocked, loadProfile, loadRun, loadouts, newRun, pickSquad, reward, saveProfile, saveRun, poolKey, type Run, type SavedRun } from "./runs";
+import { GRADE_WORDS, depot, gradeTitle, isUnlocked, playedGrade, type PlayedOutcome, type SavedFight, loadProfile, loadRun, loadouts, newRun, pickSquad, reward, saveProfile, saveRun, poolKey, type Run, type SavedRun } from "./runs";
 import { CITIES, type Block, type City } from "./sites";
 
 /**
@@ -39,6 +39,8 @@ const STYLES: Record<string, () => Promise<{ default: object }>> = {
   hongkong: () => import("../../../worlds/_styles/hongkong/style.json"),
 };
 const ROUNDS = FIGHT_ROUNDS;
+/** Invaders arriving at the end of rounds 1 and 2: more as the fight goes on (D-208). */
+const ARRIVALS = [1, 2];
 const RESETS = 1;
 const HINTS = 1;
 const SIZE = 8;
@@ -228,7 +230,7 @@ async function fightOn(
   const flat = arenaFromBoard(board, view.query, view.world.manifest.surfaces, { metersPerCell: mpc });
   const arena = block.floor === undefined ? flat : rooftop(flat, block.floor);
   const w = waveSpec(wave);
-  const puzzle = await brain.generate(arena, { seed, timeMs, attempts: 400, rounds: ROUNDS, arrivals: 1, squad, objectives: 2, ...w }, progress);
+  const puzzle = await brain.generate(arena, { seed, timeMs, attempts: 400, rounds: ROUNDS, arrivals: ARRIVALS, squad, objectives: 2, ...w }, progress);
   if (puzzle) return { board, puzzle };
   dropBoard(boards, board);
   return null;
@@ -236,7 +238,7 @@ async function fightOn(
 
 interface Played {
   site: Block;
-  outcome: Pick<FightOutcome, "held" | "lost"> | null;
+  outcome: PlayedOutcome | null;
   /** Its district (D-190): boards share names ("Rowhouse blocks"), districts don't. */
   where?: string;
 }
@@ -245,15 +247,66 @@ interface Played {
 const placeOf = (p: Played) => (!p.where || p.site.name.includes(p.where) ? p.site.name : p.where.startsWith(p.site.name) ? p.where : `${p.site.name} (${p.where})`);
 
 /** A puzzle fought with the squad's weapons as they are now (the depot may have changed them since it was made). */
-/** The bonus objectives on a result screen (D-199): each met or missed, paid whenever the squad survives. */
+/** The bonus objectives on a result screen (D-199): each met or missed, paid unless the block is lost (D-208). */
 function bonusLine(o: FightOutcome): string {
   if (!o.bonuses.length) return "";
   const items = o.bonuses.map((b) => `<span class="${b.met ? "good" : "bad"}">${b.met ? "✓" : "✗"} ${b.text}</span>`).join(" · ");
   const met = o.bonuses.filter((b) => b.met).length;
-  return `<p class="bonuses">Bonus: ${items}${met && o.squadDown ? " (paid only if the squad survives)" : ""}</p>`;
+  return `<p class="bonuses">Bonus: ${items}${met && o.grade === "lost" ? " (not paid: the block was lost)" : ""}</p>`;
 }
 
-function armedNow(p: Puzzle, run: Run): Puzzle {
+/** A result screen's style by its grade: a block held with losses neither won nor lost. */
+const gradeClass = (o: FightOutcome): string => (o.grade === "held" ? "won" : o.grade === "lost" ? "lost" : "");
+
+/** A result screen's line: who was lost, invaders down, rounds held. */
+const resultLine = (o: FightOutcome): string =>
+  `${o.held ? "nobody lost" : `${Math.round(o.lost)} of ${Math.round(o.atStake)} people lost`} · ${o.invadersDown} invader${o.invadersDown === 1 ? "" : "s"} down · ${o.roundsHeld} of ${o.rounds} round${o.rounds === 1 ? "" : "s"} without loss`;
+
+/** What a block pays, said (D-208: a lost block, nothing). */
+const payLine = (pay: { reputation: number; cores: number }): string =>
+  pay.reputation || pay.cores ? `It pays <b>★ ${pay.reputation}</b> reputation${pay.cores ? ` and <b>◆ ${pay.cores}</b> core` : ""}.` : "It pays nothing: the block was lost.";
+
+/** The depot's note after a block: its grade and its pay. */
+const depotLine = (o: FightOutcome): string => {
+  const pay = reward(o);
+  return `${gradeTitle(o)}: ${pay.reputation || pay.cores ? `★ ${pay.reputation} reputation${pay.cores ? `, ◆ ${pay.cores} core` : ""}` : "nothing paid"}. Back to the city next.`;
+};
+
+/**
+ * A fight a reload left (D-208): its puzzle, and its turns so far replayed by the rules, with the result when they end it
+ * (a reload as its last turn played out); null when they don't replay.
+ */
+function pickUp(k: SavedFight): { puzzle: Fightable; resume: { run: FightRun; resets: number; hints: number }; done: FightOutcome | null } | null {
+  try {
+    const puzzle = fromWire<Fightable>(k.puzzle);
+    const start = puzzle.combat;
+    const run = new FightRun(start, ROUNDS);
+    for (const [i, turn] of k.turns.entries()) {
+      if (!turn.every((a) => run.act(a))) return null;
+      const r = run.endTurn();
+      if (r && i < k.turns.length - 1) return null;
+      if (!r) continue;
+      const c = run.c;
+      const done: FightOutcome = {
+        ...r,
+        bonuses: (puzzle.objectives ?? []).map((ob) => ({ text: objectiveText(ob, start), met: objectiveMet(ob, start, c) })),
+        atStake: atStake(start),
+        invadersDown: c.roster.filter((_, u) => teamOf(c, u) !== SQUAD && c.hp[u]! <= 0).length,
+        razed: fallen(start, c).flatMap((s) => (c.arena.structures[s]!.object >= 0 ? [c.arena.structures[s]!.object] : [])),
+        turns: k.turns,
+      };
+      return { puzzle, resume: { run, resets: k.resets, hints: k.hints }, done };
+    }
+    return { puzzle, resume: { run, resets: k.resets, hints: k.hints }, done: null };
+  } catch {
+    return null;
+  }
+}
+
+/** What a fight is played from: its start, its solution's line and its objectives. */
+type Fightable = Pick<Puzzle, "combat" | "fight" | "objectives">;
+
+function armedNow<P extends Fightable>(p: P, run: Run): P {
   const c = cloneCombat(p.combat);
   const arms = loadouts(run);
   let i = 0;
@@ -285,9 +338,15 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
   const boards = new Boards(view);
   const brain = new Brain();
   const played: Played[] = resume?.played ?? [];
+  // the fight under way, kept with the run so a reload picks it up (D-208, alone); the one a reload left, to pick up
+  let underway: SavedFight | null = null;
+  let left: SavedFight | null = campaign && !campaign.room ? (resume?.fight ?? null) : null;
   // the run kept as it goes (D-188), so a reload picks it up again
   const persist = () => {
-    if (!campaign || campaign.front.over) return;
+    if (!campaign) return;
+    // the operation over (a block's report can end it, before its result shows): nothing to pick up again
+    if (campaign.front.over) return saveRun(null);
+    const kept = underway ?? left;
     saveRun({
       world: city.world,
       pool: poolKey(cityPool),
@@ -298,8 +357,8 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
       reputation: run.reputation,
       cores: run.cores,
       store: run.store,
-      played: played.map((p) => ({ site: p.site, outcome: p.outcome && { held: p.outcome.held, lost: p.outcome.lost }, ...(p.where ? { where: p.where } : {}) })),
-      ...(campaign.room ? {} : { front: campaign.front }),
+      played: played.map((p) => ({ site: p.site, outcome: p.outcome && { held: p.outcome.held, lost: p.outcome.lost, grade: playedGrade(p.outcome) }, ...(p.where ? { where: p.where } : {}) })),
+      ...(campaign.room ? {} : { front: campaign.front, ...(kept ? { fight: kept } : {}) }),
     });
   };
   campaign?.listen(persist);
@@ -418,13 +477,28 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
     : null;
   const lookAhead = () => {
     if (!campaign || !ahead || fighting || campaign.front.over) return;
-    ahead.want(campaign.front.threats.filter((t) => !t.result && (!t.by || t.by === campaign.me)).map((t) => t.site));
+    ahead.want(campaign.front.threats.filter((t) => !t.result && (!t.by || t.by === campaign.me) && t.id !== left?.threat).map((t) => t.site));
   };
   campaign?.listen(lookAhead);
   lookAhead();
 
-  /** A block fought till the squad moves on (retried as often as asked), paid for; null when no fight could be made on it, even looking longer. */
-  const play = async (site: Block, making: (progress: (tried: number) => void) => Promise<{ board: Board; puzzle: Puzzle } | null>, where?: string): Promise<{ o: FightOutcome; start: Combat } | null> => {
+  /**
+   * A block fought once, its result standing (D-208): paid for and `report`ed before its result shows, so a reload there
+   * doesn't fight it again. Null when no fight could be made on it, even looking longer.
+   */
+  const play = async (
+    site: Block,
+    making: (progress: (tried: number) => void) => Promise<{ board: Board; puzzle: Fightable } | null>,
+    opt: {
+      where?: string;
+      report?: (o: FightOutcome, start: Combat) => void;
+      /** The front's threat, alone: the fight kept with the run as it goes (D-208). */
+      threat?: number;
+      /** A fight a reload left, picked up again: its puzzle is as it was armed. */
+      resume?: { run: FightRun; resets: number; hints: number };
+    } = {},
+  ): Promise<FightOutcome | null> => {
+    const { where, report } = opt;
     const n = note(`<h2>${site.name}</h2><p>Scouting the block…</p>`);
     const progress = (tried: number) => n.set(`<h2>${site.name}</h2><p>Working out the invaders' landing… ${tried} positions tried</p>`);
     const [first] = await Promise.all([making(progress), view.camera.lookAt(middle(site))]);
@@ -435,44 +509,64 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
     }
     board = found.board;
     turnTo(view, board);
-    const puzzle = armedNow(found.puzzle, run);
-    let firstPaint = true;
-    for (;;) {
-      fight = new Fight({ view, board, puzzle, brain, ui, labels, title: `${city.name} · ${site.name}`, rounds: ROUNDS, resets: RESETS, hints: HINTS });
-      if (firstPaint) {
-        firstPaint = false;
-        n.set(`<h2>${site.name}</h2><p>Preparing the block…</p>`);
-        await waitDrawn(view);
-        n.close();
-      }
-      const o = await fight.done;
-      fight.dispose();
-      fight = null;
-      const pay = reward(o);
-      const go = await screen(
-        `<h2>${o.held ? "Block held" : o.squadDown ? "Squad down" : "Block survived (with losses)"}</h2>
-         <p>${site.name}: ${o.held ? "nobody lost" : `${Math.round(o.lost)} of ${Math.round(o.atStake)} people lost`} · ${o.invadersDown} invader${o.invadersDown === 1 ? "" : "s"} down · ${o.roundsHeld} of ${o.rounds} round${o.rounds === 1 ? "" : "s"} without loss${o.razed.length ? ` · ${o.razed.length} building${o.razed.length === 1 ? "" : "s"} down` : ""}</p>
-         ${bonusLine(o)}
-         <p class="wallet">Moving on pays <b>★ ${pay.reputation}</b> reputation${pay.cores ? ` and <b>◆ ${pay.cores}</b> core` : ""}.</p>
-         <button data-go="retry">Retry this block</button>
-         <button data-go="next">${campaign ? "Back to the city" : "End the operation"}</button>`,
-        o.held ? "won" : "lost",
-      );
-      if (go === "next") {
-        boards.remove(board);
-        board = null;
-        turnTo(view, null);
-        played.push({ site, outcome: o, ...(where ? { where } : {}) });
-        run.reputation += pay.reputation;
-        run.cores += pay.cores;
-        if (o.held) profile.blocksHeld++;
-        saveProfile(profile);
-        persist();
-        return { o, start: puzzle.combat };
-      }
-      // the block as it was: its fallen buildings stand again
-      if (o.razed.length) view.edits.restore(o.razed);
-    }
+    const puzzle = opt.resume ? found.puzzle : armedNow(found.puzzle, run);
+    // alone, the fight kept with the run as it goes, so a reload picks it up (D-208)
+    const threat = opt.threat;
+    const keep = threat !== undefined && campaign !== null && !campaign.room;
+    const save = (s: FightSave) => {
+      underway = { threat: threat!, puzzle: toWire({ combat: puzzle.combat, fight: puzzle.fight, objectives: puzzle.objectives }), atStake: atStake(puzzle.combat), ...s };
+      // a fight a reload left is this one now
+      left = null;
+      persist();
+    };
+    fight = new Fight({
+      view,
+      board,
+      puzzle,
+      brain,
+      ui,
+      labels,
+      title: `${city.name} · ${site.name}`,
+      rounds: ROUNDS,
+      resets: RESETS,
+      hints: HINTS,
+      ...(opt.resume ? { resume: opt.resume } : {}),
+      ...(keep ? { save } : {}),
+    });
+    if (keep) save({ turns: opt.resume?.run.turns.slice(0, -1) ?? [], resets: opt.resume?.resets ?? RESETS, hints: opt.resume?.hints ?? HINTS });
+    n.set(`<h2>${site.name}</h2><p>Preparing the block…</p>`);
+    await waitDrawn(view);
+    n.close();
+    const o = await fight.done;
+    underway = null;
+    fight.dispose();
+    fight = null;
+    await settle(site, o, puzzle.combat, where, report);
+    boards.remove(board);
+    board = null;
+    turnTo(view, null);
+    return o;
+  };
+
+  /** A block's result: paid for, `report`ed and kept before it shows (D-208), so a reload there doesn't fight it again. */
+  const settle = async (site: Block, o: FightOutcome, start: Combat, where?: string, report?: (o: FightOutcome, start: Combat) => void, note = ""): Promise<void> => {
+    const pay = reward(o);
+    played.push({ site, outcome: o, ...(where ? { where } : {}) });
+    run.reputation += pay.reputation;
+    run.cores += pay.cores;
+    if (o.grade !== "lost") profile.blocksHeld++;
+    saveProfile(profile);
+    report?.(o, start);
+    persist();
+    const trust = campaign ? trustCost(o.grade) : 0;
+    await screen(
+      `<h2>${gradeTitle(o)}</h2>${note}
+       <p>${site.name}: ${resultLine(o)}${o.razed.length ? ` · ${o.razed.length} building${o.razed.length === 1 ? "" : "s"} down` : ""}</p>
+       ${bonusLine(o)}
+       <p class="wallet">${payLine(pay)}${trust ? ` It costs the city <b>${trust}</b> trust.` : ""}</p>
+       <button data-go="next">${campaign ? "Back to the city" : "End the operation"}</button>`,
+      gradeClass(o),
+    );
   };
 
   /**
@@ -561,20 +655,21 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
     board = null;
     turnTo(view, null);
     const pay = reward(o);
-    await screen(
-      `<h2>${o.held ? "Finale held" : o.squadDown ? "Squads down" : "Finale lost"}</h2>
-       <p>${site.name}, with ${partner}: ${o.held ? "nobody lost" : `${Math.round(o.lost)} of ${Math.round(o.atStake)} people lost`} · ${o.invadersDown} invader${o.invadersDown === 1 ? "" : "s"} down · ${o.roundsHeld} of ${o.rounds} round${o.rounds === 1 ? "" : "s"} without loss</p>
-       ${bonusLine(o)}
-       <p class="wallet">It pays <b>★ ${pay.reputation}</b> reputation${pay.cores ? ` and <b>◆ ${pay.cores}</b> core` : ""}.</p>
-       <button data-go="next">Back to the city</button>`,
-      o.held ? "won" : "lost",
-    );
     played.push({ site, outcome: o, where: c.front.districts[t.district]?.name ?? "" });
     run.reputation += pay.reputation;
     run.cores += pay.cores;
-    if (o.held) profile.blocksHeld++;
+    if (o.grade !== "lost") profile.blocksHeld++;
     saveProfile(profile);
     persist();
+    const trust = trustCost(o.grade);
+    await screen(
+      `<h2>${gradeTitle(o, "Finale", "Squads")}</h2>
+       <p>${site.name}, with ${partner}: ${resultLine(o)}</p>
+       ${bonusLine(o)}
+       <p class="wallet">${payLine(pay)}${trust ? ` It costs the city <b>${trust}</b> trust.` : ""}</p>
+       <button data-go="next">Back to the city</button>`,
+      gradeClass(o),
+    );
     return o;
   };
 
@@ -583,9 +678,11 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
     const q = new URLSearchParams(location.search);
     q.set("seed", String(seed));
     history.replaceState(null, "", `?${q}`);
-    const r = await play(opts.board!, (progress) => make(opts.board!, progress));
-    if (!r) await screen(`<h2>${opts.board!.name}</h2><p>No fight could be made on this block.</p><button data-go="next">Move on</button>`);
-    played.push({ site: opts.board!, outcome: r?.o ?? null });
+    const o = await play(opts.board!, (progress) => make(opts.board!, progress));
+    if (!o) {
+      await screen(`<h2>${opts.board!.name}</h2><p>No fight could be made on this block.</p><button data-go="next">Move on</button>`);
+      played.push({ site: opts.board!, outcome: null });
+    }
   } else {
     // the front: a block taken on the overworld each wave, fought, reported, then the depot
     for (;;) {
@@ -602,25 +699,56 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
         fighting = true;
         const o = await playJoint(t);
         fighting = false;
+        lookAhead();
         if (!o) continue;
         if (campaign.front.over) break;
-        const pay = reward(o);
-        const label = o.held ? "Block held" : o.squadDown ? "Squad down" : "Block survived (with losses)";
-        await depot(ui, run, site.name, `${label}: ★ ${pay.reputation} reputation${pay.cores ? `, ◆ ${pay.cores} core` : ""}. Back to the city next.`, seed++, "Back to the city");
+        await depot(ui, run, site.name, depotLine(o), seed++, "Back to the city");
+        persist();
+        continue;
+      }
+      const where = campaign.front.districts[t.district]?.name;
+      // a fight a reload left (D-208): picked up again where its last turn left it, or, when it can't be, lost
+      // (kept with the run till the fight takes it over, so a reload before then leaves it as it was)
+      const kept = left?.threat === id ? left : null;
+      if (!kept) left = null;
+      const back = kept && pickUp(kept);
+      if (kept && !back) {
+        left = null;
+        const lost = Number.isFinite(kept.atStake) ? kept.atStake : 0;
+        campaign.fought(id, null, { held: false, lost, grade: "lost", razed: [], turns: [] });
+        played.push({ site, outcome: { held: false, lost, grade: "lost" }, ...(where ? { where } : {}) });
+        persist();
+        await screen(
+          `<h2>Block lost</h2><p>The fight at ${site.name} couldn't be picked up after the reload: it counts as lost. It costs the city <b>${trustCost("lost")}</b> trust.</p><button data-go="next">Back to the city</button>`,
+          "lost",
+        );
+        if (campaign.front.over) break;
+        continue;
+      }
+      if (back?.done) {
+        // its last turn kept as the reload came: the fight's over, its result as the rules have it
+        left = null;
+        await settle(site, back.done, back.puzzle.combat, where, (o, start) => campaign.fought(id, start, o), "<p>The fight was over when the page reloaded.</p>");
+        if (campaign.front.over) break;
+        await depot(ui, run, site.name, depotLine(back.done), seed++, "Back to the city");
         persist();
         continue;
       }
       fighting = true;
-      const r = await play(
+      const o = await play(
         site,
-        (progress) => {
-          ahead!.onProgress = (s, tried) => s === t.site && progress(tried);
-          return ahead!.take(t.site);
-        },
-        campaign.front.districts[t.district]?.name,
+        back
+          ? async () => ({ board: await boards.add(await boardSpec(view, site)), puzzle: back.puzzle })
+          : (progress) => {
+              ahead!.onProgress = (s, tried) => s === t.site && progress(tried);
+              return ahead!.take(t.site);
+            },
+        { where, report: (o, start) => campaign.fought(id, start, o), threat: id, ...(back ? { resume: back.resume } : {}) },
       );
       fighting = false;
-      if (!r) {
+      // the next wave's blocks made ahead (its threats may have opened with this one's report, while the squad fought)
+      lookAhead();
+      if (!o) {
         // the invaders turn to another block of the district, the squad's this wave
         campaign.send({ k: "swap", threat: id, site: pool.indexOf(site) });
         // (alone the front is changed at once; in a room, once the room says so)
@@ -631,12 +759,8 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
         );
         continue;
       }
-      const o = r.o;
-      campaign.fought(id, r.start, o);
       if (campaign.front.over) break;
-      const pay = reward(o);
-      const label = o.held ? "Block held" : o.squadDown ? "Squad down" : "Block survived (with losses)";
-      await depot(ui, run, site.name, `${label}: ★ ${pay.reputation} reputation${pay.cores ? `, ◆ ${pay.cores} core` : ""}. Back to the city next.`, seed++, "Back to the city");
+      await depot(ui, run, site.name, depotLine(o), seed++, "Back to the city");
       persist();
     }
   }
@@ -652,11 +776,11 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
   const lost = played.reduce((n, p) => n + (p.outcome?.lost ?? 0), 0);
   const overrun = f ? f.districts.filter((_, j) => f.pressure[j] === OVERRUN) : [];
   await screen(
-    `<h2>${city.name}: ${!f ? (played[0]?.outcome?.held ? "block held" : "block fought") : f.over === "held" ? "the city held" : f.over === "lost" ? "the city lost" : "the room is gone"}</h2>
+    `<h2>${city.name}: ${!f ? (played[0]?.outcome ? `block ${GRADE_WORDS[playedGrade(played[0].outcome)]}` : "block fought") : f.over === "held" ? "the city held" : f.over === "lost" ? "the city lost" : "the room is gone"}</h2>
      ${f ? `<p>${f.wave} of ${f.waves} waves · trust ${f.trust} left · ${overrun.length ? `overrun: ${overrun.map((d) => d.name).join(", ")}` : "no district overrun"}</p>` : ""}
      ${f?.news.length ? `<ul class="news">${f.news.map((n) => `<li>${n}</li>`).join("")}</ul>` : ""}
      <h3>Your squad's blocks</h3>
-     <ul class="summary">${played.map((p) => `<li>${placeOf(p)}: ${!p.outcome ? "no fight" : p.outcome.held ? "held" : `${Math.round(p.outcome.lost)} people lost`}</li>`).join("")}</ul>
+     <ul class="summary">${played.map((p) => `<li>${placeOf(p)}: ${!p.outcome ? "no fight" : playedGrade(p.outcome) === "held" ? "held" : `${GRADE_WORDS[playedGrade(p.outcome)]}, ${Math.round(p.outcome.lost)} people lost`}</li>`).join("")}</ul>
      <p>${Math.round(lost)} people lost in your fights. The ${squad.name} ends the run with ★ ${run.reputation} and ◆ ${run.cores} unspent.</p>
      ${fresh.map((s) => `<p class="unlock">New squad unlocked: <b>${s.name}</b>. ${s.about}</p>`).join("")}
      <button data-go="cities">Another city</button>`,

@@ -1,5 +1,5 @@
 import { BONUS_REPUTATION, FIGHTERS, SQUADS, WEAPONS, WEAPON_IDS, armed, loadoutOf, type Armed, type FighterKind, type Loadout, type Squad, type WeaponId } from "@pixelworlds/tactics";
-import type { Front } from "@pixelworlds/tactics";
+import type { Action, Front, Grade } from "@pixelworlds/tactics";
 import { weaponShort, weaponWhat } from "./fight";
 import type { Block } from "./sites";
 
@@ -75,14 +75,32 @@ export function loadouts(run: Run): Loadout[] {
 }
 
 /**
- * What a block pays: a point of reputation a round held without loss (at least 1 if the squad survives),
- * two more for the block held, bonus objectives whenever met and the squad survives, and a core for a perfect hold.
+ * What a block pays by its grade (D-208): nothing when lost; held with losses, a point of reputation a round held
+ * without loss (at least 1) and its bonus objectives met; held, two more and a core for every round held.
  */
-export function reward(o: { held: boolean; squadDown?: boolean; roundsHeld: number; rounds: number; bonuses?: readonly { met: boolean }[] }): { reputation: number; cores: number } {
-  const bonuses = o.squadDown ? 0 : (o.bonuses ?? []).filter((b) => b.met).length;
-  const base = o.squadDown ? o.roundsHeld : Math.max(1, o.roundsHeld);
-  return { reputation: base + (o.held ? 2 : 0) + BONUS_REPUTATION * bonuses, cores: o.held && o.roundsHeld === o.rounds ? 1 : 0 };
+export function reward(o: { grade: Grade; roundsHeld: number; rounds: number; bonuses?: readonly { met: boolean }[] }): { reputation: number; cores: number } {
+  if (o.grade === "lost") return { reputation: 0, cores: 0 };
+  const bonuses = (o.bonuses ?? []).filter((b) => b.met).length;
+  const held = o.grade === "held";
+  return { reputation: Math.max(1, o.roundsHeld) + (held ? 2 : 0) + BONUS_REPUTATION * bonuses, cores: held && o.roundsHeld === o.rounds ? 1 : 0 };
 }
+
+/** A block's result as a kept run keeps it; one kept before grades (D-208) has none. */
+export interface PlayedOutcome {
+  held: boolean;
+  lost: number;
+  grade?: Grade;
+}
+
+/** A kept result's grade: one kept before grades, held or held with losses (as the front takes it). */
+export const playedGrade = (o: PlayedOutcome): Grade => o.grade ?? (o.held ? "held" : "losses");
+
+/** A grade in words. */
+export const GRADE_WORDS: Record<Grade, string> = { held: "held", losses: "held with losses", lost: "lost" };
+
+/** A fight's result as a title (D-208). */
+export const gradeTitle = (o: { grade: Grade; squadDown: boolean }, what = "Block", squads = "Squad"): string =>
+  o.grade === "held" ? `${what} held` : o.grade === "losses" ? `${what} held with losses` : o.squadDown ? `${squads} down` : `${what} lost`;
 
 /** Pick a squad among those unlocked; the locked ones shown with what unlocks them. Resolves null if Back is clicked. */
 export function pickSquad(ui: HTMLElement, profile: Profile, back = false): Promise<Squad | null> {
@@ -280,8 +298,22 @@ export interface SavedRun {
   reputation: number;
   cores: number;
   store: Armed[];
-  played: { site: Block; outcome: { held: boolean; lost: number } | null; where?: string }[];
+  played: { site: Block; outcome: PlayedOutcome | null; where?: string }[];
   front?: Front;
+  /** A fight under way (D-208, alone): picked up again after a reload, or counted as lost when it can't be. */
+  fight?: SavedFight;
+}
+
+/** A fight under way, as a kept run keeps it (D-208). */
+export interface SavedFight {
+  threat: number;
+  /** Its puzzle (start, solution line, objectives), as `toWire` writes it. */
+  puzzle: unknown;
+  /** The people at stake: what it costs when it can't be picked up. */
+  atStake: number;
+  turns: Action[][];
+  resets: number;
+  hints: number;
 }
 
 const SAVE = "pixelworld.tactics.run";

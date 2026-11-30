@@ -1,11 +1,14 @@
+import { GRADES, type Grade } from "./replay";
+
 /**
  * The city's front (D-179): an operation over a whole city, shared by every
  * squad defending it. The city's surveyed boards (sites) are grouped into
  * districts; the invaders land at the city's edge and spread from district to
  * district. Each wave opens threats on sites in the districts under most
  * pressure, one more than there are players, and each player takes one and
- * fights it on their own. A block held calms its district; one fought but not
- * held leaves it threatened and costs the city's trust; every district under
+ * fights it on their own. A block held calms its district; one held with
+ * losses or lost (D-208) leaves it threatened and costs the city's trust, a
+ * lost one more; every district under
  * pressure that nobody fought this wave is pressed harder, and one overrun
  * costs more trust and spreads to a neighbour. The operation is held when
  * the last wave ends with trust left, and lost when trust runs out.
@@ -45,6 +48,8 @@ export interface ThreatResult {
   held: boolean;
   /** People lost. */
   lost: number;
+  /** Its grade (D-208); a result without one, held or held with losses. */
+  grade?: Grade;
 }
 
 export interface Threat {
@@ -94,7 +99,7 @@ export type FrontMessage =
   | { k: "claim"; threat: number }
   /** No fight could be made on its site (`site`, when given: refused if the threat has moved since): another in the district instead. */
   | { k: "swap"; threat: number; site?: number }
-  | { k: "report"; threat: number; held: boolean; lost: number; razed: number[] }
+  | { k: "report"; threat: number; held: boolean; lost: number; razed: number[]; grade?: Grade }
   /** The squad sits this wave out (D-182): it takes no block, and the wave needn't wait for it. */
   | { k: "pass" }
   /** A joint threat's lead fights it alone, nobody left to join (D-187). */
@@ -104,8 +109,9 @@ export type FrontMessage =
 export const FRONT = {
   waves: 4,
   trust: 7,
-  /** Trust lost for a block fought and not held, and for a district overrun. */
-  lostCost: 1,
+  /** Trust lost for a block held with losses, for one lost (D-208), and for a district overrun. */
+  lossesCost: 1,
+  lostCost: 2,
   overrunCost: 2,
   /** Trust each squad past the first brings: more squads fight more blocks a wave, and lose more. */
   perSquad: 2,
@@ -114,6 +120,11 @@ export const FRONT = {
   /** How much likelier a site is than one scoring 0.05 less: e (as the operation's draw, D-178). */
   temperature: 0.05,
 };
+
+/** The trust a block fought costs the city at the wave's end (D-208). */
+export const trustCost = (g: Grade): number => (g === "lost" ? FRONT.lostCost : g === "losses" ? FRONT.lossesCost : 0);
+/** A threat's result's grade: one without (a wave saved before grades), held or held with losses. */
+export const resultGrade = (r: ThreatResult): Grade => r.grade ?? (r.held ? "held" : "losses");
 
 const random = (f: Front) => (f.rand = (Math.imul(f.rand, 1664525) + 1013904223) >>> 0) / 4294967296;
 const d2 = (a: { x: number; y: number }, b: { x: number; y: number }) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
@@ -286,9 +297,10 @@ function closeWave(f: Front, sites: readonly FrontSite[], players: readonly stri
       f.pressure[t.district] = CALM;
       news.push(`${name(t.district)} held: calm again.`);
     } else {
+      const g = resultGrade(t.result);
       f.pressure[t.district] = THREATENED;
-      f.trust -= FRONT.lostCost;
-      news.push(`${name(t.district)} fought, ${Math.round(t.result.lost)} people lost: still threatened (trust −${FRONT.lostCost}).`);
+      f.trust -= trustCost(g);
+      news.push(`${name(t.district)} ${g === "lost" ? "lost" : "held with losses"}, ${Math.round(t.result.lost)} people lost: still threatened (trust −${trustCost(g)}).`);
     }
   }
   const overrun: number[] = [];
@@ -395,7 +407,7 @@ export function frontAct(f: Front, sites: readonly FrontSite[], players: readonl
     settle(f, sites, players);
     return null;
   }
-  t.result = { held: m.held, lost: m.lost };
+  t.result = { held: m.held, lost: m.lost, ...(m.grade ? { grade: m.grade } : {}) };
   f.spent.push(t.site);
   for (const o of m.razed) if (!f.razed.includes(o)) f.razed.push(o);
   settle(f, sites, players);
@@ -412,5 +424,6 @@ export function frontMessage(m: unknown): FrontMessage | null {
   if (o.k === "claim" || o.k === "alone") return { k: o.k, threat };
   if (o.k !== "report" || typeof o.held !== "boolean" || typeof o.lost !== "number" || !Number.isFinite(o.lost)) return null;
   const razed = Array.isArray(o.razed) ? o.razed.filter((x): x is number => Number.isInteger(x) && x >= 0).slice(0, 400) : [];
-  return { k: "report", threat, held: o.held, lost: Math.max(0, o.lost), razed };
+  const grade = GRADES.find((g) => g === o.grade);
+  return { k: "report", threat, held: o.held, lost: Math.max(0, o.lost), razed, ...(grade ? { grade } : {}) };
 }

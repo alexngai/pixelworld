@@ -24,6 +24,8 @@ import {
   objectiveState,
   objectiveText,
   outcome,
+  atStake,
+  gradeOf,
   planInvaders,
   rampsFor,
   resolveInvaders,
@@ -44,11 +46,14 @@ import {
   type Combat,
   type CombatEvent,
   type FxKind,
+  type Grade,
   type Mark,
   type Puzzle,
   type Strike,
   type Action,
   type Weapon,
+  type FightRun,
+  fallen,
 } from "@pixelworlds/tactics";
 import type { Brain, } from "./brain";
 import { BoardGlass, type FireLine, type Shot } from "./glass";
@@ -81,7 +86,18 @@ export interface JointLink {
   end(): void;
 }
 
+/** What picks a fight up again after a reload (D-208): the turns already taken, and the resets and hints left. */
+export interface FightSave {
+  turns: Action[][];
+  resets: number;
+  hints: number;
+}
+
 export interface FightSetup {
+  /** A fight picked up again after a reload (D-208): its turns so far replayed from `puzzle.combat`, and the resets and hints left. */
+  resume?: { run: FightRun; resets: number; hints: number };
+  /** Told what picks the fight up again: as each turn begins, and when a reset or a hint is used. */
+  save?: (s: FightSave) => void;
   view: WorldView;
   board: Board;
   /** The position (a joint finale's has no solution of its own). */
@@ -101,6 +117,8 @@ export interface FightSetup {
 export interface FightOutcome {
   /** Nobody lost and the squad standing through every round. */
   held: boolean;
+  /** Held, held with losses, or lost (D-208). */
+  grade: Grade;
   /** The bonus objectives (D-199), each with whether the fight met it. */
   bonuses: { text: string; met: boolean }[];
   lost: number;
@@ -201,6 +219,7 @@ export class Fight {
   private readonly puzzle: Pick<Puzzle, "combat" | "fight" | "objectives">;
   /** A joint finale's link (D-187), whether the other squad is acting, and whether this page has ended the turn and waits on it. */
   private readonly joint: JointLink | null;
+  private readonly save: ((s: FightSave) => void) | null;
   private partnerActing = false;
   /** The strike target a tap last showed (D-190), or −1. */
   private tapped = -1;
@@ -321,8 +340,24 @@ export class Fight {
     this.resets = s.resets;
     this.hints = s.hints;
     this.ramps = rampsFor(s.view.world.palette.rampIds);
+    this.save = s.save ?? null;
     this.c = cloneCombat(s.puzzle.combat);
     this.start = cloneCombat(this.c);
+    if (s.resume) {
+      // picked up again (D-208): the fight as its last turn left it, the buildings it brought down gone again
+      const { run } = s.resume;
+      this.c = cloneCombat(run.c);
+      this.roundsHeld = run.roundsHeld;
+      this.turns = run.turns.map((t) => [...t]);
+      this.resets = s.resume.resets;
+      this.hints = s.resume.hints;
+      for (const i of fallen(this.start, this.c)) {
+        const x = this.c.arena.structures[i]!;
+        for (const k of x.cells) this.effect("rubble", k, 1, Infinity, this.c.arena.height[k]);
+        if (x.object >= 0) this.razed.push(x.object);
+      }
+      if (this.razed.length) this.view.edits.remove(this.razed);
+    }
     this.turnStart = cloneCombat(this.c);
     this.labelRoot = s.labels;
     this.hud = document.createElement("div");
@@ -367,7 +402,8 @@ export class Fight {
         .catch(() => {});
     const f = s.puzzle.fight;
     const traps = f && f.firstTurns > f.safeFirstTurns ? " Careful: some clean first turns leave you trapped in a later round." : "";
-    this.say(`Hold the block for ${this.rounds} rounds. Click a rig to move it.${traps}`);
+    if (s.resume) this.say(`Picked up where the squad left off: round ${this.c.round + 1} of ${this.rounds}.`);
+    else this.say(`Hold the block for ${this.rounds} rounds. Click a rig to move it.${traps}`);
   }
 
   /** The board baked from above for the map (D-155), again when what stands on it changes; the latest asked wins. */
@@ -2074,6 +2110,7 @@ export class Fight {
     }
     if (k === "u" && this.resets > 0) {
       this.resets--;
+      this.kept();
       this.c = cloneCombat(this.turnStart);
       this.turns[this.turns.length - 1] = [];
       if (this.razedThisTurn.length) {
@@ -2096,6 +2133,7 @@ export class Fight {
     }
     if (k === "h" && this.hints > 0) {
       this.hints--;
+      this.kept();
       this.say("Thinking…");
       this.panels();
       void this.brain.hint(this.c, this.rounds - this.c.round, [...this.acted]).then((h) => {
@@ -2209,6 +2247,8 @@ export class Fight {
 
   private async endTurn(): Promise<void> {
     if (this.phase === "busy" || this.phase === "over") return;
+    // kept with this turn in it before the invaders strike, so a reload doesn't take back a turn whose cost was seen (D-208)
+    this.kept(true);
     this.phase = "busy";
     this.selected = -1;
     this.preview = null;
@@ -2258,14 +2298,22 @@ export class Fight {
     this.paint();
   }
 
+  /** What picks the fight up again, told to whoever keeps it (D-208): the turns before this one, or with it once it is ended. */
+  private kept(ended = false): void {
+    this.save?.({ turns: (ended ? this.turns : this.turns.slice(0, -1)).map((t) => [...t]), resets: this.resets, hints: this.hints });
+  }
+
   private over(squad: boolean): void {
     this.phase = "over";
     const o = outcome(this.start, this.c);
+    const held = squad && o.lost <= 0.5 && o.rigsDown === 0;
+    const people = atStake(this.start);
     const result: FightOutcome = {
-      held: squad && o.lost <= 0.5 && o.rigsDown === 0,
+      held,
+      grade: gradeOf({ held, squadDown: !squad, lost: o.lost }, people),
       bonuses: (this.puzzle.objectives ?? []).map((ob) => ({ text: objectiveText(ob, this.start), met: objectiveMet(ob, this.start, this.c) })),
       lost: o.lost,
-      atStake: this.start.arena.structures.reduce((n, s) => n + s.people, 0),
+      atStake: people,
       squadDown: !squad,
       roundsHeld: this.roundsHeld,
       rounds: this.c.round,
@@ -2296,10 +2344,6 @@ export class Fight {
     this.tip.remove();
   }
 
-  /** The puzzle, for a retry. */
-  get source(): Pick<Puzzle, "combat" | "fight" | "objectives"> {
-    return this.puzzle;
-  }
 }
 
 /** What a weapon does, said whole (D-172). */

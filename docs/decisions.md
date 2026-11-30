@@ -214,6 +214,7 @@ Status values:
 | D-205 | Views at any angle: a fight's board turned to its streets, and its view turned to match | Accepted |
 | D-206 | Third playtest pass: puzzle trust, readability, Mortar artillery, procedural audio, and minimap yaw | Accepted |
 | D-207 | A view's tiles baked ahead in another projection: a turned fight's view baked while its fight is made | Accepted |
+| D-208 | Stakes and pacing: more arrivals as a fight goes on, graded results, and no retries | Accepted |
 
 ---
 
@@ -3021,3 +3022,33 @@ The point is more room for visual interest; both halves are wanted.
   - On a cold first wave, the city map's bakes from above come first while it is open, so a short look over the map leaves the bake-ahead partly done.
   - Several fights made ahead each bake their view in order, the first made first. Of a district's boards at one angle, only the first-baked one's scenes stay kept.
   - The zoom's panel space is a constant measured at one layout. A phone layout may bake a ring too many or too few.
+
+### D-208: Stakes and pacing: more arrivals as a fight goes on, graded results, and no retries (accepted)
+- **Why:** after the second playtest, rounds 2 and 3 of a fight were usually a mop-up of one weak invader, since one arrived at the end of each round. A fight was held or not, so 9 of 185 people lost read the same as 254. A block not held still paid ★ and cost 1 of 7 trust, and "Retry this block" replayed the same puzzle as often as asked, the hint and reset refilled. Losing cost almost nothing. The owner chose escalating arrivals, graded results and no retries; rig damage carried between fights, not now.
+- **What:**
+  - **Arrivals:** `PuzzleOptions.arrivals` takes a count for each round (the last repeated) as well as one count. The game asks for `[1, 2]`: one invader after round 1, two after round 2. The solver still proves every fight can be held over its three rounds. `tools/survey-play.mjs` makes its fights the same way.
+  - **Grades:** `gradeOf` (`packages/tactics/src/replay.ts`) judges a fight held (nobody lost and no rig down), held with losses (the squad standing and at most a fifth of the people at stake lost, `FEW_LOST`), or lost. The page's `FightOutcome` and the room's replay (`Replayed`) both carry it, and a fight's report sends it.
+  - **Trust:** at the wave's end a block held with losses costs 1 trust (`FRONT.lossesCost`) and a lost one 2 (`FRONT.lostCost`, as much as a district overrun); either leaves its district threatened. A result without a grade (a wave saved before this) counts as held with losses.
+  - **Pay:** `reward` pays by grade. A lost block pays nothing, its bonus objectives either. One held with losses pays a point a round held without loss (at least 1) and its bonuses. A held one pays two more and a core when every round was held. The result screen says the pay, and in a campaign the trust it costs.
+  - **No retries:** a block is fought once and its result stands. "Retry this block" is gone, and with it the loop that restored a retried block's fallen buildings. The one reset a fight gives (`RESETS`) stays. A block's result is reported, paid and saved before its result screen shows, so a reload there doesn't offer the block again.
+  - **A fight picked up after a reload (alone):** the run, kept in localStorage (D-188), keeps the fight under way too (`SavedRun.fight`): its puzzle, the turns taken, and the resets and hints left, saved as a turn is ended (before the invaders strike, so a reload can't take back a turn whose cost was seen) and when a reset or hint is used (`FightSetup.save`). After a reload, Continue takes the squad back to it: the turns are replayed by the rules (`FightRun`, as a room replays a fight, D-186), and the fight goes on from the turn it was left in (`FightSetup.resume`), its fallen buildings down again with their rubble. When the turns kept end the fight (a reload as its last turn played out), its result as the rules have it is paid and reported. When the saved fight can't be read or doesn't replay (a newer version's rules, say), the block counts as lost, with the people at stake lost. The owner chose this, best effort, over counting every fight left as lost.
+  - **Titles:** "Block held", "Block held with losses", "Block lost", or "Squad down" (`gradeTitle`), on the result screen, the depot's note and the run's summary. A block held with losses counts toward the blocks held that unlock squads.
+  - **The overworld:** a threat fought is marked ✓ held, ~ held with losses or ✗ lost (`resultGrade`).
+  - **Fixed on the way:** the room's replay counted an arrival due where it can't land (a fallen roof, a standing building) as one still to come, unlike the page and the solver; on such a board the page ended the fight a turn before the replay, which then refused it. It now checks `canLand` as they do. A single board's run listed its block twice in the summary.
+- **Measured:** 48 surveyed boards across the six cities, six seconds a make, as the game makes them:
+
+  | | Fights made | Median make | Arrivals |
+  | --- | --- | --- | --- |
+  | Wave 1, 1 a round | 36 of 48 | 6.2 s | 2 |
+  | Wave 1, 1 then 2 | 43 of 48 | 5.9 s | 3 |
+  | Wave 3, 1 a round | 45 of 48 | 5.5 s | 2 |
+  | Wave 3, 1 then 2 | 46 of 48 | 7.2 s | 3 |
+
+  More boards make a fight with more arrivals, not fewer. Probably a third invader passes the threat check (`position`: left alone, the fight costs two buildings) more often; not looked into further.
+- **Tested live** (`tools/.resume-check.mjs`, headless, Hong Kong): a fight reloaded after round 1 came back at round 2 with every unit, hit point and building as it was, and was held to the end; one reloaded after two rounds left alone had its fallen building down again and counted it in the result; one reloaded while its last turn's invaders struck came back as its result ("Block held", paid); a saved fight spoilt on purpose counted as lost (trust 7 to 5). The run kept no fight after any of them.
+- **Tested:** grades and their edge, and a replay ending when no arrival can land (`replay.test.ts`); trust by grade and a report's grade checked (`front.test.ts`); pay by grade and a kept result without one (`apps/tactics/test/runs.test.ts`); a three-round puzzle with one then two arriving (`combat.test.ts`); the room's replayed reports cost trust as graded (`coop.test.ts`).
+- **Not done:**
+  - A fight in a co-op room isn't kept: a reload leaves the room, which lets the threat go as it did before.
+  - The fight is picked up at the start of the turn it was left in, so a reload before the turn is ended takes back the rigs' actions that turn, as Into the Breach's does. A strike's outcome is shown before it is taken, so this gives back little.
+  - Once the operation is over (a block's report can end it) the kept run is cleared, so a reload on the last result screen can't pick the operation up again.
+  - `apps/tactics/survey/play.json` holds the fights made with one arrival a round. `node tools/survey-play.mjs --again` re-tries every board the new way (about 15 minutes), and `tools/survey-boards.mjs` then re-ranks the pools; that changes the pools, so runs saved before can't resume (`poolKey`).

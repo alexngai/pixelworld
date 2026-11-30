@@ -1,6 +1,7 @@
-import { OVERRUN, PRESSURE, choosing, type Front } from "@pixelworlds/tactics";
+import { OVERRUN, PRESSURE, choosing, resultGrade, type Front } from "@pixelworlds/tactics";
 import type { CityMap } from "./cityMap";
 import type { Campaign } from "./coop";
+import { GRADE_WORDS } from "./runs";
 import type { Block } from "./sites";
 
 /**
@@ -118,7 +119,7 @@ export function drawFront(g: CanvasRenderingContext2D, at: (x: number, y: number
     }
     g.fillStyle = t.result ? "#e8dcbc" : "#0e0d16";
     g.font = "bold 12px ui-monospace, Menlo, monospace";
-    g.fillText(t.result ? (t.result.held ? "✓" : "✗") : String(n + 1), x, y + 1);
+    g.fillText(t.result ? { held: "✓", losses: "~", lost: "✗" }[resultGrade(t.result)] : String(n + 1), x, y + 1);
     const who = t.by && t.by !== c.me ? c.crews[t.by]?.name : null;
     if (who) {
       g.textAlign = "left";
@@ -144,7 +145,7 @@ function panel(f: Front, c: Campaign, pool: readonly Block[], city: string): str
   const who = (id: string) => (id === c.me ? "your squad" : `${crewOf(id).name}'s ${crewOf(id).squad}`);
   const status = (t: Front["threats"][number]) =>
     t.result
-      ? `<em class="${t.result.held ? "good" : "bad"}">${t.result.held ? "held" : `fought: ${Math.round(t.result.lost)} lost`}${t.by && t.by !== c.me ? ` by ${crewOf(t.by).name}` : ""}</em>`
+      ? `<em class="${resultGrade(t.result) === "held" ? "good" : "bad"}">${resultGrade(t.result) === "held" ? "held" : `${GRADE_WORDS[resultGrade(t.result)]}: ${Math.round(t.result.lost)} lost`}${t.by && t.by !== c.me ? ` by ${crewOf(t.by).name}` : ""}</em>`
       : t.by
         ? // a finale (D-187): its lead, and the squad joining it or a place for one
           `<em>${who(t.by)}${t.with ? ` and ${who(t.with)}` : t.joint ? ", a place for another" : ""}</em>${t.joint && !t.with && t.by !== c.me && !mine && !sat ? ` <button data-claim="${t.id}">Join</button>` : ""}`
@@ -154,7 +155,7 @@ function panel(f: Front, c: Campaign, pool: readonly Block[], city: string): str
   const link = c.room ? `${location.origin}${location.pathname}?${new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(location.search)), room: c.room })}` : "";
   return `
     <h2>${city} · wave ${f.wave} of ${f.waves}</h2>
-    <p class="trust" title="The city's trust: lost when a block fought isn't held and when a district is overrun; at none, the operation is lost">Trust <b>${"●".repeat(f.trust)}</b> ${f.trust}</p>
+    <p class="trust" title="The city's trust: 1 lost for a block held with losses, 2 for a block lost or a district overrun; at none, the operation is lost">Trust <b>${"●".repeat(f.trust)}</b> ${f.trust}</p>
     ${f.news.length ? `<ul class="news">${f.news.map((n) => `<li>${n}</li>`).join("")}</ul>` : `<p class="dim">Invaders are landing at the city's edge. Each wave, every squad takes one block to hold; the districts nobody defends are pressed harder, and one overrun spreads.</p>`}
     <h3>${c.lost ? "The room is gone" : mine?.result || sat ? `${sat ? "Your squad sits this wave out. " : ""}Waiting for ${awaited.join(", ") || "the other squads"}` : mine?.joint && !mine.with ? "Waiting for a second squad to join the finale" : mine ? "Your squad is on its way" : "Choose a block to defend"}</h3>
     ${c.room && !c.lost && !mine && !sat ? `<p class="choose">${c.chooseBy ? `<b data-left></b> to choose, or your squad sits this wave out. ` : ""}<button data-pass>Sit this wave out</button></p>` : ""}

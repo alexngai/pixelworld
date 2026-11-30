@@ -492,8 +492,11 @@ export interface PuzzleOptions {
   rounds?: number;
   /** States each fight check may search (default 200,000). */
   fightNodes?: number;
-  /** Invaders arriving at the end of each round but the last, when there are several (default 1). */
-  arrivals?: number;
+  /**
+   * Invaders arriving at the end of each round but the last, when there are several: one count for every round, or a count
+   * each, the last repeated (default 1; the game's `[1, 2]` escalates, D-208).
+   */
+  arrivals?: number | readonly number[];
   /** Bonus objectives to give a fight over several rounds (D-199; default none). */
   objectives?: number;
 }
@@ -508,6 +511,10 @@ function mulberry(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/** Invaders arriving at the end of round `r` (0-based): `arrivals` itself, or its count for that round, the last repeated. */
+const arrivalsAt = (arrivals: number | readonly number[] | undefined, r: number): number =>
+  typeof arrivals === "number" ? arrivals : (arrivals?.[Math.min(r, arrivals.length - 1)] ?? 1);
 
 /** Open cells: no standing structure, and no water for what walks; on a rooftop arena (D-180), the roofs. */
 function openCells(a: Arena): number[] {
@@ -587,7 +594,7 @@ export async function generatePuzzle(a: Arena, opts: PuzzleOptions = {}): Promis
       ? opts.invaders
       : Array.from({ length: opts.invaders ?? 2 + Math.floor(rand() * 2) }, () => kinds[Math.floor(rand() * kinds.length)]!);
     const rounds = opts.rounds ?? 1;
-    const arrivals = Array.from({ length: rounds - 1 }, () => Array.from({ length: opts.arrivals ?? 1 }, () => kinds[Math.floor(rand() * kinds.length)]!));
+    const arrivals = Array.from({ length: rounds - 1 }, (_, r) => Array.from({ length: arrivalsAt(opts.arrivals, r) }, () => kinds[Math.floor(rand() * kinds.length)]!));
     const c = position(a, rand, squad, invaders, arrivals);
     if (c) {
       const res = solveTurn(c, { maxNodes: opts.maxNodes ?? 60_000, keep: 1 });

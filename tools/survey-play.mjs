@@ -112,7 +112,7 @@ try {
     const t0 = performance.now();
     let tried = 0;
     // as the game makes its first block's (apps/tactics/src/main.ts)
-    const puzzle = await generatePuzzle(arena, { seed: 1, timeMs: 6000, attempts: 400, rounds: 3, arrivals: 1, squad, onProgress: (t) => (tried = t) });
+    const puzzle = await generatePuzzle(arena, { seed: 1, timeMs: 6000, attempts: 400, rounds: 3, arrivals: [1, 2], squad, onProgress: (t) => (tried = t) });
     const ms = Math.round(performance.now() - t0);
     if (!puzzle) {
       out[keyOf(b.world, b)] = { ok: false, tried, ms };

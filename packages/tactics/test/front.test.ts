@@ -52,6 +52,25 @@ describe("the city's front (D-179)", () => {
     expect(f.news.some((n) => /left alone/.test(n))).toBe(true);
   });
 
+  it("costs trust by a block's grade (D-208): held with losses one, lost two, a result kept without a grade one", () => {
+    const after = (report: { held: boolean; lost: number; grade?: "held" | "losses" | "lost" }) => {
+      const f = newFront(SITES, { seed: 3 });
+      const t = f.threats[0]!;
+      frontAct(f, SITES, ["a"], "a", { k: "claim", threat: t.id });
+      frontAct(f, SITES, ["a"], "a", { k: "report", threat: t.id, razed: [], ...report });
+      return f;
+    };
+    expect(after({ held: true, lost: 0, grade: "held" }).trust).toBe(7);
+    expect(after({ held: false, lost: 9, grade: "losses" }).trust).toBe(6);
+    const lost = after({ held: false, lost: 90, grade: "lost" });
+    expect(lost.trust).toBe(5);
+    expect(lost.news[0]).toMatch(/lost, 90 people lost: still threatened \(trust −2\)/);
+    expect(after({ held: false, lost: 9 }).trust).toBe(6);
+    // a page's grade taken only when it is one
+    expect(frontMessage({ k: "report", threat: 1, held: false, lost: 9, razed: [], grade: "lost" })).toMatchObject({ grade: "lost" });
+    expect(frontMessage({ k: "report", threat: 1, held: false, lost: 9, razed: [], grade: "won" })).not.toHaveProperty("grade");
+  });
+
   it("a district left alone is overrun: trust lost, a calm neighbour threatened", () => {
     const f = newFront(SITES, { seed: 11 });
     const ignored = f.threats[1]!.district;

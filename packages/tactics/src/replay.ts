@@ -1,4 +1,4 @@
-import { INVADERS, SQUAD, cloneCombat, endRound, moveUnit, movesOf, outcome, planInvaders, resolveInvaders, strike, strikesOf, teamOf, type Combat } from "./combat";
+import { INVADERS, SQUAD, canLand, cloneCombat, endRound, moveUnit, movesOf, outcome, planInvaders, resolveInvaders, strike, strikesOf, teamOf, type Combat } from "./combat";
 import type { Action } from "./solver";
 
 /**
@@ -17,7 +17,24 @@ export interface Replayed {
   /** Rounds fought. */
   rounds: number;
   squadDown: boolean;
+  grade: Grade;
 }
+
+/** How a fight is judged (D-208): held (`held`), held with losses (the squad standing, a few lost), or lost. */
+export type Grade = "held" | "losses" | "lost";
+export const GRADES: readonly Grade[] = ["held", "losses", "lost"];
+/** The most of the people at stake a block held with losses loses: a fifth. */
+export const FEW_LOST = 0.2;
+
+/** A fight's grade (D-208), from its result and the people in the board's buildings when it began. */
+export const gradeOf = (r: { held: boolean; squadDown: boolean; lost: number }, atStake: number): Grade =>
+  r.held ? "held" : !r.squadDown && r.lost <= FEW_LOST * atStake ? "losses" : "lost";
+
+/** The structures a fight has brought down since `start` (their indices). */
+export const fallen = (start: Combat, c: Combat): number[] => c.arena.structures.flatMap((_, i) => (start.structHp[i]! > 0 && c.structHp[i]! <= 0 ? [i] : []));
+
+/** The people in a fight's buildings when it began. */
+export const atStake = (start: Combat): number => start.arena.structures.reduce((n, s) => n + s.people, 0);
 
 /**
  * A fight run action by action (D-186, D-187): a rig's action taken only if
@@ -73,11 +90,13 @@ export class FightRun {
     resolveInvaders(c);
     endRound(c);
     if (outcome(this.turnStart, c).perfect) this.roundsHeld++;
-    const invaders = c.roster.some((_, u) => teamOf(c, u) === INVADERS && c.hp[u]! > 0) || c.schedule.slice(c.round).some((r) => r.length);
+    // an arrival still to come only where it can land, as the page (`Fight.routed`) and the solver count it
+    const invaders = c.roster.some((_, u) => teamOf(c, u) === INVADERS && c.hp[u]! > 0) || c.schedule.slice(c.round).some((r) => r.some((x) => canLand(c, x.at)));
     const squad = c.roster.some((_, u) => teamOf(c, u) === SQUAD && c.hp[u]! > 0);
     if (!invaders || !squad || c.round >= this.rounds) {
       const o = outcome(this.start, c);
-      return (this.result = { held: squad && o.lost <= 0.5 && o.rigsDown === 0, lost: o.lost, roundsHeld: this.roundsHeld, rounds: c.round, squadDown: !squad });
+      const r = { held: squad && o.lost <= 0.5 && o.rigsDown === 0, lost: o.lost, roundsHeld: this.roundsHeld, rounds: c.round, squadDown: !squad };
+      return (this.result = { ...r, grade: gradeOf(r, atStake(this.start)) });
     }
     planInvaders(c);
     this.turnStart = cloneCombat(c);

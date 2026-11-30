@@ -12,6 +12,7 @@ import {
   frontJoined,
   frontLeft,
   frontMessage,
+  fallen,
   fromWire,
   joinSquad,
   reinforce,
@@ -150,7 +151,7 @@ export class CoopRoom implements RoomHost {
     try {
       const r = replayFight(fromWire<Combat>(m.start), fromWire<Action[][]>(m.turns), FIGHT_ROUNDS);
       const razed = Array.isArray(m.razed) ? m.razed.filter((x): x is number => Number.isInteger(x) && x >= 0).slice(0, 400) : [];
-      return r && ({ k: "report", threat: m.threat as number, held: r.held, lost: r.lost, razed } as const);
+      return r && ({ k: "report", threat: m.threat as number, held: r.held, lost: r.lost, razed, grade: r.grade } as const);
     } catch {
       return null;
     }
@@ -224,9 +225,9 @@ export class CoopRoom implements RoomHost {
     if (!r) return;
     this.joints.delete(threat);
     const { start, c } = j.run;
-    const razed = c.arena.structures.flatMap((s, i) => (start.structHp[i]! > 0 && c.structHp[i]! <= 0 && s.object >= 0 ? [s.object] : []));
+    const razed = fallen(start, c).flatMap((i) => (c.arena.structures[i]!.object >= 0 ? [c.arena.structures[i]!.object] : []));
     const t = this.front!.threats.find((x) => x.id === threat);
-    if (t?.by) frontAct(this.front!, this.sites, this.ids(), t.by, { k: "report", threat, held: r.held, lost: r.lost, razed });
+    if (t?.by) frontAct(this.front!, this.sites, this.ids(), t.by, { k: "report", threat, held: r.held, lost: r.lost, razed, grade: r.grade });
     this.tell();
   }
 

@@ -460,9 +460,10 @@ describe("a fight over several rounds (D-152)", () => {
     expect(done.line[0]).toEqual([]);
   });
 
-  it("makes puzzles whose whole fight can be held, the line kept with them", async () => {
-    const p = await generatePuzzle(a, { seed: 3, attempts: 60, timeMs: 20_000, rounds: 3, clever: false, target: 3 });
+  it("makes puzzles whose whole fight can be held, the line kept with them, more arriving each round (D-208)", async () => {
+    const p = await generatePuzzle(a, { seed: 3, attempts: 60, timeMs: 20_000, rounds: 3, clever: false, target: 3, arrivals: [1, 2] });
     expect(p?.fight?.line.length).toBeGreaterThan(0);
+    expect(p!.combat.schedule.map((r) => r.length)).toEqual([1, 2]);
     expect(p!.solution.plan).toEqual(p!.fight!.line[0]);
     let d = p!.combat;
     for (const plan of p!.fight!.line) {

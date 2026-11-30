@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { INVADERS, SQUAD, aimOf, cloneCombat, fromWire, joinSquad, reinforce, loadoutOf, moveUnit, strikeCell, teamOf, newCombat, planInvaders, replayFight, resolveInvaders, endRound, solveTurn, strike, toWire, type Action, type Arena, type Combat } from "../src/index";
+import { FEW_LOST, INVADERS, SQUAD, aimOf, gradeOf, cloneCombat, fromWire, joinSquad, reinforce, loadoutOf, moveUnit, strikeCell, teamOf, newCombat, planInvaders, replayFight, resolveInvaders, endRound, solveTurn, strike, toWire, type Action, type Arena, type Combat } from "../src/index";
 
 /** A small arena: open ground, `#` a low building (1 hp, 100 people). */
 function arena(rows: string[]): Arena {
@@ -59,6 +59,13 @@ describe("a fight replayed (D-186)", () => {
     expect(replayFight(wired, fromWire<Action[][]>(toWire(turns)), 2)).toEqual(r);
   });
 
+  it("ends once no invader is left and none still to come can land, as the page counts it", () => {
+    // the only arrival is due on a standing building, where it can't land
+    const c = newCombat(a, [{ kind: "wrecker", at: cell(0, 0) }], [[], [{ kind: "crawler", at: cell(2, 1) }]]);
+    planInvaders(c);
+    expect(replayFight(c, [[]], 3)).toMatchObject({ rounds: 1, held: true, grade: "held" });
+  });
+
   it("refuses moves the rules don't allow, an invader moved, a rig acting twice, and turns that stop short", () => {
     const turns = played(start, 2);
     expect(replayFight(start, turns.slice(0, 1), 2)).toBeNull();
@@ -106,5 +113,15 @@ describe("a round held (D-202)", () => {
     expect(r?.lost).toBeGreaterThan(0);
     expect(r?.held).toBe(false);
     expect(r?.roundsHeld).toBe(0);
+  });
+});
+
+describe("a fight's grade (D-208)", () => {
+  it("is held with nobody lost, held with losses while the squad stands and a few are lost, else lost", () => {
+    expect(gradeOf({ held: true, squadDown: false, lost: 0 }, 200)).toBe("held");
+    expect(gradeOf({ held: false, squadDown: false, lost: 0 }, 200)).toBe("losses"); // a rig down, nobody lost
+    expect(gradeOf({ held: false, squadDown: false, lost: FEW_LOST * 200 }, 200)).toBe("losses");
+    expect(gradeOf({ held: false, squadDown: false, lost: FEW_LOST * 200 + 1 }, 200)).toBe("lost");
+    expect(gradeOf({ held: false, squadDown: true, lost: 0 }, 200)).toBe("lost");
   });
 });
