@@ -209,6 +209,7 @@ Status values:
 | D-200 | Fixes from the first playtest: rooftop arrivals land, the strike list names what's hit, no block without a fight, a routed fight ends, the pointer picks what's drawn, buildings' heights shown above their ground | Accepted |
 | D-201 | The board made legible: heights on the board, what the rig in hand can't climb, lines of fire, the map showing all of it | Accepted |
 | D-202 | Every record a server counts, or the build stops: shared pagers for ArcGIS, WFS and Socrata that check the server's count; JSON and range reads that check what came back | Accepted |
+| D-203 | Records in a file, no code: GeoParquet, GeoPackage and GeoJSON readers, and the `file` facts source with a field map | Accepted |
 
 ---
 
@@ -2895,3 +2896,24 @@ The point is more room for visual interest; both halves are wanted.
     - neighbourhood polygons from a file for `areas`;
     - a command that finds a region's building-record datasets;
     - pinned STAC items, COPC point clouds and WCS terrain.
+
+### D-203: Records in a file, no code: GeoParquet, GeoPackage and GeoJSON readers, and the `file` facts source with a field map (accepted)
+- **Why:** a place's building records reached the pipeline only through code written for it (`datasf`, `pluto`, `apur`, `plateau`). Many places publish theirs as a file instead (GeoJSON, GeoPackage, and more and more GeoParquet: formats GeoLibre reads) (opengeos/GeoLibre; we read its methods, nothing is imported). A file of lots with a year-built column should need a spec, not a plugin.
+- **What:**
+  - **Readers** (`sources/vector.py`, `geoparquet.py`, `gpkg.py`): `vector.read(path, bbox, layer=, crs=, columns=)` gives the features meeting a lon/lat box. They come back in lon/lat, in 2D, in file order, with their properties and an id stable for the file. A file is read as what its first bytes say it is, not its name. Only the pipeline's existing dependencies are used: pyarrow, shapely and rasterio's CRS and transforms, and the standard library's `sqlite3`. No GDAL vector driver is needed.
+    - **GeoParquet:** the geometry column is the `geo` metadata's primary column, else a Parquet GEOMETRY column, else a binary column with a known name. Only WKB and planar edges are read. Row groups are skipped by the statistics of the `covering.bbox` columns (GeoParquet 1.1), else by a GEOMETRY column's geospatial statistics; without either, every group is read and filtered. Overture's footer index now calls the same function for its statistics, and its output is unchanged (tested).
+    - **GeoPackage:** the GP header is stripped (flags, the envelope's size) and the rest read as WKB. The layer's CRS comes from `gpkg_spatial_ref_sys`. Its R-tree finds the box where `gpkg_extensions` lists one. The file is opened read-only and immutable.
+    - **GeoJSON:** lon/lat, or its legacy `crs` member.
+    - **CRS rules,** after GeoLibre's: an absent GeoParquet `crs` means OGC:CRS84 and an explicit null means unknown, and GeoPackage `srs_id` 0 and -1 are undefined. An unknown CRS needs the spec's `crs:`, and a spec's CRS that contradicts the file's is an error.
+  - **The `file` facts source** (`sources/file_facts.py`):
+    - **The file:** `path` (relative to the spec), or `url` with a required `sha256`.
+    - **Options:** `layer`, `crs`, `fields` (fact → column) and a required `attribution`.
+    - **Lookup:** by point in polygon; the first polygon in the file wins where they overlap.
+    - **Values:** a value that means nothing (empty, not a number, not above 0) is left out.
+  - **The region's spec directory:** a source reads a relative path from `Region.spec_dir`, which `load_region` sets. It isn't part of the spec, so it's left out of the digest: no package hash changes, as checked on all 30 specs in `worlds/`.
+  - **Attribution from the spec:** a source may define `attribution_for(options)`; `plugins.attribution` uses it in place of the class's `attribution`.
+  - **Tests:** the readers are tested against fixtures written by GDAL 3.12 (the GeoPackage and the GeoJSON) and geopandas 1.2 (the GeoParquet), in `pipeline/tests/data/vector/`, with the script that writes them. The edge cases (unknown or contradicting CRSs, files without an R-tree or a covering, GEOMETRY columns, refused encodings) are written in the tests.
+- **Rejected:**
+  - Reading through GDAL (pyogrio or fiona): one more binary dependency, with its own PROJ, for formats that pyarrow and sqlite3 already read.
+  - Guessing a CRS from coordinates that look like degrees: a file that names no CRS gets one from the spec, or none.
+- **Not done:** FlatGeobuf, Shapefile and CSV with coordinate columns (they are named in the error); range reads of a remote GeoParquet without downloading it (`overture` keeps its own); point records (an address point with a year built); facts joined by key rather than by place; a features source over these readers; neighbourhood polygons from a file for `areas`.

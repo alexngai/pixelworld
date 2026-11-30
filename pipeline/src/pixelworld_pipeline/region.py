@@ -8,7 +8,7 @@ import json
 import math
 import os
 from collections.abc import Callable
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -182,13 +182,18 @@ def load_region(
     except LandmarkError as e:
         file, line = lines.get(("objects", "landmarks"), (path if from_file else None, None))
         raise SpecError([Issue(("objects", "landmarks"), str(e), file=file, line=line)]) from None
-    return Region.from_dict(expanded), raw, path
+    region = replace(Region.from_dict(expanded), spec_dir=str(path.parent.resolve()))
+    return region, raw, path
 
 
 @dataclass(frozen=True)
 class Province:
     name: str
     polygon: tuple[tuple[float, float], ...]  # lon/lat ring
+
+
+# Region fields that aren't the spec's, left out of its digest (D-203)
+UNHASHED = frozenset({"spec_dir"})
 
 
 @dataclass(frozen=True)
@@ -230,6 +235,10 @@ class Region:
     widths: dict[str, Any] | None = None
     # Ground surfaces from land use (M3.5): {"lawn": {...}, "yard": {...}}; see ground.py.
     ground: dict[str, Any] | None = None
+    # Where the spec stands (D-203): the directory a source's relative paths are read
+    # from. Not part of the spec, so not in the digest: a package doesn't depend on
+    # where its spec was checked out. None for a region made from a dict alone.
+    spec_dir: str | None = field(default=None, compare=False)
 
     # ---- loading -------------------------------------------------------------
 
@@ -321,7 +330,7 @@ class Region:
         Optional sections that are absent are left out, so adding new optional
         fields doesn't change the digest (and cached inputs) of older specs.
         """
-        body = {k: v for k, v in asdict(self).items() if v is not None}
+        body = {k: v for k, v in asdict(self).items() if v is not None and k not in UNHASHED}
         return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()[:16]
 
     # ---- grid geometry ----------------------------------------------------------

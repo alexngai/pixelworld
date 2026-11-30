@@ -123,9 +123,9 @@ def test_a_missing_source_lists_the_ones_of_its_role(monkeypatch):
         plugins.load_source("facts", "cadastre", where="sources.facts")
     msg = str(e.value)
     assert "no facts source named 'cadastre' (named by sources.facts)" in msg
-    assert "Facts sources: apur, areas, bag, datasf, plateau, pluto." in msg
+    assert "Facts sources: apur, areas, bag, datasf, file, plateau, pluto." in msg
     assert "entry point group 'pixelworld.sources'" in msg and "docs/plugins.md" in msg
-    assert e.value.available == ["apur", "areas", "bag", "datasf", "plateau", "pluto"]
+    assert e.value.available == ["apur", "areas", "bag", "datasf", "file", "plateau", "pluto"]
 
 
 def test_a_missing_terrain_source_lists_terrain_sources_only():

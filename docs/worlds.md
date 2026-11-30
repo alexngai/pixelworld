@@ -318,7 +318,7 @@ Other keys here are the source's options.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `kind` | string | **required** | Per-building facts (year built, storeys, use) for `objects.typology`: `datasf`, `pluto`, `apur`, `plateau`, `areas`, or an installed source. |
+| `kind` | string | **required** | Per-building facts (year built, storeys, use) for `objects.typology`: `datasf`, `pluto`, `apur`, `plateau`, `areas`, `file` (a file of records: GeoParquet, GeoPackage or GeoJSON, D-203), or an installed source. |
 
 <a id="spec-sources-canopy"></a>
 #### `sources.canopy`

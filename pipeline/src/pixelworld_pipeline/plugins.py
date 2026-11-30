@@ -87,6 +87,7 @@ BUILTIN: dict[str, dict[str, str]] = {
         "overture": f"{_P}.sources.overture:Overture",
         # facts
         "areas": f"{_P}.areas:AreaFacts",
+        "file": f"{_P}.sources.file_facts:FileFacts",
         "datasf": f"{_P}.sources.datasf:DataSFFacts",
         "pluto": f"{_P}.sources.pluto:PlutoFacts",
         "apur": f"{_P}.sources.apur:ApurFacts",
@@ -352,12 +353,17 @@ def source(region, role: str):
 
 def attribution(region, role: str) -> list[dict]:
     """The attribution entries of the source the spec selects for `role`, read
-    from the plugin without opening it."""
+    from the plugin without opening it: its `attribution`, or, for a source
+    whose data the spec names (the `file` facts source, D-203), what its
+    `attribution_for(options)` makes of the spec's options."""
     ref = spec_ref(region, role)
     if ref is None:
         return []
     key = ROLES[role][0]
-    return entries(load_source(role, split_ref(ref)[0], where=f"sources.{key}").attribution)
+    kind, options = split_ref(ref)
+    obj = load_source(role, kind, where=f"sources.{key}")
+    of_options = getattr(obj, "attribution_for", None)
+    return entries(of_options(options) if callable(of_options) else obj.attribution)
 
 
 def entries(attribution: dict | list[dict] | None) -> list[dict]:

@@ -34,7 +34,7 @@ sources:
 | `terrain` | `sources.dem` (and `micro.dem`, if micro-terrain reads another) | every build | `usgs-3dep-1arcsec`, `usgs-3dep-13arcsec` (United States); `copernicus-glo30`, `copernicus-glo30-ground` (worldwide, D-107); `ign-rgealti`, `ign-lidar-hd-mnt` (France, D-084); `gsi-dem` (Japan, D-089) |
 | `landcover` | `sources.landcover` | every build | `esa-worldcover-2021` |
 | `features` | `sources.features` | every build: roads, paths, rivers, rails, water, land use, barriers, buildings, transit | `overture` (option `release`, required) |
-| `facts` | `sources.facts` | `objects.typology` | `datasf` (San Francisco), `pluto` (New York), `apur` (Paris), `plateau` (Japan), `areas` (facts written in the spec, by neighbourhood box, D-107) |
+| `facts` | `sources.facts` | `objects.typology` | `datasf` (San Francisco), `pluto` (New York), `apur` (Paris), `plateau` (Japan), `areas` (facts written in the spec, by neighbourhood box, D-107), `file` (records in a GeoParquet, GeoPackage or GeoJSON file, by a field map, D-203) |
 | `canopy` | `sources.canopy` (default `meta-chm`) | `canopy:` rules, `ground.lawn.wooded` | `meta-chm` |
 | `heights` | `sources.heights` (default `usgs-3dep-lidar`) | `objects.buildings.lidar` | `usgs-3dep-lidar` (option `project`, required) |
 | `importance` | `sources.importance` (default `wikidata`) | `warp.importance` (`pixelworld importance`) | `wikidata` |
@@ -90,7 +90,7 @@ A facts source (role `facts`) gives each building facts from public records, for
 **Contract** (`pixelworld_pipeline.facts.FactsSource`; any class with `role = "facts"` and `at` works):
 - `cls(region, options)`: called once per build. `region` is the `Region` (its CRS is `region.crs`, a transverse Mercator in metres), and `options` the spec's options. Fetch and index the data here.
 - `at(xs, ys) -> list[dict | None]`: the facts at each projected point, or None where the source has no record.
-- `attribution`, a class attribute: the manifest entry `{name, license, url}` (or a list of them). The build reads it from the class without opening the source.
+- `attribution`, a class attribute: the manifest entry `{name, license, url}` (or a list of them). The build reads it from the class without opening the source. A source whose data the spec names (the `file` source) defines a classmethod `attribution_for(options)` instead, which gives the entry from the spec's options.
 - `options_schema`, a class attribute: the options it takes, as `pixelworld_pipeline.schema.Key`s by name, for `pixelworld check` (optional).
 - `summary() -> str`: what was read (a dataset and its vintage), for the build log.
 
@@ -114,7 +114,26 @@ A facts source (role `facts`) gives each building facts from public records, for
 
 In most cities the iconic type is in the class code rather than in year plus use (see [second-region.md](second-region.md) §2), so map the source's native class to `class` unchanged and let the spec's rules name codes.
 
-**A minimal facts source.** A whole package: one module and one entry point. This one reads a GeoJSON file of lots whose properties already use the keys above:
+**Records in a file, no code** (D-203). Where a place publishes its building records as a file of polygons (footprints, lots or neighbourhoods) in GeoParquet, GeoPackage or GeoJSON, the built-in `file` source reads them with a field map:
+
+```yaml
+sources:
+  facts:
+    kind: file
+    path: data/lots.gpkg              # relative to the spec's directory
+    layer: lots                       # a GeoPackage's table, where it has several
+    fields: { year: YEAR_BUILT, stories: NUM_FLOORS, use: LAND_USE, class: BLDG_TYPE, hood: NBHD }
+    attribution: { name: "City of X, building lots (2026-05)", license: "CC BY 4.0", url: "https://…" }
+```
+
+- **The file:** `path`, or `url` with its `sha256` (required, so every build reads the same bytes; the download is kept in the cache under `files/`). It is read as what its bytes say it is, not its name, limited to the region's box: a GeoParquet's row groups by their bounding-box statistics, a GeoPackage's features by its R-tree. Its CRS comes from the file; `crs:` gives one where the file names none.
+- **The facts:** `fields` maps each fact (§3's table below) to a column. A value is left out where it is empty, not a number for a number, or not above 0.
+- **The lookup:** by point in polygon; where polygons overlap, the first in the file wins. Other geometries are left out, and the build log says how many.
+- **The licence:** `attribution` is required and goes into the manifest. Check the data's licence first, as for any source (§7).
+
+Your own source can read files the same way: `pixelworld_pipeline.sources.vector.read(path, bbox, layer=, crs=, columns=)` gives the features meeting a lon/lat box, in lon/lat, with their properties.
+
+**A minimal facts source.** When records need more than a field map (a join between datasets, a service to page), write a source. A whole package is one module and one entry point. This one reads a GeoJSON file of lots whose properties already use the keys above:
 
 ```toml
 # pyproject.toml

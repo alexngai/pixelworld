@@ -626,7 +626,8 @@ SOURCES = Map(
             source_ref(
                 "facts",
                 "Per-building facts (year built, storeys, use) for `objects.typology`: `datasf`, "
-                "`pluto`, `apur`, `plateau`, `areas`, or an installed source.",
+                "`pluto`, `apur`, `plateau`, `areas`, `file` (a file of records: GeoParquet, "
+                "GeoPackage or GeoJSON, D-203), or an installed source.",
             ),
             "Building facts (D-055).",
         ),
