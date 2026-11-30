@@ -428,6 +428,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
     return pointer;
   };
   canvas.addEventListener("pointermove", pick);
+  canvas.addEventListener("pointerleave", () => fight?.leave());
   canvas.addEventListener("pointerdown", (e) => (down = { x: e.clientX, y: e.clientY }));
   canvas.addEventListener("pointerup", (e) => {
     const p = down && e.button === 0 && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 8 ? pick(e) : null;

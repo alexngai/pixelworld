@@ -422,14 +422,16 @@ export class TacticalMap {
     // the damage each cell the invaders hit takes (D-194): a red badge in its corner
     for (const [k, n] of s.hits ?? []) {
       const r = this.cellRect(k);
+      // "−n", as over the board: a damage, not an invader's place in the order
       const b = this.big ? 16 : 12;
+      const bw = Math.round(b * 1.5);
       g.fillStyle = "#e5484d";
-      g.fillRect(r.x + r.s - b - 1, r.y + r.s - b - 1, b, b);
+      g.fillRect(r.x + r.s - bw - 1, r.y + r.s - b - 1, bw, b);
       g.fillStyle = "#ffffff";
       g.font = font(b * 0.8);
       g.textAlign = "center";
       g.textBaseline = "middle";
-      g.fillText(String(n), r.x + r.s - b / 2 - 1, r.y + r.s - b / 2 - 0.5);
+      g.fillText(`−${n}`, r.x + r.s - bw / 2 - 1, r.y + r.s - b / 2 - 0.5);
     }
     g.textAlign = "center";
     g.textBaseline = "middle";

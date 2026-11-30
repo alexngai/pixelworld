@@ -383,6 +383,11 @@ export class Fight {
     for (let u = 0; u < this.c.roster.length; u++) this.spawnEntity(u);
     this.offFrame = this.view.onFrame((e) => this.frame(e.now));
     this.checkOutlook();
+    // the opening words before the board's framed: the message box, empty till then, takes room under it
+    const f = s.puzzle.fight;
+    const traps = f && f.firstTurns > f.safeFirstTurns ? " Careful: some clean first turns leave you trapped in a later round." : "";
+    if (s.resume) this.say(`Picked up where the squad left off: round ${this.c.round + 1} of ${this.rounds}.`);
+    else this.say(`Hold the block for ${this.rounds} rounds. The invaders strike after your turn, where the red stripes are; push one and it strikes from where it lands. Click a rig to move it.${traps}`);
     this.paint();
     // again, now the panels are drawn: the board in the space they leave
     this.frameBoard();
@@ -400,10 +405,6 @@ export class Fight {
         .add(this.under)
         .then(() => this.veilUnder())
         .catch(() => {});
-    const f = s.puzzle.fight;
-    const traps = f && f.firstTurns > f.safeFirstTurns ? " Careful: some clean first turns leave you trapped in a later round." : "";
-    if (s.resume) this.say(`Picked up where the squad left off: round ${this.c.round + 1} of ${this.rounds}.`);
-    else this.say(`Hold the block for ${this.rounds} rounds. The invaders strike after your turn, where the red stripes are; push one and it strikes from where it lands. Click a rig to move it.${traps}`);
   }
 
   /** The board baked from above for the map (D-155), again when what stands on it changes; the latest asked wins. */
@@ -1676,7 +1677,8 @@ export class Fight {
 
   /** What stands on a cell, said beside it: a unit's moves and weapons or aim, a building's height, people and strength, the ground's dangers. */
   private inspect(c: Combat, k: number): void {
-    if (k < 0 || this.phase === "busy" || this.phase === "over") {
+    // not the rig in hand's own cell: its card says it, and the tip would cover the cells it's about to move or strike to
+    if (k < 0 || this.phase === "busy" || this.phase === "over" || (this.selected >= 0 && k === c.pos[this.selected])) {
       this.tip.hidden = true;
       return;
     }
@@ -1776,6 +1778,17 @@ export class Fight {
     }
     this.tapped = -1;
     this.click(x, y, object, h);
+  }
+
+  /** The pointer off the board (onto a panel, or out of the window): no cell looked at, no strike shown. */
+  leave(): void {
+    if (this.hover < 0 && !this.preview) return;
+    this.hover = -1;
+    if (this.preview) {
+      this.preview = null;
+      this.say(this.strikePrompt());
+    }
+    this.paint();
   }
 
   pointer(x: number, y: number, object?: number, h?: number): void {
