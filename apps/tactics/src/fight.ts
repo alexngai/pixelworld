@@ -403,7 +403,7 @@ export class Fight {
     const f = s.puzzle.fight;
     const traps = f && f.firstTurns > f.safeFirstTurns ? " Careful: some clean first turns leave you trapped in a later round." : "";
     if (s.resume) this.say(`Picked up where the squad left off: round ${this.c.round + 1} of ${this.rounds}.`);
-    else this.say(`Hold the block for ${this.rounds} rounds. Click a rig to move it.${traps}`);
+    else this.say(`Hold the block for ${this.rounds} rounds. The invaders strike after your turn, where the red stripes are; push one and it strikes from where it lands. Click a rig to move it.${traps}`);
   }
 
   /** The board baked from above for the map (D-155), again when what stands on it changes; the latest asked wins. */
@@ -1224,6 +1224,18 @@ export class Fight {
     return out;
   }
 
+  /** Each aiming invader's strike played in order, as the round's end plays them: what it hits and knocks on, and the people it costs. */
+  private strikesSaid(s: Combat): Map<number, string> {
+    const r = cloneCombat(s);
+    const out = new Map<number, string>();
+    for (const u of this.order(s).keys()) {
+      const log: CombatEvent[] = [];
+      if (r.hp[u]! > 0) strike(r, u, aimOf(r, u), log);
+      out.set(u, r.hp[u]! > 0 ? strikeWords(s, log) || "nothing" : "down before it strikes");
+    }
+    return out;
+  }
+
   private order(s: Combat): Map<number, number> {
     const out = new Map<number, number>();
     // numbered as at the round's start: those that have struck keep their numbers out of the list
@@ -1361,7 +1373,7 @@ export class Fight {
       for (const [k, n] of plan.hits) {
         const hid = `hit-${k}`;
         keep.add(hid);
-        this.label(hid, k, `${n}`, "badge", -4);
+        this.label(hid, k, `−${n}`, "badge", -4);
       }
     for (const [id, l] of this.labels)
       if (l.until === undefined && !keep.has(id)) {
@@ -1406,7 +1418,6 @@ export class Fight {
 
   private panels(): void {
     const c = this.c;
-    const a = c.arena;
     const o = outcome(this.start, c);
     const rigs = c.roster
       .map((k, u) => ({ k, u }))
@@ -1427,18 +1438,11 @@ export class Fight {
         return `<div class="card ${state}${theirs ? " partner" : ""}" data-rig="${u}"><b>${f.name}</b>${theirs} <span class="hp">${pips(c.hp[u]!, f.hp)}</span> ${roof}<div class="weapons">${weapons}</div></div>`;
       })
       .join("");
-    const order = this.order(c);
-    const threats = [...order.entries()]
+    const said = this.strikesSaid(c);
+    const threats = [...this.order(c).entries()]
       .map(([u, n]) => {
         const f = FIGHTERS[c.roster[u]!];
-        const { unit: v, structure: sid } = strikeTarget(c, u, aimOf(c, u));
-        const st = sid >= 0 ? a.structures[sid]! : null;
-        const at = v >= 0
-          ? FIGHTERS[c.roster[v]!].name
-          : st
-            ? `${st.name.replace(/^building\./, "").replace(/\./g, " ")} · ${c.evacuated[sid] ? "empty" : `${st.people} people`}${st.topple ? ` · topples ${st.topple}` : ""}`
-            : "nothing";
-        return `<div class="threat"><b>${n}</b> ${f.name} <span class="hp">${pips(c.hp[u]!, f.hp)}</span> → ${weaponsOf(c, u)[0]!.name} ${this.arrowOf(c.aim[u]!)} ${at}</div>`;
+        return `<div class="threat"><b>${n}</b> ${f.name} <span class="hp">${pips(c.hp[u]!, f.hp)}</span> → ${weaponsOf(c, u)[0]!.name} ${this.arrowOf(c.aim[u]!)} ${said.get(u)}</div>`;
       })
       .join("");
     const arrivals = arriving(c)
@@ -1495,7 +1499,7 @@ export class Fight {
               <div class="help-box" data-stop>
                 <h3>Field Guide</h3>
                 <dl>
-                  <dt>Weapons</dt><dd><b>■</b> damage · <b>↦ 1</b> melee · <b>↦ line</b> straight shot · <b>↦ 2–4</b> lob over buildings · <b>lift ⤴ 2</b> hoist a neighbour · <b>push</b> shoves targets (bump = +1 damage to both)</dd>
+                  <dt>Weapons</dt><dd><b>■</b> damage · <b>↦ 1</b> melee · <b>↦ line</b> straight shot · <b>↦ 2–4</b> lob over buildings · <b>lift ⤴ 2</b> hoist a neighbour · <b>push</b> shoves the target one cell on (bump = +1 damage to both) · <b>push round</b> (lobs) shoves the 4 cells round where it lands outward, not the cell hit</dd>
                   <dt>Heights</dt><dd>Roof borders show height: <b>≤6 m</b> low · <b>≤15 m</b> rigs climb · <b>≤40 m</b> mid-rise · <b>40+</b> towers. Attacking from <b>${HIGH_GROUND_M} m+</b> above deals <b>+1</b> damage.</dd>
                   <dt>Hazards</dt><dd><b>Red stripes</b> mark invader strikes · <b>Water</b> drowns walkers · <b>Chasms</b> (dark rooftop gaps) drop walkers · <b>Fire</b> burns units &amp; spreads on grass/trees · <b>Tall towers</b> topple when destroyed, crushing cells in line.</dd>
                   <dt>Evacuate</dt><dd>Empties an adjacent building <b>after invaders strike</b> at round's end — safe from casualties in later rounds.</dd>
@@ -1688,8 +1692,7 @@ export class Fight {
       for (const w of squad ? arms : arms.slice(0, 1)) lines.push(`· ${w.name}: ${weaponWhat(w)}`);
       if (arms.some((w) => w.damage > 0)) lines.push(`a point more striking from ${HIGH_GROUND_M} m above`);
       if (!squad && c.aim[u]! >= 0) {
-        const { unit: v, structure: sid } = strikeTarget(c, u, aimOf(c, u));
-        lines.push(`aims ${this.arrowOf(c.aim[u]!)} at ${v >= 0 ? FIGHTERS[c.roster[v]!].name : sid >= 0 ? `a building (${a.structures[sid]!.people} people)` : "nothing"}; strikes ${this.order(c).get(u) ?? "—"}${["st", "nd", "rd"][(this.order(c).get(u) ?? 4) - 1] ?? "th"}`);
+        lines.push(`aims ${this.arrowOf(c.aim[u]!)}: ${this.strikesSaid(c).get(u) ?? "nothing"}; strikes ${this.order(c).get(u) ?? "—"}${["st", "nd", "rd"][(this.order(c).get(u) ?? 4) - 1] ?? "th"}`);
       }
     }
     const sid = a.struct[k]!;
@@ -1836,7 +1839,7 @@ export class Fight {
       const bits: string[] = [];
       if (d.hp[u]! <= 0) bits.push(log.some((e) => e.t === "down" && e.unit === u && e.drowned) ? "drowns" : "down");
       else if (d.hp[u]! < c.hp[u]!) bits.push(`${c.hp[u]}→${d.hp[u]} hp`);
-      if (d.hp[u]! > 0 && d.pos[u] !== c.pos[u]) bits.push("pushed");
+      if (d.hp[u]! > 0 && d.pos[u] !== c.pos[u]) bits.push(log.some((e) => e.t === "hoist" && e.unit === u) ? "lifted" : "pushed");
       if (bits.length) said.push(`${name(u)} ${bits.join(", ")}`);
     }
     d.arena.structures.forEach((st, id) => {
@@ -1995,13 +1998,16 @@ export class Fight {
     }
     // safeguard against accidental friendly fire onto occupied buildings or allied rigs
     const d = cloneCombat(c);
-    strike(d, this.selected, s);
+    const log: CombatEvent[] = [];
+    strike(d, this.selected, s, log);
     const civilianLoss = Math.round(d.lost - c.lost);
     const rigLost = c.roster.some((_, v) => teamOf(c, v) === SQUAD && c.hp[v]! > 0 && d.hp[v]! <= 0);
-    if ((civilianLoss > 0 || rigLost) && this.confirmStrike !== k) {
+    // and against a misclick spending the strike on nothing
+    const wasted = log.every((e) => e.t === "strike" || e.t === "move");
+    if ((civilianLoss > 0 || rigLost || wasted) && this.confirmStrike !== k) {
       this.confirmStrike = k;
       const why = civilianLoss > 0 ? `loses ${civilianLoss} people` : "downs one of your rigs";
-      this.say(`Careful: that strike directly ${why}! Click again to confirm, or right-click to cancel.`);
+      this.say(wasted ? "That strike hits nothing. Click again to strike anyway, X to hold fire, or right-click to take the move back." : `Careful: that strike directly ${why}! Click again to confirm, or right-click to cancel.`);
       return this.paint();
     }
     this.confirmStrike = -1;
@@ -2354,8 +2360,10 @@ export class Fight {
 export function weaponWhat(w: Weapon): string {
   if (w.kind === "hoist") return "lifts the unit beside it up to 2 cells";
   if (w.kind === "evacuate") return "empties the building beside it after invaders strike (safe in later rounds)";
-  const where = w.range ? `${w.range[0]}–${w.range[1]} cells` : w.kind === "shot" ? "first thing in line" : w.kind === "charge" ? "drives into the first unit in line" : "next cell";
-  return `${w.damage ? `${w.damage} damage` : "no damage"}${w.push ? ", pushes" : ""}, ${where}${w.ignites ? ", sets alight" : ""}${w.douses ? ", douses" : ""}`;
+  const where = w.range ? `${w.range[0]}–${w.range[1]} cells, over what's between` : w.kind === "shot" ? "first thing in line" : w.kind === "charge" ? "drives into the first unit in line" : "next cell";
+  // a lob's push is round where it lands, not the cell hit (`strike`)
+  const push = !w.push ? "" : w.kind === "lob" ? ", pushes the 4 cells round where it lands outward (not the cell hit)" : ", pushes";
+  return `${w.damage ? `${w.damage} damage` : "no damage"}, ${where}${push}${w.ignites ? ", sets alight" : ""}${w.douses ? ", douses" : ""}`;
 }
 
 /** What a weapon does, in a few marks for its card: damage, a push, where it reaches. */
@@ -2363,7 +2371,28 @@ export function weaponShort(w: Weapon): string {
   if (w.kind === "hoist") return "lift ⤴ 2";
   if (w.kind === "evacuate") return "empty a building";
   const where = w.range ? `${w.range[0]}–${w.range[1]}` : w.kind === "shot" ? "line" : w.kind === "charge" ? "charge" : "1";
-  return [w.damage ? Array(w.damage).fill("■").join("\u2009") : "0", w.push ? "push" : "", `↦ ${where}`, w.ignites ? "fire" : "", w.douses ? "water" : ""].filter(Boolean).join(" · ");
+  return [w.damage ? Array(w.damage).fill("■").join("\u2009") : "0", w.push ? (w.kind === "lob" ? "push round" : "push") : "", `↦ ${where}`, w.ignites ? "fire" : "", w.douses ? "water" : ""].filter(Boolean).join(" · ");
+}
+
+/** What a strike's log does, in short, for the strike list: each unit hurt, knocked or downed, each building hit and the people lost. */
+export function strikeWords(c: Combat, log: readonly CombatEvent[]): string {
+  const units = new Map<number, { dmg: number; moved: boolean; end: string }>();
+  const at = (u: number) => units.get(u) ?? units.set(u, { dmg: 0, moved: false, end: "" }).get(u)!;
+  const hit = new Map<number, { dmg: number; people: number; down: boolean }>();
+  for (const e of log) {
+    if (e.t === "damage") at(e.unit).dmg += e.amount;
+    else if (e.t === "push" || e.t === "bump") at(e.unit).moved = true;
+    else if (e.t === "down") at(e.unit).end = e.drowned ? "drowns" : "down";
+    else if (e.t === "fall") at(e.unit).end ||= "falls";
+    else if (e.t === "structure") {
+      const b = hit.get(e.id) ?? { dmg: 0, people: 0, down: false };
+      hit.set(e.id, { dmg: b.dmg + e.amount, people: b.people + e.people, down: b.down || e.destroyed });
+    }
+  }
+  return [
+    ...[...units].map(([u, x]) => [FIGHTERS[c.roster[u]!].name, x.moved ? "knocked" : "", x.end || (x.dmg ? `−${x.dmg}` : "")].filter(Boolean).join(" ")),
+    ...[...hit].map(([id, b]) => `${c.arena.structures[id]!.name.replace(/^building\./, "").replace(/\./g, " ")} ${b.people >= 0.5 ? `−${Math.round(b.people)} people` : `−${b.dmg} hp`}${b.down ? ", comes down" : ""}`),
+  ].join(" · ");
 }
 
 function manhattan(w: number, p: number, q: number): number {
