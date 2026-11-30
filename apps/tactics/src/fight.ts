@@ -1477,6 +1477,8 @@ export class Fight {
       ${bonus}
       <div class="squad">${rigs}<div class="keys">Click a rig, a cell, a target. <kbd>←↑→↓</kbd> cursor · <kbd>Space</kbd> act there · <kbd>Tab</kbd> next rig / weapon · <kbd>X</kbd> hold fire · right-click, <kbd>Esc</kbd> back · <kbd>WASD</kbd>/drag pan · <kbd>Q</kbd>/<kbd>E</kbd> turn · <kbd>1</kbd>–<kbd>6</kbd> zoom · <kbd>M</kbd> larger map · <kbd>C</kbd> the city · <kbd>V</kbd> cutaway ${this.pinned ? "on" : "auto"}</div></div>
       <div class="threats"><div class="head">Invaders strike in order</div>${threats || "<div class=threat>none aiming</div>"}${arrivals}</div>
+      <div class="foot">
+      <div class="say"></div>
       <div class="bar">
         ${this.phase === "strike" ? `<button data-act="back" title="Take back this rig's move (right-click or Esc)">Undo <kbd>Esc</kbd></button>` : ""}
         <button data-act="end" ${this.phase === "busy" || this.phase === "over" ? "disabled" : ""}>End turn <kbd>Enter</kbd></button>
@@ -1486,7 +1488,7 @@ export class Fight {
         <button data-act="sound" title="Toggle sound effects">Sound ${sound.isMuted ? "off" : "on"}</button>
         <button data-act="help" title="Symbols and rules (?)">Help <kbd>?</kbd></button>
       </div>
-      <div class="say"></div>
+      </div>
       ${
         this.helpOpen
           ? `<div class="help-overlay" data-act="help">

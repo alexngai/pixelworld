@@ -264,20 +264,37 @@ kbd {
 .fight .threat.arrive {
   color: var(--warn);
 }
-.fight .bar {
+/* the bottom: what the fight says stacked over the bar, however many rows the bar wraps to (a box fixed at left: 50% gets
+   half the window to wrap in, so it's as wide as its buttons instead) */
+.fight > .foot {
   bottom: 8px;
   left: 50%;
   translate: -50% 0;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: 0;
+  padding: 0;
+  pointer-events: none;
+}
+.fight .foot > div {
+  pointer-events: auto;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+  padding: 6px 10px;
+}
+.fight .bar {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  max-width: calc(100vw - 16px);
   gap: 5px;
 }
 .fight .say {
-  bottom: 54px;
-  left: 50%;
-  translate: -50% 0;
   max-width: min(560px, calc(100vw - 540px));
   text-align: center;
 }
@@ -799,13 +816,16 @@ kbd {
     max-height: 24vh;
     overflow-y: auto;
   }
-  .fight .bar {
+  .fight > .foot {
     bottom: 4px;
     left: 4px;
     right: 4px;
     translate: none;
-    flex-wrap: wrap;
-    justify-content: center;
+    width: auto;
+    max-width: none;
+    gap: 4px;
+  }
+  .fight .bar {
     white-space: normal;
     gap: 4px;
   }
@@ -814,7 +834,6 @@ kbd {
     padding: 3px 6px;
   }
   .fight .say {
-    bottom: 88px;
     max-width: calc(100vw - 16px);
     font-size: 11px;
   }
