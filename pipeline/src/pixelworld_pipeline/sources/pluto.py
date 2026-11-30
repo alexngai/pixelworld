@@ -19,7 +19,8 @@ Options:
 Facts are looked up by point in footprint. PLUTO's lot polygons aren't served
 by the API (its `geom` column is empty), so lots join footprints by BBL.
 Datasets are read through the Socrata API, paged, limited to the region's
-box, and cached in the shared download cache under nyc/.
+box, checked against the portal's own count (D-202), and cached in the
+shared download cache under nyc/.
 
 Licence: NYC Admin Code §23-502(d) makes the city's public data sets
 available "without any registration requirement, license requirement or
@@ -29,8 +30,6 @@ source and version and to describe their modifications, as ATTRIBUTION does.
 
 from __future__ import annotations
 
-import gzip
-import json
 import urllib.parse
 from typing import Any
 
@@ -40,7 +39,7 @@ from rasterio.warp import transform as transform_points
 
 from pixelworld_pipeline.facts import FactsSource
 from pixelworld_pipeline.schema import Key, Str
-from pixelworld_pipeline.sources.http import cache_dir, get
+from pixelworld_pipeline.sources import http, socrata
 
 BASE = "https://data.cityofnewyork.us/resource/"
 FOOTPRINTS = "5zhs-2jue"  # BUILDING (OTI)
@@ -89,25 +88,16 @@ LAND_USE = {
 
 
 def _soql(dataset: str, params: dict[str, str], name: str) -> list[dict]:
-    """Every row of a SoQL query, paged; cached by name."""
-    path = cache_dir("nyc") / f"{name}.json.gz"
-    if path.exists():
-        return json.loads(gzip.decompress(path.read_bytes()))
-    rows: list[dict] = []
-    while True:
-        q = {**params, "$limit": str(PAGE), "$offset": str(len(rows)), "$order": ":id"}
-        page = json.loads(get(BASE + dataset + ".json?" + urllib.parse.urlencode(q), timeout=300))
-        rows += page
-        if len(page) < PAGE:
-            break
-    path.write_bytes(gzip.compress(json.dumps(rows).encode()))
-    return rows
+    """Every row of a SoQL query, paged and counted (D-202); cached by name."""
+    return socrata.cached_rows(
+        BASE, dataset, params, cache="nyc", name=name, label=f"NYC Open Data {dataset}", page=PAGE
+    )
 
 
 def current_version() -> str:
     """The PLUTO release the portal serves (e.g. "26v2")."""
     url = BASE + PLUTO + ".json?" + urllib.parse.urlencode({"$select": "version", "$limit": "1"})
-    return json.loads(get(url))[0]["version"]
+    return http.get_json(url, label=f"NYC Open Data {PLUTO}")[0]["version"]
 
 
 def _box(bounds: tuple[float, float, float, float]) -> str:

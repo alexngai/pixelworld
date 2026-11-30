@@ -7,6 +7,7 @@ import json
 import numpy as np
 import pytest
 import shapely
+from fake_services import FakeSocrata
 from rasterio.warp import transform as transform_points
 
 from pixelworld_pipeline import facts, plugins
@@ -158,23 +159,19 @@ def test_facts_are_found_by_point_in_footprint(offline):
         pluto.PlutoFacts(REGION, {"year": 2024})
 
 
-def test_downloads_are_cached_by_name_with_a_box_query(tmp_path, monkeypatch):
-    pages = [[{"bin": str(i)} for i in range(3)]]
-    urls = []
-
-    def fake_get(url, timeout=120):
-        urls.append(url)
-        return json.dumps(pages.pop(0)).encode()
-
+def test_downloads_are_counted_and_cached_by_name_with_a_box_query(tmp_path, monkeypatch):
+    server = FakeSocrata(3, key="bin")
     monkeypatch.setattr(http, "CACHE_ROOT", tmp_path)
-    monkeypatch.setattr(pluto, "get", fake_get)
+    monkeypatch.setattr(http, "get", server)
     bounds = (-74.02, 40.69, -73.97, 40.729)
     rows = pluto.footprints(bounds, "26v2")
-    assert len(rows) == 3 and len(urls) == 1
-    assert "within_box%28the_geom%2C+40.729%2C+-74.02%2C+40.69%2C+-73.97%29" in urls[0]
+    box = "within_box(the_geom, 40.729, -74.02, 40.69, -73.97)"
+    assert len(rows) == 3 and len(server.pages()) == 1
+    assert server.pages()[0]["$where"] == box and server.counts()[0]["$where"] == box
     cached = tmp_path / "nyc" / "footprints--74.0200_40.6900_-73.9700_40.7290-26v2.json.gz"
     assert json.loads(gzip.decompress(cached.read_bytes())) == rows
-    assert pluto.footprints(bounds, "26v2") == rows and len(urls) == 1
+    asked = len(server.requests)
+    assert pluto.footprints(bounds, "26v2") == rows and len(server.requests) == asked
 
 
 def test_the_facts_source_is_built_in():

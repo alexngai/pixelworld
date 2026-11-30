@@ -18,8 +18,9 @@ Options:
 Facts are looked up by point in APUR footprint. A footprint finds its BD TOPO
 building by its representative point, and its quartier by its centroid.
 APUR's layers are read through its ArcGIS REST service, BD TOPO through the
-Géoplateforme's WFS, both limited to the region's box, paged, and cached in
-the shared download cache under paris/.
+Géoplateforme's WFS, both limited to the region's box, paged, checked against
+the server's own count (D-202), and cached in the shared download cache under
+paris/.
 
 Licences (checked 2026-11-10, second-region.md §8): APUR's layers are under
 the ODbL; BD TOPO under the Licence Ouverte / Open Licence 2.0 (Etalab),
@@ -30,7 +31,6 @@ from __future__ import annotations
 
 import gzip
 import json
-import urllib.parse
 from datetime import UTC, datetime
 from typing import Any
 
@@ -40,7 +40,8 @@ from rasterio.warp import transform as transform_points
 
 from pixelworld_pipeline.facts import FactsSource
 from pixelworld_pipeline.schema import Key, Str
-from pixelworld_pipeline.sources.http import cache_dir, get
+from pixelworld_pipeline.sources import arcgis, http, wfs
+from pixelworld_pipeline.sources.http import cache_dir
 
 APUR = "https://carto2.apur.org/apur/rest/services/OPENDATA/"
 EMPRISE = "EMPRISE_BATIE_PARIS/MapServer/0"
@@ -48,8 +49,8 @@ QUARTIER = "QUARTIER/MapServer/0"
 EMPRISE_ITEM = "85fa0a4303744ad4ab6e2a89882b5fca"  # the layer's ArcGIS Online item
 WFS = "https://data.geopf.fr/wfs/ows?"
 BDTOPO = "BDTOPO_V3:batiment"
-APUR_PAGE = 2000  # the service's maxRecordCount is 3000
-WFS_PAGE = 5000  # the Géoplateforme's CountDefault
+APUR_PAGE = 2000  # asked a page, under the layer's maxRecordCount (3000 in 2026)
+WFS_PAGE = 5000  # asked a page: the Géoplateforme's CountDefault
 # the box's margin (degrees): footprints that cross it
 PAD_DEG = 0.002
 
@@ -135,24 +136,9 @@ def _cached(name: str, fetch) -> list[dict]:
 
 
 def _arcgis(layer: str, params: dict[str, str]) -> list[dict]:
-    """Every GeoJSON feature of an ArcGIS REST query, paged by OBJECTID."""
-    rows: list[dict] = []
-    while True:
-        q = {
-            **params,
-            "outSR": "4326",
-            "orderByFields": "OBJECTID",
-            "resultOffset": str(len(rows)),
-            "resultRecordCount": str(APUR_PAGE),
-            "f": "geojson",
-        }
-        page = json.loads(get(APUR + layer + "/query?" + urllib.parse.urlencode(q), timeout=300))
-        if "error" in page:
-            raise RuntimeError(f"APUR {layer}: {page['error']}")
-        feats = page.get("features", [])
-        rows += feats
-        if len(feats) < APUR_PAGE:
-            return rows
+    """Every GeoJSON feature of an ArcGIS REST query (lon/lat), in OBJECTID order,
+    as many as the layer counts (D-202)."""
+    return arcgis.query(APUR + layer, params, label=f"APUR {layer}", page_size=APUR_PAGE)
 
 
 def _envelope(bounds) -> dict[str, str]:
@@ -168,7 +154,7 @@ def _envelope(bounds) -> dict[str, str]:
 def current_version() -> str:
     """The date APUR last updated its footprints (e.g. "2026-07-30")."""
     url = f"https://www.arcgis.com/sharing/rest/content/items/{EMPRISE_ITEM}?f=json"
-    ms = json.loads(get(url))["modified"]
+    ms = http.get_json(url, label="ArcGIS Online, APUR's item")["modified"]
     return datetime.fromtimestamp(ms / 1000, UTC).strftime("%Y-%m-%d")
 
 
@@ -189,25 +175,18 @@ def bdtopo(bounds, version: str) -> list[dict]:
     w, s, e, n = bounds
 
     def fetch() -> list[dict]:
-        rows: list[dict] = []
-        while True:
-            q = {
-                "SERVICE": "WFS",
-                "VERSION": "2.0.0",
-                "REQUEST": "GetFeature",
-                "TYPENAMES": BDTOPO,
-                "BBOX": f"{s},{w},{n},{e},urn:ogc:def:crs:EPSG::4326",
-                "SRSNAME": "EPSG:4326",
-                "PROPERTYNAME": BDTOPO_FIELDS,
-                "SORTBY": "cleabs",
-                "COUNT": str(WFS_PAGE),
-                "STARTINDEX": str(len(rows)),
-                "outputFormat": "application/json",
-            }
-            page = json.loads(get(WFS + urllib.parse.urlencode(q), timeout=300))
-            rows += page.get("features", [])
-            if len(page.get("features", [])) < WFS_PAGE:
-                return rows
+        q = {
+            "SERVICE": "WFS",
+            "VERSION": "2.0.0",
+            "REQUEST": "GetFeature",
+            "TYPENAMES": BDTOPO,
+            "BBOX": f"{s},{w},{n},{e},urn:ogc:def:crs:EPSG::4326",
+            "SRSNAME": "EPSG:4326",
+            "PROPERTYNAME": BDTOPO_FIELDS,
+            "SORTBY": "cleabs",
+            "outputFormat": "application/json",
+        }
+        return wfs.features(WFS, q, label="Géoplateforme WFS, BD TOPO", page_size=WFS_PAGE)
 
     return _cached(f"bdtopo-{_box(bounds)}-{version}", fetch)
 

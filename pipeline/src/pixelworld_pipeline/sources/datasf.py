@@ -17,14 +17,13 @@ Options:
   Duplex", …), so `classes:` rules can match codes and their prefixes. The
   definition is kept as `classDefinition`.
 
-Datasets are read through the Socrata API, paged, and cached in the shared
-download cache under datasf/ as gzipped JSON.
+Datasets are read through the Socrata API, paged, checked against the
+portal's own count (D-202), and cached in the shared download cache under
+datasf/ as gzipped JSON.
 """
 
 from __future__ import annotations
 
-import gzip
-import json
 import urllib.parse
 from collections import Counter
 from typing import Any
@@ -35,7 +34,7 @@ from rasterio.warp import transform as transform_points
 
 from pixelworld_pipeline.facts import FactsSource
 from pixelworld_pipeline.schema import AnyValue, Bool, Key
-from pixelworld_pipeline.sources.http import cache_dir, get
+from pixelworld_pipeline.sources import http, socrata
 
 BASE = "https://data.sf.gov/resource/"
 ASSESSOR = "wv5m-vpq2"  # Assessor Historical Secured Property Tax Rolls
@@ -62,21 +61,10 @@ ASSESSOR_COLUMNS = [
 
 
 def _soql(dataset: str, params: dict[str, str], name: str) -> list[dict]:
-    """Every row of a SoQL query, paged; cached by name."""
-    path = cache_dir("datasf") / f"{name}.json.gz"
-    if path.exists():
-        return json.loads(gzip.decompress(path.read_bytes()))
-    rows: list[dict] = []
-    while True:
-        q = {**params, "$limit": str(PAGE), "$offset": str(len(rows)), "$order": ":id"}
-        url = BASE + dataset + ".json?" + urllib.parse.urlencode(q)
-        page = json.loads(get(url, timeout=300))
-        rows += page
-        if len(page) < PAGE:
-            break
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(gzip.compress(json.dumps(rows).encode()))
-    return rows
+    """Every row of a SoQL query, paged and counted (D-202); cached by name."""
+    return socrata.cached_rows(
+        BASE, dataset, params, cache="datasf", name=name, label=f"DataSF {dataset}", page=PAGE
+    )
 
 
 def latest_roll_year() -> str:
@@ -86,7 +74,7 @@ def latest_roll_year() -> str:
         + ".json?"
         + urllib.parse.urlencode({"$select": "max(closed_roll_year) as y"})
     )
-    return json.loads(get(url))[0]["y"]
+    return http.get_json(url, label=f"DataSF {ASSESSOR}")[0]["y"]
 
 
 def assessor_roll(year: str) -> list[dict]:

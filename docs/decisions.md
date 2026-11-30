@@ -208,6 +208,7 @@ Status values:
 | D-199 | Bonus objectives, after Into the Breach: one or two a fight, drawn from its board, each reachable with the block held, paying reputation | Accepted |
 | D-200 | Fixes from the first playtest: rooftop arrivals land, the strike list names what's hit, no block without a fight, a routed fight ends, the pointer picks what's drawn, buildings' heights shown above their ground | Accepted |
 | D-201 | The board made legible: heights on the board, what the rig in hand can't climb, lines of fire, the map showing all of it | Accepted |
+| D-202 | Every record a server counts, or the build stops: shared pagers for ArcGIS, WFS and Socrata that check the server's count; JSON and range reads that check what came back | Accepted |
 
 ---
 
@@ -2868,3 +2869,29 @@ The point is more room for visual interest; both halves are wanted.
   - Where a push or a hoist would carry a unit still shows only for the strike pointed at (D-191).
   - A cell's tooltip can still cover the board near it.
 
+### D-202: Every record a server counts, or the build stops: shared pagers for ArcGIS, WFS and Socrata that check the server's count; JSON and range reads that check what came back (accepted)
+- **Why:** we read GeoLibre's ingestion code (opengeos/GeoLibre, MIT; its methods, nothing imported) beside our sources. Its ArcGIS loop keeps paging past a page the server capped and checks the layer's count; ours stopped at the first short page:
+  - APUR's loop asked 2,000 features a page and stopped at the first page with fewer, and BD TOPO's asked 5,000 (the Géoplateforme's CountDefault) the same way. A server that lowers its limit or caps a page (ArcGIS sets `exceededTransferLimit`; a WFS may send fewer than COUNT) would have left part of a layer, cached under its version and read by every later build.
+  - The Socrata loops (`pluto`, `datasf`, two copies of one function) never compared what they read with the portal's count.
+  - A server that ignores a Range header answers 200 with the whole file, which `HttpRangeFile` would have read as the slice it asked for.
+  - An HTML login page or an OGC exception report where JSON was expected surfaced as a JSON decode error, saying nothing of the server's message.
+- **What:**
+  - **ArcGIS (`sources/arcgis.py`, `query`):** the layer's metadata (object-id field, `maxRecordCount`, `supportsPagination`), then `returnCountOnly` with the query's own filter, then pages by `resultOffset` in object-id order until that many are read. Where the layer doesn't page, or ignores the offset (a page repeats ids), it walks the ids instead: `returnIdsOnly`, then runs by `where <oid> >= a AND <oid> <= b`, a run the server caps halved and asked again. Error envelopes (HTTP 200 with `error`) are FetchErrors with their message and details; transient ones (408, 429, 5xx, "Unable to perform query") are tried twice more first. The object-id field is added to `outFields` where it is missing. APUR's two layers read through it.
+  - **WFS 2.0 (`sources/wfs.py`, `features`):** pages by STARTINDEX until `numberMatched` (or GeoServer's `totalFeatures`) are read, or, where the server gives no count, to an empty page. BD TOPO reads through it.
+  - **Socrata (`sources/socrata.py`):** `count(*)` with the query's `$where`, then pages by `$offset` in `:id` order to it. It replaces the copies in `pluto.py` and `datasf.py`.
+  - **All three** fail with a FetchError unless they read every feature the server counts, each once. A result is cached only once complete, so a failed fetch leaves nothing to read next time. Every paging loop is capped (10,000 requests; Overture's S3 listing at 1,000 pages), so a server that never ends a listing stops the build rather than hangs it.
+  - **HTTP (`sources/http.py`):** `FetchError`. `get_json` parses JSON after any UTF-8 byte-order mark; an HTML page or an XML document is a FetchError naming the source, with an OGC `ExceptionText` where there is one. `get` retries 408 with 429 and 5xx. `get_range` (and so `HttpRangeFile`) fails on a 200 that ignored the range or a short answer.
+  - **Tests:** fake servers (`pipeline/tests/fake_services.py`) that cap pages, lose features, repeat pages and ignore offsets, error and recover; the city tests read through them.
+- **Unchanged:** the queries and their order. Each now adds one count request (and, for ArcGIS, one metadata request), so a complete fetch caches the same rows as before, and caches already made are read as they are.
+- **Rejected:**
+  - Trusting `exceededTransferLimit` alone: it says that more remain, not how many, so a lost page goes unseen, and a WFS has no such flag.
+  - A warning on a shortfall: it would scroll past in a build's log, and the partial layer would be cached.
+- **Not done:**
+  - Caches made before this weren't checked: the build environment couldn't reach APUR, the Géoplateforme or the NYC and SF portals. To check one, move its directory aside (`pipeline/.cache/paris/`, say) and build again; a short layer now stops the build.
+  - Also from the GeoLibre comparison, still to do:
+    - asserting a WFS answer's extent fits the box asked for (an axis-order swap);
+    - re-nesting ArcGIS rings that come back as separate polygons;
+    - generic GeoParquet, GeoPackage and FlatGeobuf feature sources;
+    - neighbourhood polygons from a file for `areas`;
+    - a command that finds a region's building-record datasets;
+    - pinned STAC items, COPC point clouds and WCS terrain.

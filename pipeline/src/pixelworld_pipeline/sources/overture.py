@@ -27,13 +27,15 @@ from .http import CACHE_ROOT, HttpRangeFile, get
 
 BUCKET = "https://overturemaps-us-west-2.s3.amazonaws.com/"
 BBOX_COLS = ("bbox.xmin", "bbox.ymin", "bbox.xmax", "bbox.ymax")
+# a listing of 1,000 keys a page: a loop that runs past this is a bug (D-202)
+MAX_LIST_PAGES = 1000
 
 
 def list_files(prefix: str) -> list[tuple[str, int]]:
     """(key, size) for every object under prefix (handles S3 pagination)."""
     out: list[tuple[str, int]] = []
     token = None
-    while True:
+    for _ in range(MAX_LIST_PAGES):
         url = f"{BUCKET}?list-type=2&prefix={prefix}"
         if token:
             url += "&continuation-token=" + quote(token, safe="")
@@ -45,6 +47,7 @@ def list_files(prefix: str) -> list[tuple[str, int]]:
         if not m:
             return sorted(out)
         token = m.group(1)
+    raise RuntimeError(f"Overture: more than {MAX_LIST_PAGES} pages listing {prefix}; stopped")
 
 
 def _index_file(key: str, size: int) -> dict:

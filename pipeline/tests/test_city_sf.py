@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 import shapely
+from fake_services import FakeSocrata
 from rasterio.warp import transform as transform_points
 
 from pixelworld_pipeline import facts, plugins
@@ -113,20 +114,16 @@ def test_downloads_are_cached_in_the_shared_cache(tmp_path, monkeypatch):
     if not os.environ.get("PIXELWORLD_CACHE"):
         # where they were before the move: pipeline/.cache/datasf
         assert http.CACHE_ROOT == Path(http.__file__).resolve().parents[4] / "pipeline" / ".cache"
-    pages = [[{"block": "1", "lot": str(i)} for i in range(3)]]
-    urls = []
-
-    def fake_get(url, timeout=120):
-        urls.append(url)
-        return json.dumps(pages.pop(0)).encode()
-
+    server = FakeSocrata(3, key="lot")
     monkeypatch.setattr(http, "CACHE_ROOT", tmp_path)
-    monkeypatch.setattr(datasf, "get", fake_get)
+    monkeypatch.setattr(http, "get", server)
     rows = datasf._soql(datasf.ASSESSOR, {"$select": "block,lot"}, "test-rows")
-    assert len(rows) == 3 and len(urls) == 1
+    assert len(rows) == 3 and len(server.pages()) == 1 and len(server.counts()) == 1
     cached = tmp_path / "datasf" / "test-rows.json.gz"
     assert json.loads(gzip.decompress(cached.read_bytes())) == rows
-    assert datasf._soql(datasf.ASSESSOR, {}, "test-rows") == rows and len(urls) == 1
+    asked = len(server.requests)
+    assert datasf._soql(datasf.ASSESSOR, {}, "test-rows") == rows
+    assert len(server.requests) == asked
 
 
 def test_the_facts_source_is_built_in():

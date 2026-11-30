@@ -275,9 +275,10 @@ The group `pixelworld.stages` is reserved for build hooks: code a package runs a
   - Pin what can change: a roll year, a dataset release, a tile index. Take it as an option, so the spec pins it.
   - Make every choice by a stable order (sort keys; break ties the same way every time).
 - **Cache downloads** under `pixelworld_pipeline.sources.http.cache_dir("<name>")`. That is `$PIXELWORLD_CACHE/<name>/` if set, else `pipeline/.cache/<name>/` in a checkout of this repository, else `~/.cache/pixelworld/<name>/` for an installed pipeline. Every checkout and worktree that links the cache then shares them. Name cache files by what they hold (dataset, vintage, columns), and change the name when the query changes, so an old file is never read for a new query.
-- **Fetch politely:** use `pixelworld_pipeline.sources.http.get` (the project's User-Agent, retries with backoff).
+- **Fetch politely:** use `pixelworld_pipeline.sources.http.get` (the project's User-Agent, retries with backoff), and `http.get_json` for JSON, which turns an HTML page or an XML exception report into an error that names your source.
+- **Read everything the server counts:** a server may send fewer records a page than asked for, so a short page is no sign of the end. Page with the shared pagers: `sources/arcgis.py` (ArcGIS REST), `sources/wfs.py` (WFS 2.0) and `sources/socrata.py` (Socrata). They check what they read against the server's own count and fail on less (D-202). Cache a result only once it is complete.
 - **Licences:** only openly licensed data, checked when integrated and recorded in [data-sources.md](data-sources.md). Credit it in `attribution`, which goes into every world that uses the source.
-- **No network in tests:** monkeypatch the fetchers, as `test_city_sf.py` does.
+- **No network in tests:** monkeypatch the fetchers, as `test_city_sf.py` does; `pipeline/tests/fake_services.py` has fake ArcGIS, WFS and Socrata servers that also cap, lose and repeat pages.
 - **Don't write into the package.** Sources return data; the pipeline writes the world package.
 
 ## 8. The Python API

@@ -1,15 +1,20 @@
-"""HTTP helpers: a descriptive User-Agent, retries, range-read file objects,
-and the download cache."""
+"""HTTP helpers: a descriptive User-Agent, retries, JSON that is checked to be
+JSON, range-read file objects that check the server honoured the range, and the
+download cache."""
 
 from __future__ import annotations
 
+import html
 import io
+import json
 import os
+import re
 import ssl
 import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from typing import Any
 
 import certifi
 
@@ -42,14 +47,24 @@ def cache_dir(name: str) -> Path:
     return path
 
 
-def get(
+class FetchError(RuntimeError):
+    """A server's answer that isn't what was asked for: an HTML or XML page where
+    JSON was expected, an error envelope, a range it ignored, or fewer records
+    than it counts for the query (D-202)."""
+
+
+# client errors worth trying again: a request timeout and too many requests (5xx always are)
+RETRY_STATUS = (408, 429)
+
+
+def _fetch(
     url: str,
-    headers: dict[str, str] | None = None,
-    timeout: float = 120,
-    tries: int = 4,
-    data: bytes | None = None,
-) -> bytes:
-    """GET (or POST `data`) with a project User-Agent and exponential backoff on
+    headers: dict[str, str] | None,
+    timeout: float,
+    tries: int,
+    data: bytes | None,
+) -> tuple[int, bytes]:
+    """(status, body) of a GET (or a POST of `data`), with exponential backoff on
     transient errors."""
     h = {"User-Agent": USER_AGENT, **(headers or {})}
     delay = 2.0
@@ -60,16 +75,80 @@ def get(
                 timeout=timeout,
                 context=SSL_CONTEXT,
             ) as r:
-                return r.read()
+                return r.status, r.read()
         except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
             code = getattr(e, "code", None)
-            if code is not None and code < 500 and code != 429:
+            if code is not None and code < 500 and code not in RETRY_STATUS:
                 raise
             if attempt == tries - 1:
                 raise
             time.sleep(delay)
             delay *= 2
     raise RuntimeError("unreachable")
+
+
+def get(
+    url: str,
+    headers: dict[str, str] | None = None,
+    timeout: float = 120,
+    tries: int = 4,
+    data: bytes | None = None,
+) -> bytes:
+    """GET (or POST `data`) with a project User-Agent and exponential backoff on
+    transient errors."""
+    return _fetch(url, headers, timeout, tries, data)[1]
+
+
+def get_json(
+    url: str,
+    *,
+    label: str,
+    headers: dict[str, str] | None = None,
+    timeout: float = 120,
+    tries: int = 4,
+    data: bytes | None = None,
+) -> Any:
+    """`get`, parsed as JSON. An HTML page (a portal's error or login page) or an
+    XML document (an OGC exception report) where JSON was expected is a
+    FetchError naming `label`, with the server's own message where it gives one."""
+    return parse_json(get(url, headers, timeout, tries, data), url=url, label=label)
+
+
+_OGC_EXCEPTION = re.compile(r"<(?:\w+:)?(?:ExceptionText|ServiceException)\b[^>]*>(.*?)</", re.S)
+
+
+def parse_json(body: bytes, *, url: str, label: str) -> Any:
+    """A body parsed as JSON (after any UTF-8 byte-order mark, which json refuses),
+    or a FetchError that says what came instead."""
+    body = body.removeprefix(b"\xef\xbb\xbf")
+    head = body[:512].lstrip().lower()
+    if head.startswith(b"<"):
+        if head.startswith((b"<!doctype html", b"<html")) or b"<html" in head[:200]:
+            raise FetchError(f"{label}: the server answered with an HTML page, not JSON ({url})")
+        m = _OGC_EXCEPTION.search(body.decode("utf-8", "replace"))
+        what = html.unescape(" ".join(m.group(1).split())) if m else "an XML document"
+        raise FetchError(f"{label}: the server answered with XML, not JSON: {what} ({url})")
+    try:
+        return json.loads(body)
+    except ValueError as e:
+        raise FetchError(f"{label}: the answer isn't JSON ({e}): {body[:120]!r} ({url})") from None
+
+
+def get_range(url: str, start: int, length: int, timeout: float = 120, tries: int = 4) -> bytes:
+    """`length` bytes of a file from `start`, by an HTTP range request. A server
+    that ignores the range answers 200 with the whole file, which would read as
+    the slice asked for; that, and a short answer, are FetchErrors (D-202)."""
+    end = start + length - 1
+    status, body = _fetch(url, {"Range": f"bytes={start}-{end}"}, timeout, tries, None)
+    whole = status == 200 and start == 0 and len(body) == length
+    if status != 206 and not whole:
+        raise FetchError(
+            f"{url}: asked for bytes {start}-{end} and got HTTP {status} with {len(body)} "
+            "bytes: the server ignored the range"
+        )
+    if len(body) != length:
+        raise FetchError(f"{url}: asked for bytes {start}-{end} and got {len(body)} bytes")
+    return body
 
 
 class HttpRangeFile(io.RawIOBase):
@@ -105,7 +184,7 @@ class HttpRangeFile(io.RawIOBase):
         n = min(n, self.size - self.pos)
         if n <= 0:
             return b""
-        data = get(self.url, {"Range": f"bytes={self.pos}-{self.pos + n - 1}"})
+        data = get_range(self.url, self.pos, n)
         self.pos += len(data)
         self.bytes_fetched += len(data)
         return data
