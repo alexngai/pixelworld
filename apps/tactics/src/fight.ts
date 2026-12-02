@@ -143,6 +143,8 @@ export interface FightOutcome {
   feats: Feats;
   /** Every invader that landed down at the end. */
   routed: boolean;
+  /** A boss led it (D-211). */
+  boss: boolean;
   roundsHeld: number;
   rounds: number;
   invadersDown: number;
@@ -1374,7 +1376,7 @@ export class Fight {
       if (shown.hp[u]! <= 0) continue;
       keep.add(id);
       const n = order.get(u);
-      this.label(id, shown.pos[u]!, `${n ? `<b class="order">${n}</b>` : ""}${pips(shown.hp[u]!, this.maxHp(u))}`, teamOf(shown, u) === SQUAD ? (this.acted.has(u) ? "rig done" : "rig") : u === this.striking ? "invader striking" : "invader");
+      this.label(id, shown.pos[u]!, `${FIGHTERS[shown.roster[u]!].boss ? `<b class="crown" title="a boss">♛</b>` : ""}${n ? `<b class="order">${n}</b>` : ""}${pips(shown.hp[u]!, this.maxHp(u))}`, teamOf(shown, u) === SQUAD ? (this.acted.has(u) ? "rig done" : "rig") : u === this.striking ? "invader striking" : "invader");
     }
     arriving(shown).forEach(({ at }, i) => {
       keep.add(`arrive-${i}`);
@@ -1540,6 +1542,7 @@ export class Fight {
                   <dt>Hazards</dt><dd><b>Red stripes</b> mark invader strikes · <b>Water</b> drowns walkers · <b>Chasms</b> (dark rooftop gaps) drop walkers · <b>Fire</b> burns units &amp; spreads on grass/trees · <b>Tall towers</b> topple when destroyed, crushing cells in line.</dd>
                   <dt>Evacuate</dt><dd>Empties an adjacent building <b>after invaders strike</b> at round's end — safe from casualties in later rounds.</dd>
                   <dt>Arrivals</dt><dd><b>▼</b> beacons land at round's end. Anyone standing on one blocks it (and takes 1 damage): a rig, or an invader you hoist there.</dd>
+                  <dt>Bosses</dt><dd><b>♛</b> A city's finale is led by its boss: hard to bring down, too heavy to hoist, and neither drowned nor hurt by a fall. Push it off its target, or block it.</dd>
                   <dt>Tricks</dt><dd>A <b>shot</b> flies over a building no taller than where it's fired from: from a roof, over the roofs. A <b>charge</b> drives over roofs of one height as over the street. <b>Melee</b> reaches about ${Math.round(this.c.arena.reach * this.c.arena.metersPerStep)} m up or down; beyond that it hits nothing.</dd>
                 </dl>
                 <button data-act="help">Close <kbd>?</kbd></button>
@@ -2414,6 +2417,7 @@ export class Fight {
       rigsLost: this.c.roster.flatMap((_, u) => (teamOf(this.c, u) === SQUAD && this.start.hp[u]! > 0 && this.c.hp[u]! <= 0 ? [u] : [])),
       feats: { ...this.feats },
       routed: !this.c.roster.some((_, u) => teamOf(this.c, u) === INVADERS && this.c.hp[u]! > 0),
+      boss: this.start.roster.some((k) => FIGHTERS[k].boss),
       bonuses: (this.puzzle.objectives ?? []).map((ob) => ({ text: objectiveText(ob, this.start), met: objectiveMet(ob, this.start, this.c) })),
       lost: o.lost,
       atStake: people,
@@ -2456,7 +2460,7 @@ export function weaponWhat(w: Weapon): string {
   const where = w.range ? `${w.range[0]}–${w.range[1]} cells, over what's between` : w.kind === "shot" ? "first thing in line" : w.kind === "charge" ? "drives into the first unit in line" : "next cell";
   // a lob's push is round where it lands, not the cell hit (`strike`)
   const push = !w.push ? "" : w.kind === "lob" ? ", pushes the 4 cells round where it lands outward (not the cell hit)" : ", pushes";
-  return `${w.damage ? `${w.damage} damage` : "no damage"}, ${where}${push}${w.ignites ? ", sets alight" : ""}${w.douses ? ", douses" : ""}`;
+  return `${w.damage ? `${w.damage} damage` : "no damage"}, ${where}${push}${w.pull ? ", pulls it a cell toward you" : ""}${w.ignites ? ", sets alight" : ""}${w.douses ? ", douses" : ""}`;
 }
 
 /** What a weapon does, in a few marks for its card: damage, a push, where it reaches. */
@@ -2464,7 +2468,7 @@ export function weaponShort(w: Weapon): string {
   if (w.kind === "hoist") return "lift ⤴ 2";
   if (w.kind === "evacuate") return "empty a building";
   const where = w.range ? `${w.range[0]}–${w.range[1]}` : w.kind === "shot" ? "line" : w.kind === "charge" ? "charge" : "1";
-  return [w.damage ? Array(w.damage).fill("■").join("\u2009") : "0", w.push ? (w.kind === "lob" ? "push round" : "push") : "", `↦ ${where}`, w.ignites ? "fire" : "", w.douses ? "water" : ""].filter(Boolean).join(" · ");
+  return [w.damage ? Array(w.damage).fill("■").join("\u2009") : "0", w.push ? (w.kind === "lob" ? "push round" : "push") : "", w.pull ? "pull" : "", `↦ ${where}`, w.ignites ? "fire" : "", w.douses ? "water" : ""].filter(Boolean).join(" · ");
 }
 
 /** What a strike's log does, in short, for the strike list: each unit hurt, knocked or downed, each building hit and the people lost. */

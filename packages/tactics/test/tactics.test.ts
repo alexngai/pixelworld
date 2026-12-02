@@ -1,7 +1,7 @@
 import type { WorldQuery } from "@pixelworlds/engine";
 import { CELL_WALL, type Board } from "@pixelworlds/engine/boards";
 import { describe, expect, it } from "vitest";
-import { BoardOverlay, FX_KINDS, UNIT_KINDS, entityModel, fxBoxes, objectInfo, rampsFor, unitBoxes } from "../src/index";
+import { BoardOverlay, FIGHTERS, FX_KINDS, UNIT_KINDS, entityModel, fxBoxes, objectInfo, rampsFor, unitBoxes } from "../src/index";
 
 /** The tactics kit (D-149): building facts, models and the overlay's boxes. */
 
@@ -56,7 +56,8 @@ describe("unit and effect models", () => {
       for (const b of boxes) expect(b.x1 > b.x0 && b.y1 > b.y0 && b.z1 > b.z0, kind).toBe(true);
       const span = Math.max(...boxes.map((b) => b.x1)) - Math.min(...boxes.map((b) => b.x0));
       expect(span, kind).toBeGreaterThan(0.5);
-      expect(span, kind).toBeLessThan(1.6);
+      // a boss (D-211) stands over more than its cell
+      expect(span, kind).toBeLessThan(kind in FIGHTERS && FIGHTERS[kind as keyof typeof FIGHTERS].boss ? 2.4 : 1.6);
       const half = unitBoxes(kind, ramps, { scale: 0.5, renderScale: 2 });
       expect(half[0]!.x0).toBeCloseTo(boxes[0]!.x0, 9);
     }

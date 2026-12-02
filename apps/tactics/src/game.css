@@ -1108,3 +1108,8 @@ kbd {
 .lost-pilot {
   color: var(--enemy);
 }
+/* a boss's crown over its hit points (D-211) */
+.label .crown {
+  margin-right: 2px;
+  color: var(--warn);
+}

@@ -6,7 +6,7 @@ import { cityPlugin as sanFrancisco } from "@pixelworlds/city-sf";
 import { cityPlugin as tokyo } from "@pixelworlds/city-tokyo";
 import { STEEP_PROJECTION, cameraController, createWorldView, yawProjection, type WorldView } from "@pixelworlds/engine";
 import { Boards, boardBounds, dominantAngle, toWorld, type Board, type BoardSpec } from "@pixelworlds/engine/boards";
-import { FIGHTERS, FightRun, OVERRUN, SQUAD, noFeats, type Grade, SQUADS, arenaFromBoard, atStake, fallen, objectiveMet, objectiveText, trustCost, cloneCombat, rooftop, teamOf, toWire, fromWire, type Combat, type FighterKind, type Loadout, type Puzzle, type Squad, type Threat } from "@pixelworlds/tactics";
+import { FIGHTERS, FRONT, FightRun, OVERRUN, SQUAD, noFeats, type Grade, SQUADS, arenaFromBoard, atStake, fallen, objectiveMet, objectiveText, trustCost, cloneCombat, rooftop, teamOf, toWire, fromWire, type Combat, type FighterKind, type Loadout, type Puzzle, type Squad, type Threat } from "@pixelworlds/tactics";
 import { Brain } from "./brain";
 import { loadRoutes } from "@pixelworlds/sim";
 import { Ahead } from "./ahead";
@@ -213,7 +213,32 @@ async function openCity(city: City): Promise<WorldView> {
  * over a fifth loses the block), so mistakes cost more late in a run; measured on the surveyed boards, it moves those waves and
  * not the first two, where it only made fights slower to make.
  */
-function waveSpec(wave: number, p: Pressed = pressed(DIFFICULTIES.standard, [])): { invaderPool: readonly FighterKind[]; invaders?: number; target: number; greedyLoss?: readonly [number, number] } {
+/** A city's own invader (in its pool from the second wave) and its boss (leading its last wave's blocks), D-211. */
+const THEMES: Record<string, { invader: FighterKind; boss: FighterKind }> = {
+  "nyc-walk": { invader: "burrower", boss: "titan" },
+  "sf-walk": { invader: "sniper", boss: "fogbank" },
+  "paris-walk": { invader: "shover", boss: "gargoyle" },
+  "kyoto-walk": { invader: "ember", boss: "oni" },
+  "hongkong-walk": { invader: "leaper", boss: "typhoon" },
+  "tokyo-walk": { invader: "swarmer", boss: "kaiju" },
+};
+type Theme = (typeof THEMES)[string];
+
+function waveSpec(
+  wave: number,
+  p: Pressed = pressed(DIFFICULTIES.standard, []),
+  theme?: Theme,
+): { invaderPool: readonly FighterKind[]; invaders?: number | FighterKind[]; target: number; greedyLoss?: readonly [number, number] } {
+  const base = waveBase(wave, p);
+  if (!theme) return base;
+  // the city's own from the second wave; its boss at the head of the last wave's blocks (the third's too, under Warlord)
+  const invaderPool = wave >= 2 ? [...base.invaderPool, theme.invader] : base.invaderPool;
+  if (wave < FRONT.waves && !(wave === FRONT.waves - 1 && p.bossWave3)) return { ...base, invaderPool };
+  const pick = () => invaderPool[Math.floor(Math.random() * invaderPool.length)]!;
+  return { ...base, invaderPool, invaders: [theme.boss, ...Array.from({ length: 2 + p.invaders }, pick)] };
+}
+
+function waveBase(wave: number, p: Pressed): { invaderPool: readonly FighterKind[]; invaders?: number; target: number; greedyLoss?: readonly [number, number] } {
   const ramp = p.level.ramp[wave];
   const loss = ramp ? { greedyLoss: ramp } : {};
   // pressures (D-211): an invader more (on the generator's 2–3, three), mortars from the first wave
@@ -248,6 +273,7 @@ async function fightOn(
   wave = 1,
   rounds = ROUNDS,
   p: Pressed = pressed(DIFFICULTIES.standard, []),
+  theme?: Theme,
 ): Promise<{ board: Board; puzzle: Puzzle } | null> {
   const mpc = view.world.manifest.scale.metersPerCell;
   const board = await boards.add(await boardSpec(view, block));
@@ -255,7 +281,7 @@ async function fightOn(
   const flat = arenaFromBoard(board, view.query, view.world.manifest.surfaces, { metersPerCell: mpc });
   const arena = block.floor === undefined ? flat : rooftop(flat, block.floor);
   // a player's first fight (shorter) is gentler too: two invaders, no flyers (their fires downed rigs unwarned), a lower target
-  const w = rounds < ROUNDS ? { ...waveSpec(wave, p), invaderPool: ["crawler", "brute"] as FighterKind[], invaders: 2, target: 9 } : waveSpec(wave, p);
+  const w = rounds < ROUNDS ? { ...waveSpec(wave, p), invaderPool: ["crawler", "brute"] as FighterKind[], invaders: 2, target: 9 } : waveSpec(wave, p, theme);
   // a shorter fight (the first a player fights) has one arrival, after its first round
   const puzzle = await brain.generate(arena, { seed, timeMs, attempts: 400, rounds, arrivals: rounds < ROUNDS ? [1] : ARRIVALS.map((n) => n + p.arrivals), squad, objectives: 2, ...w }, progress);
   if (puzzle) return { board, puzzle };
@@ -325,6 +351,7 @@ function pickUp(k: SavedFight, minor: number): { puzzle: Fightable; resume: { ru
         rigsLost: c.roster.flatMap((_, u) => (teamOf(c, u) === SQUAD && start.hp[u]! > 0 && c.hp[u]! <= 0 ? [u] : [])),
         feats: noFeats(),
         routed: !c.roster.some((_, u) => teamOf(c, u) !== SQUAD && c.hp[u]! > 0),
+        boss: start.roster.some((k) => FIGHTERS[k].boss),
         razed: fallen(start, c).flatMap((s) => (c.arena.structures[s]!.object >= 0 ? [c.arena.structures[s]!.object] : [])),
         turns: k.turns,
       };
@@ -529,7 +556,8 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
     cold = false;
     // a player's first fight (nothing held yet, the first wave, alone) is a short one: two rounds to learn the rules in
     const first = !!campaign && !campaign.room && campaign.front.wave === 1 && profile.blocksHeld === 0 && profile.operationsHeld === 0;
-    return fightOn(view, boards, maker, site, loadouts(run), seed++, timeMs, progress, campaign?.front.wave ?? 2, first ? FIRST_ROUNDS : ROUNDS, pr);
+    // a board's link may name its wave (`&wave=4`: its boss), else the second's
+    return fightOn(view, boards, maker, site, loadouts(run), seed++, timeMs, progress, campaign?.front.wave ?? (Number(params.get("wave")) || 2), first ? FIRST_ROUNDS : ROUNDS, pr, THEMES[city.world]);
   };
   // the wave's open blocks made ahead while the squad isn't fighting (D-185): looking over the city, or at the depot
   let fighting = false;
@@ -563,7 +591,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
     const landing = c.schedule.reduce((n, r) => n + r.length, 0);
     return [
       `${people >= 1000 ? `${(people / 1000).toFixed(1)}k` : people} people`,
-      [...kinds].map(([k, n]) => `${FIGHTERS[k].name}${n > 1 ? ` ×${n}` : ""}`).join(", "),
+      [...kinds].map(([k, n]) => `${FIGHTERS[k].boss ? "♛ " : ""}${FIGHTERS[k].name}${n > 1 ? ` ×${n}` : ""}`).join(", "),
       landing ? `▼${landing} more` : "",
     ]
       .filter(Boolean)

@@ -4,6 +4,7 @@ import { Boards, type Board } from "@pixelworlds/engine/boards";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   A_BURNS,
+  FIGHTERS,
   A_WATER,
   act,
   arenaFromBoard,
@@ -628,4 +629,24 @@ describe("on a real city's board (D-150, D-151)", () => {
     expect(outcome(p!.combat, playOut(d)).perfect).toBe(true);
     expect(greedyTurn(p!.combat).outcome.perfect).toBe(false);
   }, 60_000);
+});
+
+describe("pulls and bosses (D-211)", () => {
+  const harpoon = loadoutOf("pumper", [{ id: "harpoon", ups: [] }]).arms;
+  it("a harpoon strikes the first thing on its line and drags it a cell back toward the rig: off a ledge into the water", () => {
+    const a = arena(["...~."]);
+    const c = newCombat(a, [{ kind: "pumper", at: cell(a, 2, 0), arms: harpoon }, { kind: "crawler", at: cell(a, 4, 0) }]);
+    strike(c, 0, S(EAST));
+    expect([c.hp[1], c.pos[1]]).toEqual([0, cell(a, 3, 0)]); // 1 from the harpoon, then drowned
+  });
+
+  it("a boss is pushed but not drowned, and isn't offered to a hoist", () => {
+    const a = arena(["..~."]);
+    const c = newCombat(a, units(a, [["pumper", 0, 0], ["titan", 1, 0]]));
+    strike(c, 0, S(EAST));
+    expect([c.hp[1], c.pos[1]]).toEqual([FIGHTERS.titan.hp - 1, cell(a, 2, 0)]);
+    const b = arena(["...."]);
+    const d = newCombat(b, units(b, [["crane", 0, 0], ["titan", 1, 0]]));
+    expect(strikesOf(d, 0).some((s) => s.weapon === HOIST)).toBe(false);
+  });
 });

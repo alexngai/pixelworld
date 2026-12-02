@@ -57,6 +57,8 @@ export interface Weapon {
   ignites?: boolean;
   /** Puts out fire on the cell it strikes. */
   douses?: boolean;
+  /** A shot or a melee blow that draws what it strikes a cell back toward the striker (a harpoon, D-211). */
+  pull?: boolean;
 }
 
 export interface Fighter {
@@ -76,7 +78,29 @@ export interface Fighter {
   weapons: Weapon[];
 }
 
-export type FighterKind = "wrecker" | "pumper" | "crane" | "dozer" | "ladder" | "crawler" | "brute" | "flyer" | "mortar";
+export type FighterKind =
+  | "wrecker"
+  | "pumper"
+  | "crane"
+  | "dozer"
+  | "ladder"
+  | "crawler"
+  | "brute"
+  | "flyer"
+  | "mortar"
+  // a city's own invaders (D-211), and its bosses
+  | "burrower"
+  | "sniper"
+  | "shover"
+  | "ember"
+  | "leaper"
+  | "swarmer"
+  | "titan"
+  | "fogbank"
+  | "gargoyle"
+  | "oni"
+  | "typhoon"
+  | "kaiju";
 
 /** A squad unit as a loadout gives it (D-172): its kind and its weapons (a preset squad's, and what the run bought and powered). */
 export interface Loadout {
@@ -107,6 +131,21 @@ export const FIGHTERS: Readonly<Record<FighterKind, Fighter>> = {
   brute: { name: "Brute", team: INVADERS, hp: 4, move: 2, climb: 4, weapons: [{ name: "slam", kind: "melee", damage: 2, push: true }] },
   flyer: { name: "Flyer", team: INVADERS, hp: 2, move: 4, climb: Infinity, flying: true, weapons: [{ name: "spit", kind: "shot", damage: 1, push: false, ignites: true }] },
   mortar: { name: "Mortar", team: INVADERS, hp: 3, move: 2, climb: 6, weapons: [{ name: "shell", kind: "lob", damage: 1, push: true, range: [2, 3] }] },
+  // a city's own (D-211): New York's tunnels under the streets, San Francisco's long sightlines, Paris's walls, Kyoto's wood,
+  // Hong Kong's roofs, Tokyo's crowds
+  burrower: { name: "Burrower", team: INVADERS, hp: 3, move: 3, climb: Infinity, flying: true, weapons: [{ name: "gnaw", kind: "melee", damage: 2, push: false }] },
+  sniper: { name: "Sniper", team: INVADERS, hp: 2, move: 2, climb: 6, weapons: [{ name: "needle", kind: "shot", damage: 2, push: false }] },
+  shover: { name: "Shover", team: INVADERS, hp: 3, move: 3, climb: Infinity, weapons: [{ name: "shove", kind: "melee", damage: 1, push: true }] },
+  ember: { name: "Ember", team: INVADERS, hp: 2, move: 3, climb: 6, weapons: [{ name: "firebomb", kind: "lob", damage: 1, push: false, ignites: true, range: [2, 3] }] },
+  leaper: { name: "Leaper", team: INVADERS, leaps: true, hp: 3, move: 3, climb: Infinity, weapons: [{ name: "pounce", kind: "melee", damage: 2, push: true }] },
+  swarmer: { name: "Swarmer", team: INVADERS, hp: 1, move: 4, climb: 6, weapons: [{ name: "nip", kind: "melee", damage: 1, push: false }] },
+  // the bosses (D-211): a city's finale's, heavy (not hoisted, drowned or hurt by falls) and hard to bring down
+  titan: { name: "Gridlock", team: INVADERS, boss: true, hp: 6, move: 2, climb: 6, weapons: [{ name: "stomp", kind: "melee", damage: 3, push: true }] },
+  fogbank: { name: "Fogbank", team: INVADERS, boss: true, hp: 6, move: 2, climb: 6, weapons: [{ name: "squall", kind: "lob", damage: 2, push: true, range: [2, 3] }] },
+  gargoyle: { name: "Gargoyle", team: INVADERS, boss: true, hp: 6, move: 3, climb: Infinity, flying: true, weapons: [{ name: "screech", kind: "shot", damage: 2, push: true }] },
+  oni: { name: "Oni", team: INVADERS, boss: true, hp: 6, move: 2, climb: 15, weapons: [{ name: "club", kind: "melee", damage: 2, push: true, ignites: true }] },
+  typhoon: { name: "Typhoon", team: INVADERS, boss: true, hp: 6, move: 3, climb: Infinity, flying: true, weapons: [{ name: "gale", kind: "shot", damage: 2, push: true }] },
+  kaiju: { name: "Kaiju", team: INVADERS, boss: true, hp: 7, move: 2, climb: 15, weapons: [{ name: "crush", kind: "melee", damage: 3, push: true }] },
 };
 
 /** How far a hoist sets a unit down from the crane (cells, along the streets). */
@@ -650,7 +689,7 @@ export function strikesOf(c: Combat, u: number): Strike[] {
       const t = step(c.arena, from, dir);
       if (t < 0) continue;
       if (w.kind === "hoist") {
-        if (c.occ[t]! >= 0) for (const to of hoistCells(c, from)) out.push({ weapon, dir, range: 1, to });
+        if (c.occ[t]! >= 0 && !FIGHTERS[c.roster[c.occ[t]!]!].boss) for (const to of hoistCells(c, from)) out.push({ weapon, dir, range: 1, to });
       } else if (w.kind !== "evacuate" || (structureAt(c, t) >= 0 && !c.evacuated[structureAt(c, t)] && !c.evacuating[structureAt(c, t)])) {
         out.push({ weapon, dir, range: 1 });
       }
@@ -725,7 +764,7 @@ function hurt(c: Combat, u: number, amount: number, log: Log, drowned = false): 
 /** A unit drops from one height to a lower one: a point of damage each `fall` steps (fliers glide down). */
 function drop(c: Combat, u: number, from: number, to: number, log: Log): void {
   const d = from - to;
-  if (FIGHTERS[c.roster[u]!].flying) return;
+  if (FIGHTERS[c.roster[u]!].flying || FIGHTERS[c.roster[u]!].boss) return;
   if (chasmAt(c, c.pos[u]!)) {
     // into the chasm: lost, as drowned
     log?.push({ t: "fall", unit: u, drop: d });
@@ -798,7 +837,7 @@ function push(c: Combat, k: number, dir: number, log: Log): void {
   c.pos[u] = to;
   log?.push({ t: "push", unit: u, from: k, to });
   if (flying) return;
-  if (a.flags[to]! & A_WATER && structureAt(c, to) < 0) return hurt(c, u, c.hp[u]!, log, true);
+  if (a.flags[to]! & A_WATER && structureAt(c, to) < 0 && !FIGHTERS[c.roster[u]!].boss) return hurt(c, u, c.hp[u]!, log, true);
   drop(c, u, from, onto, log);
   if (isBurning(c, to)) hurt(c, u, 1, log);
 }
@@ -825,7 +864,7 @@ export function strike(c: Combat, u: number, s: Strike, log?: Log): void {
   if (w.kind === "hoist") {
     const v = c.occ[k]!;
     const to = s.to ?? -1;
-    if (v < 0 || to < 0 || c.occ[to]! >= 0) return;
+    if (v < 0 || to < 0 || c.occ[to]! >= 0 || FIGHTERS[c.roster[v]!].boss) return;
     c.occ[k] = -1;
     c.occ[to] = v;
     c.pos[v] = to;
@@ -845,6 +884,7 @@ export function strike(c: Combat, u: number, s: Strike, log?: Log): void {
     const above = w.damage > 0 && (standAt(c, from) - standAt(c, k)) * a.metersPerStep >= HIGH_GROUND_M;
     hurt(c, v, w.damage + (above ? 1 : 0), log);
     if (w.kind !== "lob" && w.push && c.hp[v]! > 0) push(c, k, s.dir, log);
+    else if (w.pull && c.hp[v]! > 0) push(c, k, (s.dir + 2) % 4, log);
   } else if (sid >= 0 && w.damage > 0) hurtStructure(c, sid, w.damage, s.dir, k, log);
   if (w.kind === "lob" && w.push)
     for (let d = 0; d < 4; d++) {
