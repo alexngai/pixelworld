@@ -145,6 +145,7 @@ export async function pluginsKey(descriptors: PluginDescriptor[], fetchFn: Fetch
   const registered = listGenerators();
   const ids = await Promise.all(
     descriptors.map(async (d) => {
+      if (d.codeHash) return `${d.version ? `${d.name}@${d.version}` : d.name}#${d.codeHash}`;
       const generators = registered
         .filter((g) => g.source === d.name)
         .map((g) => `${g.name}=${getGenerator(g.name).toString()}`)

@@ -4,7 +4,7 @@ import { stylePack } from "@pixelworlds/game/src/styles";
 import { quickRoom } from "@pixelworlds/multiplayer";
 import { startDogfight } from "./client";
 import { DOGFIGHT_LOBBY, DOGFIGHT_START, DOGFIGHT_WORLD } from "./rules";
-import { resolveWorldUrl } from "../../../site/src/worlds";
+import { resolveTileSource, resolveWorldUrl } from "../../../site/src/worlds";
 
 /**
  * The dogfight demo's page (D-114): the example game in the air over the
@@ -27,6 +27,7 @@ async function main() {
     hud: document.getElementById("ui"),
     fly: true,
     startTiles: false, // none baked for this demo
+    tiles: resolveTileSource(),
   });
   window.addEventListener("keydown", (e) => game.keyDown(e));
   window.addEventListener("keyup", (e) => game.keyUp(e));

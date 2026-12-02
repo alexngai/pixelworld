@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { contentTypeFor, indexWorld, publishWorld, signS3Request, syncWorld } from "./fixtures.mjs";
-import { resolveStartTiles, resolveWorldUrl, worldIdFromUrl, WORLDS_LOCK } from "../apps/site/src/worlds.ts";
+import { resolveStartTiles, resolveTileSource, resolveWorldUrl, worldIdFromUrl, WORLDS_LOCK } from "../apps/site/src/worlds.ts";
 
 const temps = [];
 function tempDir() {
@@ -194,10 +194,12 @@ describe("world URL resolution", () => {
     expect(worldIdFromUrl("http://127.0.0.1:8000/")).toBeNull();
   });
 
-  it("resolves start-tiles to the site origin when world data comes from R2", () => {
+  it("resolves remote tile source and disables redundant local start-tiles for locked R2 worlds", () => {
+    expect(resolveTileSource({ remote: false })).toBeUndefined();
+    expect(resolveTileSource({ remote: true })).toBe(`${WORLDS_LOCK.origin}/_tiles/`);
     expect(resolveStartTiles("/sf-walk/", false, { remote: true })).toBe(false);
     expect(resolveStartTiles("/sf-walk/", true, { remote: false })).toBe(true);
-    expect(resolveStartTiles("/sf-walk/", true, { remote: true })).toBe("/sf-walk/start-tiles.bin");
+    expect(resolveStartTiles("/sf-walk/", true, { remote: true })).toBe(false);
     expect(resolveStartTiles("http://127.0.0.1:8000/", true, { remote: true })).toBe(true);
   });
 });

@@ -27,7 +27,10 @@ import workerUrl from "./worker?worker&url";
  * For createWorldView({ plugins }): the worker module the bake worker imports,
  * by URL, and the pack's version, which keys the tile cache.
  */
-export const cityPlugin: PluginDescriptor = { name: PLUGIN_NAME, url: workerUrl, version };
+declare const __PIXELWORLD_PLUGIN_CODE__: string | undefined;
+const codeHash = typeof __PIXELWORLD_PLUGIN_CODE__ === "string" ? __PIXELWORLD_PLUGIN_CODE__ : undefined;
+
+export const cityPlugin: PluginDescriptor = { name: PLUGIN_NAME, url: workerUrl, version, ...(codeHash ? { codeHash } : {}) };
 
 /**
  * Register San Francisco's generators on this thread: through `api` (a

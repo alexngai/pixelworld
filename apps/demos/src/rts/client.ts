@@ -7,7 +7,7 @@ import { stylePack } from "@pixelworlds/game/src/styles";
 import { createWorldView, fogLayer, fogSampler, veilLayer, type Controller, type ControllerView, type Entity, type EntityModel, type KeyInput, type WorldView } from "pixelworld/engine";
 import { trafficLayer, type TrafficLayer } from "pixelworld/traffic";
 import { RemoteTraffic, Smoothing, TickClient, joinRoom, type Room } from "@pixelworlds/multiplayer";
-import { resolveWorldUrl } from "../../../site/src/worlds";
+import { resolveTileSource, resolveWorldUrl } from "../../../site/src/worlds";
 import {
   BUILDINGS,
   DELAY,
@@ -264,6 +264,7 @@ export async function startRts(opts: RtsOptions): Promise<void> {
     baking: {
       cache: true,
       startTiles: false, // none baked for this level
+      tiles: resolveTileSource(),
     },
     camera: { x: rect.x0 + rect.w / 2, y: rect.y0 + rect.h / 2, zoom: 2 },
     controller: camera,

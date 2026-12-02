@@ -15,6 +15,7 @@ import { copyFile, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { PLUGIN_TOKEN, pluginCodeHash } from "./bake-code.mjs";
 
 const PKG_DIR = resolve(process.cwd());
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -59,6 +60,7 @@ await build({
   ...common,
   entry: { index: here("src/index.ts") },
   external: [/^pixelworld(\/|$)/],
+  define: { [PLUGIN_TOKEN]: JSON.stringify(pluginCodeHash(PKG_DIR)) },
   sourcemap: true,
   splitting: false,
   dts: { entry: { index: here("src/index.ts") } },

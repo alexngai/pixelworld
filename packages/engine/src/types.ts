@@ -185,6 +185,12 @@ export interface BakingOptions {
    */
   startTiles?: boolean | string | URL;
   /**
+   * Optional remote pre-baked tile CDN base URL (hosting `<world>/<prefixHash>/index.json`
+   * + `start.pxst` and/or `*.pxbt` tiles). Checked after IndexedDB and before WebGL2 baking;
+   * misses, edits, cutaways and unbaked rotations fall back to local baking automatically.
+   */
+  tiles?: string | URL;
+  /**
    * Megabytes of decoded terrain chunks to keep (D-120; default unlimited):
    * past it, the least recently used go, to load again when something
    * `ensure`s them. About 0.5 MB a 64-cell chunk with micro-terrain.
@@ -373,6 +379,8 @@ export interface ViewStats {
   renderMs: number;
   cache: "indexeddb" | "custom" | "off";
   cacheWrites: number;
+  /** Build-specific cache key prefix (`world|packageHash|styleHash|bake|...`), for prebake tools. */
+  tileKeyPrefix?: string;
   /**
    * Models that failed to generate in this view's bakes, drawn as
    * missing-model markers (D-072): each place once, a repeated object's

@@ -17,7 +17,7 @@ import "./game.css";
 import { chooseThreat, drawFront } from "./overworld";
 import { GRADE_WORDS, depot, gradeTitle, isUnlocked, playedGrade, type PlayedOutcome, type SavedFight, loadProfile, loadRun, loadouts, newRun, pickSquad, reward, saveProfile, saveRun, poolKey, type Run, type SavedRun } from "./runs";
 import { CITIES, type Block, type City } from "./sites";
-import { resolveWorldUrl } from "../../site/src/worlds";
+import { resolveTileSource, resolveWorldUrl } from "../../site/src/worlds";
 
 /**
  * The tactics game (D-153): pick a city, then defend it against invaders one
@@ -190,7 +190,7 @@ async function openCity(city: City): Promise<WorldView> {
     // the higher camera (D-195): 4:3 tiles, more of the board between the buildings
     projection: "steep",
     // cap worker contexts so reloads and multi-tab play never exhaust browser WebGL2 limits
-    baking: { workers: 2 },
+    baking: { workers: 2, tiles: resolveTileSource() },
     // a free camera: WASD and drags pan, Q/E rotate, 1–6 zoom
     controller: cameraController({ listen: { keys: window, pointer: canvas } }),
   });
