@@ -1,5 +1,5 @@
 import type { FireLine } from "./glass";
-import { A_CHASM, A_WATER, DIRS, FIGHTERS, FIRE_ASH, isBurning, INVADERS, riseAt, SQUAD, teamOf, type Arrow, type Combat, type Mark } from "@pixelworlds/tactics";
+import { A_CHASM, A_WATER, DIRS, FIGHTERS, FIRE_ASH, arriving, isBurning, INVADERS, riseAt, SQUAD, teamOf, type Arrow, type Combat, type Mark } from "@pixelworlds/tactics";
 
 /**
  * The board from above (D-154, D-155): the city baked straight down
@@ -30,7 +30,7 @@ export interface MapState {
 }
 
 const FILL: Partial<Record<Mark["kind"], string>> = { move: "rgba(89,195,106,0.45)", attack: "rgba(242,193,78,0.55)", danger: "rgba(229,72,77,0.42)", info: "rgba(242,193,78,0.22)" };
-const ARROW: Record<string, string> = { attack: "#ff7a6b", move: "#8fe39a", info: "#ffd166" };
+const ARROW: Record<string, string> = { attack: "#ff7a6b", move: "#96d2ff", info: "#ffd166" };
 const PAD = 6;
 
 /**
@@ -186,8 +186,9 @@ export class TacticalMap {
     const a = c.arena;
     const { gw, gh, at } = this.grid();
     const cs = this.cell;
+    const leg = this.big ? LEGEND : LEGEND_SMALL;
     const W = gw * cs + 2 * PAD;
-    const H = gh * cs + 2 * PAD + (this.big ? LEGEND : 0);
+    const H = gh * cs + 2 * PAD + leg;
     const dpr = window.devicePixelRatio || 1;
     if (this.el.width !== Math.round(W * dpr) || this.el.height !== Math.round(H * dpr)) {
       this.el.width = Math.round(W * dpr);
@@ -315,6 +316,16 @@ export class TacticalMap {
         g.fill();
       }
     }
+    // choosing a move (D-203): what the rig can't reach dimmed, so the green cells stand out
+    if (s.marks.some((m) => m.kind === "move")) {
+      const open = new Set(s.marks.filter((m) => m.kind === "move" || m.kind === "select").map((m) => m.j * a.w + m.i));
+      g.fillStyle = "rgba(8,7,14,0.5)";
+      for (let k = 0; k < a.w * a.h; k++)
+        if (!open.has(k)) {
+          rect(k);
+          g.fill();
+        }
+    }
     // the board's marks, the pointer's and the keyboard's cells
     for (const m of s.marks) {
       const k = m.j * a.w + m.i;
@@ -411,18 +422,20 @@ export class TacticalMap {
     // the damage each cell the invaders hit takes (D-194): a red badge in its corner
     for (const [k, n] of s.hits ?? []) {
       const r = this.cellRect(k);
+      // "−n", as over the board: a damage, not an invader's place in the order
       const b = this.big ? 16 : 12;
+      const bw = Math.round(b * 1.5);
       g.fillStyle = "#e5484d";
-      g.fillRect(r.x + r.s - b - 1, r.y + r.s - b - 1, b, b);
+      g.fillRect(r.x + r.s - bw - 1, r.y + r.s - b - 1, bw, b);
       g.fillStyle = "#ffffff";
       g.font = font(b * 0.8);
       g.textAlign = "center";
       g.textBaseline = "middle";
-      g.fillText(String(n), r.x + r.s - b / 2 - 1, r.y + r.s - b / 2 - 0.5);
+      g.fillText(`−${n}`, r.x + r.s - bw / 2 - 1, r.y + r.s - b / 2 - 0.5);
     }
     g.textAlign = "center";
     g.textBaseline = "middle";
-    for (const { at: k } of c.schedule[c.round] ?? []) {
+    for (const { at: k } of arriving(c)) {
       const r = this.cellRect(k);
       g.fillStyle = "#ffd166";
       g.font = font(cs * 0.6);
@@ -468,6 +481,17 @@ export class TacticalMap {
         g.font = font(r * 1.15);
         g.fillText(FIGHTERS[c.roster[u]!].name[0]!, p.cx, p.cy + 0.5);
       }
+      // a rig's initial on its disc (D-203): the crane and the wrecker look alike from above
+      if (squad && art && this.art) {
+        const b = this.big ? 15 : 11;
+        g.fillStyle = "#7fc8ff";
+        g.fillRect(p.cx + r * 0.55, p.cy + r * 0.45, b, b);
+        g.fillStyle = "#0e0d16";
+        g.font = font(b * 0.85);
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText(FIGHTERS[c.roster[u]!].name[0]!, p.cx + r * 0.55 + b / 2, p.cy + r * 0.45 + b / 2 + 0.5);
+      }
       // on a roof: how high, in its height's colour
       if (a.struct[c.pos[u]!]! >= 0 && c.structHp[a.struct[c.pos[u]!]!]! > 0) {
         const m = Math.round(riseAt(c, c.pos[u]!));
@@ -496,19 +520,22 @@ export class TacticalMap {
       }
       g.globalAlpha = 1;
     }
-    // the height colours, on the large map
-    if (this.big) {
-      g.font = "11px ui-monospace, Menlo, monospace";
+    // the height colours: full labels on the large map, compact swatches on the small map
+    {
+      g.font = `${this.big ? 11 : 9.5}px ui-monospace, Menlo, monospace`;
       g.textAlign = "left";
       g.textBaseline = "middle";
       let x = PAD;
-      const y = H - LEGEND / 2;
+      const y = H - leg / 2;
+      const sw = this.big ? 10 : 7;
+      const gap = this.big ? 12 : 7;
       for (const b of BANDS) {
+        const label = this.big ? b.name : b.short;
         g.fillStyle = b.colour;
-        g.fillRect(x, y - 4, 10, 8);
+        g.fillRect(x, y - sw / 2 + 1, sw, sw - 2);
         g.fillStyle = "#c9bfa3";
-        g.fillText(b.name, x + 14, y);
-        x += 14 + g.measureText(b.name).width + 12;
+        g.fillText(label, x + sw + 3, y + 0.5);
+        x += sw + 3 + g.measureText(label).width + gap;
       }
     }
   }
@@ -516,11 +543,13 @@ export class TacticalMap {
 
 /** Height bands (D-163): low roofs, what a rig climbs onto (15 m), mid-rise, towers. */
 const BANDS = [
-  { upTo: 6, colour: "#8fe39a", name: "≤6 m" },
-  { upTo: 15, colour: "#6fd3c6", name: "≤15 m rigs climb" },
-  { upTo: 40, colour: "#9fb2ff", name: "≤40 m" },
-  { upTo: Infinity, colour: "#d39cff", name: "taller" },
+  // grey, not green: green is where a rig can move (D-203)
+  { upTo: 6, colour: "#c3c7d1", name: "≤6 m", short: "≤6" },
+  { upTo: 15, colour: "#6fd3c6", name: "≤15 m rigs climb", short: "≤15 climb" },
+  { upTo: 40, colour: "#9fb2ff", name: "≤40 m", short: "≤40" },
+  { upTo: Infinity, colour: "#d39cff", name: "taller", short: "40+" },
 ] as const;
 /** A height's band (D-163), by the metres a roof stands above its ground (`riseAt`). */
 export const band = (m: number) => BANDS.find((b) => m <= b.upTo)!;
 const LEGEND = 22;
+const LEGEND_SMALL = 18;

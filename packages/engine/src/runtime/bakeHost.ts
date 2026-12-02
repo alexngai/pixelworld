@@ -1,4 +1,4 @@
-import { TerrainGrid } from "@pixelworlds/grid";
+import { ISO_PROJECTION, TerrainGrid, sameProjection } from "@pixelworlds/grid";
 import { Baker, type BakeScene, type Projection } from "@pixelworlds/bake";
 import { applyHeroPaint, applyHeroPaintReprojected } from "./heroPaint";
 import {
@@ -17,13 +17,30 @@ import {
 import { objectInSlice, type BakeAreaMessage, type BakeLoneMessage, type BakeTileMessage, type FromWorker, type InitMessage, type TerrainSlice, type ToWorker, type WorldObjects } from "./protocol";
 
 /**
+ * The scene a lane of at most `size` scenes ("yaw|tx,ty", oldest first) lets go to take a tile's new one, if it's full: its
+ * oldest. A lane of tiles baked ahead (`ahead`, D-207) full of the new one's yaw lets its newest go instead, so it keeps the
+ * first of a yaw, nearest the place (they're baked nearest first), and what bakes again there once the view turns to it (a
+ * cut, D-168) isn't meshed again; its last place takes each tile as it comes, for that tile's other rotations. The bake
+ * service mirrors it (`BakeService.keepMeshes`).
+ */
+export function sceneOut(lane: readonly string[], key: string, size: number, ahead: boolean): string | undefined {
+  if (lane.length < size) return undefined;
+  const yaw = key.slice(0, key.indexOf("|") + 1);
+  return ahead && lane.every((k) => k.startsWith(yaw)) ? lane[lane.length - 1] : lane[0];
+}
+
+/**
  * Executes bake requests against a WebGL2 context. Used inside the bake
  * worker, or directly on the main thread when workers can't create WebGL2.
  */
 export class BakeHost {
   private baker: Baker;
   private init: InitMessage | null = null;
-  private meshCache = new Map<string, BakeScene>();
+  /**
+   * Tile scenes kept, oldest first, by the yaw they're voxelised at and the tile ("yaw|tx,ty"), each up to the share: the view's
+   * own tiles', and apart from them those of tiles baked ahead in a projection of their own (D-207), so neither pushes the other's out.
+   */
+  private readonly scenes = { view: new Map<string, BakeScene>(), ahead: new Map<string, BakeScene>() };
   /** Models that failed to generate in a cached scene (D-072). */
   private readonly sceneFailures = new WeakMap<BakeScene, ModelFailure[]>();
   /** A cached scene's placed-objects mesh, left out of its bare variant. */
@@ -48,8 +65,14 @@ export class BakeHost {
         case "init":
           this.init = msg;
           this.baker.setStyle(msg.style);
-          for (const m of this.meshCache.values()) this.baker.releaseScene(m);
-          this.meshCache.clear();
+          for (const lane of Object.values(this.scenes)) {
+            for (const m of lane.values()) this.baker.releaseScene(m);
+            lane.clear();
+          }
+          break;
+        case "projection":
+          // the scenes kept stay: they're kept by yaw, and age out as new ones come
+          if (this.init) this.init = { ...this.init, projection: msg.projection };
           break;
         case "bakeTile":
           this.bakeTile(msg);
@@ -61,6 +84,7 @@ export class BakeHost {
           const objects = this.init?.objects;
           if (!objects) throw new Error("bakeObjects needs a world with objects");
           const voxel = objectVoxelScale(this.init?.renderScale ?? 1);
+          const yaw = this.yaw();
           const built = buildObjects(msg.instances, {
             catalog: objects.catalog,
             rampIds: new Map(objects.rampIds),
@@ -70,6 +94,7 @@ export class BakeHost {
             variants: objects.variants,
             heightAt: (x, y) => grid.surfaceHeightAt(x - slice.x0, y - slice.y0),
             texels: true,
+            ...(yaw ? { yaw } : {}),
           });
           const scene = { meshes: [built.merged, built.lines], batches: built.batches };
           const meshMs = performance.now() - t0;
@@ -106,38 +131,43 @@ export class BakeHost {
     const s = init.tileSize;
     const owned = { x0: msg.tx * s, y0: msg.ty * s, x1: (msg.tx + 1) * s, y1: (msg.ty + 1) * s };
     const { slice } = msg;
-    const key = `${msg.tx},${msg.ty}`;
+    // its own projection (a tile baked ahead for another, D-207), or the view's; its scene kept by the yaw it's voxelised at
+    const projection = msg.projection ?? init.projection;
+    const yaw = projection?.yaw ?? 0;
+    const key = `${yaw}|${msg.tx},${msg.ty}`;
     const t0 = performance.now();
     // the ground alone is quick: no objects, and nothing kept (the whole tile's scene has them)
-    let scene = msg.ground ? undefined : this.meshCache.get(key);
+    const held = msg.ground ? undefined : Object.values(this.scenes).find((lane) => lane.has(key));
+    let scene = held?.get(key);
     const edits = `${msg.removed?.join(",") ?? ""}|${msg.cells ?? ""}`;
     if (scene && this.sceneEdits.get(scene) !== edits) {
       // objects taken out or put back, or the terrain edited, since it was meshed (D-124, D-147): meshed again
       this.baker.releaseScene(scene);
-      this.meshCache.delete(key);
+      held!.delete(key);
       scene = undefined;
     }
     if (!scene) {
-      scene = this.buildScene(init, slice, owned, msg.ground ? null : (msg.removed ?? []));
+      scene = this.buildScene(init, slice, owned, msg.ground ? null : (msg.removed ?? []), yaw);
       if (!msg.ground) {
-        this.meshCache.set(key, scene);
-        this.sceneEdits.set(scene, edits);
-        if (this.meshCache.size > (init.meshScenes ?? BakeHost.MESH_CACHE)) {
-          const oldest = this.meshCache.keys().next().value!;
-          this.baker.releaseScene(this.meshCache.get(oldest)!);
-          this.meshCache.delete(oldest);
+        const lane = msg.projection ? this.scenes.ahead : this.scenes.view;
+        const out = sceneOut([...lane.keys()], key, init.meshScenes ?? BakeHost.MESH_CACHE, !!msg.projection);
+        if (out !== undefined) {
+          this.baker.releaseScene(lane.get(out)!);
+          lane.delete(out);
         }
+        lane.set(key, scene);
+        this.sceneEdits.set(scene, edits);
       }
     }
     const meshMs = performance.now() - t0;
     // ponytail: a bare variant whose scene left the cache meshes the tile again; bake both together if that shows
     const objects = msg.bare ? this.sceneObjects.get(scene) : undefined;
     const cut = msg.cut && !msg.bare && !msg.ground ? this.cutMask(init, msg.cut) : null;
-    const res = this.baker.bake(scene, msg.rotation, owned, { shadows: true, ...this.projection(), ...(objects ? { hide: new Set(objects) } : {}), ...(cut ? { cut } : {}) });
+    const res = this.baker.bake(scene, msg.rotation, owned, { shadows: true, ...(projection ? { projection } : {}), ...(objects ? { hide: new Set(objects) } : {}), ...(cut ? { cut } : {}) });
     // painted-over hero landmarks go on after every bake, so they survive re-bakes (not on bare tiles: no landmarks there);
     // in another projection, resampled from the 2:1 view they are painted for (D-196)
     if (res?.image && init.heroes?.length && !msg.bare && !msg.ground) {
-      if (init.projection) applyHeroPaintReprojected(res.image, msg.rotation, init.heroes, init.projection);
+      if (projection && !sameProjection(projection, ISO_PROJECTION)) applyHeroPaintReprojected(res.image, msg.rotation, init.heroes, projection);
       else applyHeroPaint(res.image, msg.rotation, init.heroes);
     }
     const vertices =
@@ -179,7 +209,13 @@ export class BakeHost {
   }
 
   /** A slice's scene, in render units: its terrain, and its placed objects but those removed (none: no objects). */
-  private buildScene(init: InitMessage, slice: TerrainSlice, owned: { x0: number; y0: number; x1: number; y1: number }, removed: readonly number[] | null): BakeScene {
+  private buildScene(
+    init: InitMessage,
+    slice: TerrainSlice,
+    owned: { x0: number; y0: number; x1: number; y1: number },
+    removed: readonly number[] | null,
+    yaw = this.yaw(),
+  ): BakeScene {
     const grid = new TerrainGrid(slice.width, slice.height, { ...slice.layers, micro: slice.micro ?? null });
     const world = { width: init.worldWidth, height: init.worldHeight };
     let scene: BakeScene;
@@ -192,7 +228,7 @@ export class BakeHost {
       scene = { meshes: [terrain], batches: [] };
     }
     if (init.objects && removed) {
-      const objects = this.objectsFor(init.objects, slice, grid, init.renderScale ?? 1, owned, new Set(removed));
+      const objects = this.objectsFor(init.objects, slice, grid, init.renderScale ?? 1, owned, new Set(removed), yaw);
       scene.meshes.push(objects.merged, objects.lines);
       scene.batches.push(...objects.batches);
       this.sceneObjects.set(scene, [objects.merged, objects.lines]);
@@ -219,6 +255,7 @@ export class BakeHost {
     const objects = init.objects;
     const rs = init.renderScale ?? 1;
     const voxel = objectVoxelScale(rs);
+    const yaw = this.yaw();
     const built = buildObjects(
       msg.objects.flatMap((i) => objects.instances[i] ?? []),
       {
@@ -230,6 +267,7 @@ export class BakeHost {
         variants: objects.variants,
         heightAt: (x, y) => grid.surfaceHeightAt(x - slice.x0, y - slice.y0),
         texels: true,
+        ...(yaw ? { yaw } : {}),
       },
     );
     const scene: BakeScene = { meshes: [built.merged, built.lines], batches: built.batches };
@@ -252,12 +290,17 @@ export class BakeHost {
     return p ? { projection: p } : {};
   }
 
+  /** The current view's yaw in degrees (0 when unturned, D-205 Phase 2). */
+  private yaw(): number {
+    return this.init?.projection?.yaw ?? 0;
+  }
+
   /** A rectangle in another projection (D-155): meshed, baked once in rotation 0 and let go. */
   private bakeArea(msg: BakeAreaMessage): void {
     const init = this.init;
     if (!init) throw new Error("bake host not initialised");
     const t0 = performance.now();
-    const scene = this.buildScene(init, msg.slice, msg.owned, msg.removed ?? []);
+    const scene = this.buildScene(init, msg.slice, msg.owned, msg.removed ?? [], msg.projection.yaw ?? 0);
     const meshMs = performance.now() - t0;
     const res = this.baker.bake(scene, 0, msg.owned, { shadows: msg.shadows, projection: msg.projection, ...(msg.sun ? { sun: msg.sun } : {}) });
     this.baker.releaseScene(scene);
@@ -278,6 +321,7 @@ export class BakeHost {
     renderScale: number,
     owned: { x0: number; y0: number; x1: number; y1: number },
     removed: ReadonlySet<number>,
+    yaw = 0,
   ) {
     const sx1 = slice.x0 + slice.width;
     const sy1 = slice.y0 + slice.height;
@@ -311,6 +355,7 @@ export class BakeHost {
       variants: objects.variants,
       heightAt: (x, y) => grid.surfaceHeightAt(x - slice.x0, y - slice.y0), // clamps to the slice
       texels: true, // a facade of windows is one face, its colours texels (about a tenth of the vertices)
+      ...(yaw ? { yaw } : {}),
     });
   }
 

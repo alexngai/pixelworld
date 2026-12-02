@@ -1,15 +1,15 @@
 import { buildBoxesMesh, type Box } from "@pixelworlds/generators";
-import { project, type Rotation } from "@pixelworlds/grid";
+import { STEEP_PROJECTION, project, yawProjection, type Rotation } from "@pixelworlds/grid";
 import { Camera, type GpuImage } from "../src/runtime";
 import { describe, expect, it } from "vitest";
 import { ViewCameraImpl } from "../src/camera";
-import { Entities, headingIndex, turnBoxes } from "../src/entities";
+import { Entities, headingIndex, headingOffset, turnBoxes, viewTurn } from "../src/entities";
 import { TileGrid } from "../src/tiles";
 
 const BOX: Box = { x0: -0.5, y0: -0.25, z0: 0, x1: 0.5, y1: 0.25, z1: 1, ramp: 2 };
 
 /** Entities over a fake baker that finishes bakes when told to. */
-function entities() {
+function entities(turn = 0) {
   const jobs: { rotation: Rotation; boxes: Box[]; done: (s: GpuImage | null) => void }[] = [];
   const released: GpuImage[] = [];
   let invalidations = 0;
@@ -21,7 +21,7 @@ function entities() {
     heightAt: (x) => (x < 100 ? x / 10 : null),
     invalidate: () => invalidations++,
     redraw: () => redraws++,
-  });
+  }, turn);
   const sprite = (n: number) => ({ texture: {}, image: { left: n } }) as unknown as GpuImage;
   const flush = () => new Promise((r) => setTimeout(r, 0));
   return { list, jobs, released, sprite, flush, invalidations: () => invalidations, redraws: () => redraws };
@@ -281,6 +281,68 @@ describe("disposing entities", () => {
     t.jobs[1]!.done(t.sprite(2)); // still baking when the view went away
     await t.flush();
     expect(t.released).toEqual([t.sprite(1), t.sprite(2)]);
+  });
+});
+
+describe("entities in a view turned by a yaw (D-205)", () => {
+  const turn = (29 * Math.PI) / 180;
+  const step = (n: number) => (2 * Math.PI) / n;
+
+  it("counts each entity's headings from the yaw, less whole steps of its own count; one heading is drawn as given", () => {
+    expect(headingOffset(0, 16)).toBe(0);
+    expect(headingOffset(turn, 1)).toBe(0);
+    expect(headingOffset(turn, 16)).toBeCloseTo(turn - step(16), 12);
+    expect(headingOffset(turn, 8)).toBeCloseTo(turn, 12);
+    expect(headingOffset(-turn, 4)).toBeCloseTo(step(4) - turn, 12);
+    // a view not turned counts from east
+    expect(viewTurn(STEEP_PROJECTION)).toBeCloseTo(0, 12);
+    expect(headingOffset(viewTurn(STEEP_PROJECTION), 16)).toBe(0);
+    expect(viewTurn(yawProjection(STEEP_PROJECTION, -29))).toBeCloseTo(turn, 2);
+  });
+
+  it("bakes headings from the yaw for 16, 8, 4 and 1 headings, from its start or once turned", async () => {
+    for (const start of [true, false]) {
+      const t = entities(start ? turn : 0);
+      const e16 = t.list.add({ model: { boxes: [BOX], key: "a" }, x: 1, y: 1, heading: turn + Math.PI / 2 });
+      t.list.add({ model: { boxes: [BOX], key: "b" }, x: 1, y: 1, heading: turn, headings: 8 });
+      t.list.add({ model: { boxes: [BOX], key: "c" }, x: 1, y: 1, heading: turn + Math.PI, headings: 4 });
+      t.list.add({ model: { boxes: [BOX], key: "d" }, x: 1, y: 1, heading: turn, headings: 1 });
+      if (!start) {
+        t.list.request(0);
+        // unturned, 29° is baked as 22.5° of 16 and 45° of 8
+        expect(t.jobs.map((j) => j.boxes[0]!.rot ?? 0)).toEqual([expect.closeTo(Math.PI / 2 + Math.PI / 8, 12), expect.closeTo(Math.PI / 4, 12), expect.closeTo(Math.PI, 12), 0]);
+        t.jobs.splice(0);
+        t.list.reproject(turn);
+        expect(t.list.spriteCount).toBe(0);
+      }
+      t.list.request(0);
+      const rot = t.jobs.map((j) => j.boxes[0]!.rot ?? 0);
+      expect(rot[0]).toBeCloseTo(turn + Math.PI / 2, 12);
+      expect(rot[1]).toBeCloseTo(turn, 12);
+      expect(rot[2]).toBeCloseTo(turn + Math.PI, 12);
+      expect(rot[3]).toBe(0); // one heading: as given
+      e16.heading = turn;
+      t.list.request(0);
+      expect(t.jobs.at(-1)!.boxes[0]!.rot).toBeCloseTo(turn, 12);
+    }
+  });
+
+  it("lets go of every sprite when the projection changes, and drops ones baked before", async () => {
+    const t = entities();
+    t.list.add({ model: { boxes: [BOX], key: "a" }, x: 1, y: 1 });
+    t.list.request(0);
+    t.jobs[0]!.done(t.sprite(1));
+    await t.flush();
+    t.list.request(0);
+    t.list.add({ model: { boxes: [BOX], key: "b" }, x: 2, y: 2 });
+    t.list.request(0);
+    t.list.reproject(turn);
+    expect(t.released).toEqual([t.sprite(1)]);
+    expect(t.list.spriteCount).toBe(0);
+    t.jobs[1]!.done(t.sprite(7)); // asked for before the projection changed
+    await t.flush();
+    expect(t.released).toEqual([t.sprite(1), t.sprite(7)]);
+    expect(t.list.draws(0, proj).list).toEqual([]);
   });
 });
 

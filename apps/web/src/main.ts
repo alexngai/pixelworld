@@ -1,5 +1,8 @@
 import {
+  ISO_PROJECTION,
+  STEEP_PROJECTION,
   createWorldView,
+  yawProjection,
   fogLayer,
   roverController,
   steamLayer,
@@ -184,8 +187,12 @@ async function main() {
     // ?style=<id> draws the world with another pack, merged with its parents first
     style: params.has("style") ? await stylePack(params.get("style")!) : stylePack,
     size,
-    // projection=steep: the higher camera (D-195), 4:3 tiles
-    ...(params.get("projection") === "steep" ? { projection: "steep" as const } : {}),
+    // projection=steep: the higher camera (D-195), 4:3 tiles; yaw=<deg>: turned by that much more than its quarter turn (D-205)
+    ...(params.has("yaw")
+      ? { projection: yawProjection(params.get("projection") === "steep" ? STEEP_PROJECTION : ISO_PROJECTION, num("yaw", 0)) }
+      : params.get("projection") === "steep"
+        ? { projection: "steep" as const }
+        : {}),
     palette: params.get("palette") === "night" ? "night" : "day",
     camera: {
       rotation: num("rot", 0) & 3,

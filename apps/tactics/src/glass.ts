@@ -1,6 +1,6 @@
 import type { WorldView } from "@pixelworlds/engine";
 import { toWorld, type Board } from "@pixelworlds/engine/boards";
-import { planeAt, riseAt, standAt, type Arrow, type Combat, type Mark } from "@pixelworlds/tactics";
+import { A_CHASM, planeAt, riseAt, standAt, type Arrow, type Combat, type Mark } from "@pixelworlds/tactics";
 import { band } from "./map";
 import { PixelLayer, rgba } from "./pixels";
 
@@ -215,10 +215,15 @@ export class BoardGlass {
         g.fill();
       }
     };
-    // the grid: light, dashed through a building (a little brighter over the veiled city, D-197)
+    // the grid: light, dashed through a building (a little brighter over the veiled city, D-197); a rooftop board's chasm (D-180),
+    // the street between its roofs, filled dark at the roofs' floor, so it reads as a drop and not as more floor
     g.lineWidth = 1;
     for (let k = 0; k < a.w * a.h; k++) {
       path(quad(k, planeAt(c, k) + lift));
+      if (a.floor !== undefined && a.flags[k]! & A_CHASM && !(a.struct[k]! >= 0 && c.structHp[a.struct[k]!]! > 0)) {
+        g.fillStyle = "rgba(8,6,18,0.62)";
+        g.fill();
+      }
       g.setLineDash(s.hidden[k] ? [3, 3] : []);
       g.strokeStyle = s.hidden[k] ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.2)";
       g.stroke();

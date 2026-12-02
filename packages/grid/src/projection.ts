@@ -85,6 +85,11 @@ export interface Projection {
   x: readonly [number, number, number];
   y: readonly [number, number, number];
   d: readonly [number, number, number];
+  /**
+   * The turn `yawProjection` gave it (degrees, D-205): its rows aren't whole, so the bake puts its points on a sixteenth of a
+   * pixel, and its tiles meet without pinholes. Not part of what it lays out (`sameProjection`, `projectionKey`).
+   */
+  yaw?: number;
 }
 
 /** The world's 2:1 view: sx = 16(u − v), sy = 8(u + v) − 8h, depth = u + v + h/3. */
@@ -117,10 +122,51 @@ export function resolveProjection(p?: ProjectionPreset | Projection): Projection
 }
 
 /**
- * Steps a view ray rises per world cell toward the camera: 2 in the 2:1 view,
- * 3 in the steeper 4:3 view (D-195).
+ * A projection turned about the vertical by `deg` degrees (D-205): the world
+ * turned by `deg` (x toward y) before `base` lays it out, so a city whose
+ * streets run at an angle can be drawn along the view's axes. Composes with
+ * the quarter turns (`Rotation`). Its rows are rounded to 1/1024, so one angle
+ * always gives the same projection, and the same tile cache keys.
  */
-export const rayRise = (p: Projection = ISO_PROJECTION): number => (p.y[0] + p.y[1]) / -p.y[2];
+export function yawProjection(base: Projection, deg: number): Projection {
+  if (!deg) return base;
+  const t = (deg * Math.PI) / 180;
+  const [c, s] = [Math.cos(t), Math.sin(t)];
+  const q = (n: number) => Math.round(n * 1024) / 1024;
+  const turn = (r: readonly [number, number, number]): [number, number, number] => [q(r[0] * c + r[1] * s), q(r[1] * c - r[0] * s), r[2]];
+  return { x: turn(base.x), y: turn(base.y), d: turn(base.d), yaw: (base.yaw ?? 0) + deg };
+}
+
+/**
+ * The way to the camera along a view ray, in grid space for rotation `r`: over
+ * the ground as far as a world cell across each way is in the 2:1 view (√2
+ * cells; (1, 1) there and in the higher view), and the steps it rises over
+ * that (D-195, D-205): 2 in the 2:1 view, 3 in the higher one, at any yaw.
+ */
+export function cameraRay(p: Projection = ISO_PROJECTION, r: Rotation = 0): [number, number, number] {
+  // what no screen row sees: the rows' cross product, toward growing depth
+  const [a, b, c] = p.x;
+  const [d, e, f] = p.y;
+  const ray = [b * f - c * e, c * d - a * f, a * e - b * d];
+  const toward = p.d[0] * ray[0]! + p.d[1] * ray[1]! + p.d[2] * ray[2]! < 0 ? -1 : 1;
+  const k = (toward * Math.SQRT2) / Math.hypot(ray[0]!, ray[1]!);
+  // snapped, so the unturned views' are exactly (1, 1, 2) and (1, 1, 3)
+  const [u, v, h] = ray.map((n) => Math.round(n * k * 2 ** 20) / 2 ** 20) as [number, number, number];
+  const [gx, gy] = unrotateXY(u, v, r);
+  return [gx, gy, h];
+}
+
+/** Steps a view ray rises toward the camera per world cell across each way (√2 cells over the ground): 2 in the 2:1 view, 3 in the steeper 4:3 view (D-195), at any yaw. */
+export const rayRise = (p: Projection = ISO_PROJECTION): number => cameraRay(p)[2];
+
+/**
+ * How far a projection is turned from looking down the diagonal, as
+ * `yawProjection` turns it (degrees): 0 for the 2:1 and higher views.
+ */
+export function projectionYaw(p: Projection): number {
+  const [u, v] = cameraRay(p);
+  return 45 - (Math.atan2(v, u) * 180) / Math.PI;
+}
 
 /**
  * Grid-space unit direction for a screen direction `(dx, dy)` in rotation `r`
@@ -213,11 +259,16 @@ export function projectionInverse(p: Projection): number[] {
   return out;
 }
 
-/** A point's u + v from its screen position and depth: u + v = k · (sx, sy, depth), for the reveal (D-154). */
+/**
+ * How near the camera a point is over the ground, from its screen position and
+ * depth: k · (sx, sy, depth), for the reveal (D-154). That's u + v in the 2:1
+ * and higher views; under a yaw (D-205), along the turned diagonal.
+ */
 export function sumUV(p: Projection): [number, number, number] {
   const m = projectionInverse(p);
-  // rows u and v of the inverse, summed: column-major, so row r is m[r], m[3 + r], m[6 + r]
-  return [m[0]! + m[1]!, m[3]! + m[4]!, m[6]! + m[7]!];
+  const [a, b] = cameraRay(p);
+  // rows u and v of the inverse, weighted: column-major, so row r is m[r], m[3 + r], m[6 + r]
+  return [a * m[0]! + b * m[1]!, a * m[3]! + b * m[4]!, a * m[6]! + b * m[7]!];
 }
 
 /**

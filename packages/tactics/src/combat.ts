@@ -74,7 +74,7 @@ export interface Fighter {
   weapons: Weapon[];
 }
 
-export type FighterKind = "wrecker" | "pumper" | "crane" | "dozer" | "ladder" | "crawler" | "brute" | "flyer";
+export type FighterKind = "wrecker" | "pumper" | "crane" | "dozer" | "ladder" | "crawler" | "brute" | "flyer" | "mortar";
 
 /** A squad unit as a loadout gives it (D-172): its kind and its weapons (a preset squad's, and what the run bought and powered). */
 export interface Loadout {
@@ -102,6 +102,7 @@ export const FIGHTERS: Readonly<Record<FighterKind, Fighter>> = {
   crawler: { name: "Crawler", team: INVADERS, leaps: true, hp: 3, move: 3, climb: Infinity, weapons: [{ name: "bite", kind: "melee", damage: 1, push: false }] },
   brute: { name: "Brute", team: INVADERS, hp: 4, move: 2, climb: 4, weapons: [{ name: "slam", kind: "melee", damage: 2, push: true }] },
   flyer: { name: "Flyer", team: INVADERS, hp: 2, move: 4, climb: Infinity, flying: true, weapons: [{ name: "spit", kind: "shot", damage: 1, push: false, ignites: true }] },
+  mortar: { name: "Mortar", team: INVADERS, hp: 3, move: 2, climb: 6, weapons: [{ name: "shell", kind: "lob", damage: 1, push: true, range: [2, 3] }] },
 };
 
 /** How far a hoist sets a unit down from the crane (cells, along the streets). */
@@ -428,8 +429,11 @@ export const teamOf = (c: Combat, u: number) => FIGHTERS[c.roster[u]!].team;
 /** A unit's weapons in a fight (D-172); an invader aims its first. */
 export const weaponsOf = (c: Combat, u: number): readonly Weapon[] => c.arms[u]!;
 
-/** The invaders arriving at this round's end. */
-export const arriving = (c: Combat): readonly Arrival[] => c.schedule[c.round] ?? [];
+/** Whether an arrival can land on cell `at` (not a chasm, and off buildings unless on a rooftop arena). */
+export const canLand = (c: Combat, at: number): boolean => !chasmAt(c, at) && (c.arena.floor !== undefined || structureAt(c, at) < 0);
+
+/** The invaders arriving at this round's end (skipping cells where none can land, e.g. a collapsed roof). */
+export const arriving = (c: Combat): readonly Arrival[] => (c.schedule[c.round] ?? []).filter((x) => canLand(c, x.at));
 
 /** Add a unit to a fight (an arrival): the roster and each unit's arrays grow by one. */
 export function addUnit(c: Combat, kind: FighterKind, at: number): number {
@@ -485,10 +489,12 @@ export function planeAt(c: Combat, k: number): number {
 /**
  * The cells of an arena its own buildings hide from one side of the city
  * view (D-169), as they stand: down each cell's view ray, from where a unit
- * there would stand toward the camera (`toward`: the diagonal the view looks
- * along, a world cell across each way rising `rise` steps: two in the 2:1
- * view, three in the higher one, D-195), the first cell of another of its
- * buildings whose roof is above the ray.
+ * there would stand toward the camera (`toward`, in world cells: the diagonal
+ * the view looks along, a world cell across each way, turned with the view's
+ * yaw, as `cameraRay` gives it, D-205; rising `rise` steps over it: two in the
+ * 2:1 view, three in the higher one, D-195), the first cell of another of its
+ * buildings whose roof is above the ray. The board may be turned to its
+ * streets: the ray is marched in the world, and its cells found on the board.
  */
 export function hiddenFrom(b: Board, a: Arena, toward: readonly [number, number], rise = 2): Uint8Array {
   const out = new Uint8Array(a.w * a.h);
@@ -899,7 +905,7 @@ export function endRound(c: Combat, log?: Log): void {
     if (u >= 0) {
       log?.push({ t: "blocked", unit: u, at });
       hurt(c, u, 1, log);
-    } else if (!chasmAt(c, at) && (a.floor !== undefined || structureAt(c, at) < 0)) {
+    } else if (canLand(c, at)) {
       // on the street where no building stands; on a rooftop arena (D-180), on a roof still standing
       const v = addUnit(c, kind, at); // not inside the log's push: with no log, `?.` would skip it
       log?.push({ t: "arrive", unit: v, at });

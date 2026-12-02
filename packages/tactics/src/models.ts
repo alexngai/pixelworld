@@ -216,6 +216,22 @@ const UNITS = {
     out.push(...line([-3, 0, 14.8], [-11, 0, 13.6], 0.9, "alienDark"));
     return out;
   },
+  /** A mortar: a squat four-legged artillery invader with a raised dorsal tube that lobs shells over buildings. */
+  mortar: (): Vox[] => [
+    // four braced legs
+    ...[-4.5, 3.5].flatMap((x) =>
+      [-1, 1].flatMap((s) => [...line([x, s * 2.5, 4.5], [x + (x > 0 ? 1.5 : -1.5), s * 5.8, 0.5], 1.2, "alienDark")]),
+    ),
+    // armoured shell body
+    [-5.5, -4, 3, 5, 4, 9.5, "alien"],
+    [-3.5, -3.2, 9.5, 3.5, 3.2, 11.5, "alienDark"],
+    // front eyes
+    [4.8, -2, 6, 5.5, -0.8, 7.2, "glow"],
+    [4.8, 0.8, 6, 5.5, 2, 7.2, "glow"],
+    // raised artillery barrel pointing forward-up
+    ...line([-1.5, 0, 10.5], [4.5, 0, 18], 2.2, "alienDark"),
+    [3.3, -1.2, 17.5, 5.7, 1.2, 19.2, "glow"],
+  ],
 } as const;
 
 export type UnitKind = keyof typeof UNITS;

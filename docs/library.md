@@ -230,7 +230,7 @@ interface WorldViewOptions {
   objects?: boolean; scatter?: boolean; heroes?: boolean;
   chunkBudgetMB?: number;                             // decoded terrain kept at most, least recently used let go (D-120); default unlimited
   palette?: "day" | "night";
-  projection?: Projection;                            // ISO_PROJECTION (2:1, default) or STEEP_PROJECTION (4:3, a higher camera, D-195); fixed for the view's life
+  projection?: Projection;                            // ISO_PROJECTION (2:1, default) or STEEP_PROJECTION (4:3, a higher camera, D-195), or one turned by a yaw (D-205); setProjection changes it
   camera?: { x?: number; y?: number; h?: number; rotation?: number; zoom?: number | "auto" };
   layers?: Layer[];
   controller?: Controller;
@@ -249,10 +249,11 @@ interface WorldView {
   palette: "day" | "night"; hasNight: boolean;
   ready(): Promise<void>; invalidate(): void; resize(width, height): void;
   started: boolean; time: number; paused: boolean; timeScale: number; // game time (D-073)
-  isDrawn(x, y): boolean; prefetch(x, y, radius?): Promise<void>;      // baking ahead (D-073)
+  isDrawn(x, y): boolean; prefetch(x, y, radius? | { radius?, projection?, zoom?, rotations?, signal? }): Promise<void>; // baking ahead (D-073), for another projection too (D-207)
   stats(): ViewStats; tileBakes(): TileBake[]; timeFrames(n): number;
   bakeObject(id): Promise<((BakedImage & { rotation }) | null)[]>; // the hero tool's bake
-  bakeTopDown(x0, y0, x1, y1, { px?, tilt?, shadows? }?): Promise<TopDownImage | null>; // a rectangle from above, north up (D-155): RGBA in the day palette, and the baked indices
+  bakeTopDown(x0, y0, x1, y1, { px?, tilt?, shadows?, angle? }?): Promise<TopDownImage | null>; // a rectangle from above, north up (D-155), or turned `angle`° about its middle and drawn along it (D-205): RGBA in the day palette, and the baked indices
+  setProjection(p: Projection | "iso" | "steep"): void;            // lay the world out another way from now on: another yaw (D-205)
   onFrame(listener: (e: FrameEvent) => void): () => void;          // FrameEvent: the FrameClock, now, drawn
   serialize(): ViewState; restore(state: ViewState): void;         // camera, every layer's state, the controller's
   destroy(): void;
@@ -275,13 +276,23 @@ interface ViewCamera {
 - **The loop** is the app's, unchanged: controller update, entity sprite requests, layer updates, tiles wanted, and a redraw only when something changed. It runs from the start, before `ready()`. `ready()` resolves once a frame is drawn with every visible tile and sprite and nothing in or around the view is left to bake (tiles baked ahead aren't waited for).
 - **Game time (D-073):** the `dt` controllers, layers and `onFrame` listeners get is game seconds: the wall-clock time since the last frame (at most 0.1 s) × `timeScale`, and 0 until the view's first complete frame (`started`) and while it is `paused`. Their updates still run every frame, so a controller can keep the camera on something, and the `FrameClock` they get as well carries `realDt` (wall-clock), `time` (game seconds since the start), `started` and `paused`. A game that moves things by `dt` can't run ahead of the first frame, nor during a pause, and traffic, fog and entities stop with it; a game that also waits for its whole first view awaits `ready()`.
 - **Projections (D-195):** `projection` lays the view's world out; the default is `ISO_PROJECTION` (2:1 tiles, 30° down). `STEEP_PROJECTION` is a higher camera: 4:3 tiles, about 49° down, heights still 8 px a step, so a facade's window rows stay whole.
-  - **Custom projections:** a `Projection` is three rows, `x`, `y` and `d` (screen x, screen y and depth), each over the rotated (u, v) and h. Its x and y numbers must be whole, or tiles show seams, and depth must grow toward the camera along every view ray.
-  - **Fixed for the view's life:** read it from `camera.projection`, and layers get it as `FrameInfo.projection`.
+  - **Custom projections:** a `Projection` is three rows, `x`, `y` and `d` (screen x, screen y and depth), each over the rotated (u, v) and h. Its depth must grow toward the camera along every view ray. Its x and y numbers should be whole, or its tiles may show pinholes; `yawProjection`'s aren't, so it marks its projection (`yaw`) and the bake puts that one's points on a sixteenth of a pixel (D-205).
+  - **Turned by a yaw (D-205):** `yawProjection(base, deg)` turns a projection about the vertical by any angle: the world is turned `deg` degrees (x toward y) before `base` lays it out, so a city whose streets run at an angle can be drawn along the screen's diagonals. Manhattan's grid runs 29° off the world's: `yawProjection(STEEP_PROJECTION, -29)` draws it as diamonds. It composes with the quarter turns, and its rows are rounded to 1/1024, so one angle always gives the same projection and the same cached tiles. The art pays for it: roofs and facades at an angle to the voxels come out jagged.
+  - **Set at the start, or changed:** `createWorldView({ projection })` sets it, and `view.setProjection(p)` changes it: every tile and sprite bakes again in the new one, the camera's focus, quarter turn and zoom stay, and entities' headings are baked from the new yaw. `serialize` records it and `restore` sets it again. Read it from `camera.projection`; layers get it as `FrameInfo.projection`, and one that keeps sprites of its own bakes them again when it changes.
   - **What follows it:** the tiles, sprites, picking, the depth range, the see-through around a player, fog, steam and the minimap's outline of the view, in all four rotations. Its tiles are cached apart from the 2:1 view's.
   - **Painted-over hero landmarks** (D-053) are painted for the 2:1 view, and another projection resamples them (D-196). Each pixel of a tile gives its point in the world, and where the hero's 2:1 bake shows that same point, its paint there is taken. A surface the 2:1 view never saw stays unpainted, and a one-pixel detail on a surface the other view stretches may come out two pixels thick.
-  - **What stays 2:1:** start tiles (`tools/prebake.mjs`) don't match another projection, so its first view bakes; and the minimap still draws its map as a 2:1 diamond.
+  - **Baked ahead for another projection (D-207):** `prefetch(x, y, { projection, zoom?, rotations?, signal? })` bakes, for later, the tiles a view centred there in that projection waits on (`ready`): those it would show at `zoom` (default the camera's) and the ring around them, in each of `rotations` (default the camera's), or with `radius` those within it. They go to the tile cache only, never onto the GPU or the screen, after everything the view itself wants (its visible tiles, look-ahead and other prefetches), before baking while idle, nearest first, each tile in every rotation asked before the next. A later `setProjection` to it finds them in the cache. The bake workers keep the meshes of tiles baked ahead apart from the view's (a few a worker, the first of a yaw), so the nearest stay meshed, and a tile there that bakes again once the view has turned (a cut, D-168) isn't meshed again. Aborting `signal` lets the request go (a tile under way still finishes and is kept); where tiles aren't kept (`cache: false`) it resolves at once, and once the view is in that projection it is an ordinary prefetch. A game that turns its view for a fight bakes the fight's view ahead while it's made, and aborts it when the fight starts:
+
+    ```ts
+    const ahead = new AbortController();
+    void view.prefetch(mid.x, mid.y, { projection: yawProjection(STEEP_PROJECTION, -29), zoom: 3, rotations: [0, 1, 2, 3], signal: ahead.signal });
+    // … later, the fight begins
+    ahead.abort();
+    view.setProjection(yawProjection(STEEP_PROJECTION, -29));
+    ```
+  - **What stays 2:1:** start tiles (`tools/prebake.mjs`) don't match another projection, so its first view bakes (unless baked ahead, as above); and the minimap still draws its map as a 2:1 diamond, unturned by a yaw.
   - **Cost:** the 4:3 view's tiles cover half again as many pixels for the same ground, so they bake longer and hold more GPU memory.
-  - **The grid's own functions** take a projection as their last argument, 2:1 when it is left out: `project`, `projectView`, `unprojectAtHeight` and `unprojectView`. `projectionInverse` and `groundInverse` invert a projection (column-major, for shaders), `sumUV` gives a point's u + v from its screen position and depth, and `tileAspect` gives a tile's height over its width. App code that calls them for a view should pass `camera.projection`.
+  - **The grid's own functions** take a projection as their last argument, 2:1 when it is left out: `project`, `projectView`, `unprojectAtHeight` and `unprojectView`. `projectionInverse` and `groundInverse` invert a projection (column-major, for shaders), `sumUV` gives how near the camera a point is over the ground from its screen position and depth (u + v unturned), and `tileAspect` gives a tile's height over its width. `cameraRay(p, r)` is the way to the camera along a view ray in grid space (a world cell across each way unturned, (1, 1); turned with a yaw) and the steps it rises over that, `rayRise(p)` those steps (2 in the 2:1 view, 3 in the higher one, at any yaw), and `projectionYaw(p)` how far a projection is turned. App code that calls them for a view should pass `camera.projection`.
 - **World → canvas:** `camera.project(x, y, h?)` is where a place is drawn, in CSS pixels from the canvas's top-left (`(render px − the view's origin) × zoom / pixelRatio`), with `onScreen`; without a height, on the ground (null where it isn't loaded). `pick(project(…))` is the place again: HUD labels, off-screen arrows, click targets.
 - **Baking ahead (D-073):** each frame wants the visible tiles nearest first, then the tiles a view `lookAhead` seconds along the camera's motion would show (its velocity, eased over a quarter second; faster than 30 cells/s is a jump, not motion), then `prefetch` requests, then the ring around the view. `prefetch(x, y, radius?)` bakes the tiles within a radius (cells), or those a view centred there would show, and resolves once they are baked in the current rotation (or when the view is destroyed). `isDrawn(x, y)` says whether the ground under a place is baked, `stats().tilesPending` how many wanted tiles aren't.
 - **Nothing over the void:** a sprite isn't drawn where the ground under it isn't baked yet: entities skip themselves, and layers get `frame.isDrawn(x, y)` (traffic skips such vehicles, still baking their sprites). A sprite whose bake failed is left out instead of holding up `ready()`.
@@ -319,7 +330,7 @@ view.layers: list(), get(id), add(layer), remove(id), enable(id, on?, sublayer?)
 view.entities.add({
   model: { boxes: Box[]; key?: string } | { group: string; seed: number; size?; variant?; part? },
   x, y, h?,                 // cells, steps (default the ground)
-  heading?, headings?,      // radians; baked headings (16)
+  heading?, headings?,      // radians; baked headings (16), counted from the view's yaw (D-205)
   lift?, silhouette?, visible?,
   reveal?: { margin?, density? },  // see through what stands in front of it (D-079)
   wait?,                    // ready() waits for its sprite (default true; D-111)
@@ -328,7 +339,7 @@ view.entities.add({
 
 - **Reveal** (D-079): for a player among tall buildings. Within `margin` render px of the entity's sprite (default 24), the world's pixels in front of it are dithered away (`density`, 0–1, default 0.75) over a second bake of the tiles around it with their buildings and landmarks left out (they still cast their shadows). The first visible entity with `reveal` counts; a view with none bakes nothing extra. The example game turns it on for its car and plane; the viewer doesn't.
 
-- **Baking:** lazily, per view rotation and heading, shared by every entity with the same model. Heading 0 bakes the model as given, so the rover's sprite is the same as before.
+- **Baking:** lazily, per view rotation and heading, shared by every entity with the same model. Heading 0 bakes the model as given, so the rover's sprite is the same as before. In a view turned by a yaw (D-205), headings are rounded to the nearest of an entity's own count from the yaw (less whole steps of that count: `headingOffset(viewTurn(p), n)`), not from east, so one facing along the turned streets faces along the screen's diagonals; one with a single heading is drawn as given. Traffic counts its headings the same way, and bakes its vehicles again when the projection changes.
 - **Hidden entities** are baked too, so showing one is instant, but they don't hold up `ready()`. Nor does an entity whose ground isn't baked yet: it isn't drawn until its tile is (§7.2).
 - **Entities that don't wait** (`wait: false`, D-111): other players, effects, anything that comes, goes or turns all the time. Their bakes never hold up `ready()` or a view replacing another (§7.9); each shows once its first sprite is baked, then keeps its last pose while the next one bakes, as every entity does.
 - **Group models** are style assets drawn by their generator at the object voxel scale. Vehicle generators need `size`.
@@ -413,16 +424,18 @@ setRemoved(cells, isRemoved, objects?); followEdits(cells, view.edits, query?)  
 
 ```ts
 const boards = new Boards(view)       // or an openWorld; keeps every board to the world's edits
-const b = await boards.add({ x0, y0, w: 16, h: 16, cell: 0.5, samples? })   // board cells of half a world cell
+const b = await boards.add({ x0, y0, w: 16, h: 16, cell: 0.5, samples?, angle? })   // board cells of half a world cell; turned angle° about its middle (D-205)
 b.flags, b.height, b.top, b.surface, b.roadClass, b.objects   // Cells, in board coordinates: findPath(b, …), lineOfSight(b, …), viewshed(b, …)
-b.water[i]; b.object[i]; b.cover[i]; b.origin; b.cell; b.metersPerCell
-toBoard(b, x, y); toWorld(b, p); boardCellAt(b, x, y); boardRect(b, i); boardCellsUnder(b, area)
+b.water[i]; b.object[i]; b.cover[i]; b.origin; b.cell; b.angle; b.metersPerCell
+toBoard(b, x, y); toWorld(b, p); boardCellAt(b, x, y); boardRect(b, i); boardCellsUnder(b, area); boardBounds(b); turnOnBoard(b, x, y, back?)
 boards.onChange((board, cells) => …); boards.at(x, y)
 cutBoard(query, world, spec)          // one board, not kept to edits
+dominantAngle(query, [x0, y0, x1, y1]) // { deg, coherence }: the angle the buildings there keep to (D-205)
 ```
 
 - **Sampling:** each board cell is sampled `samples`² times (two a world cell by default, 1–8): its mean ground, the most common surface and road class, water and walls where they cover most of it, trees where any stand, and the object that stands tallest on most of its points (`object`, `cover`). At one sample a world cell it is `readCells`'s grid.
 - **Several on one map:** `Boards` samples again the cells of every board an op reaches (objects taken out or put back, terrain edited), whichever game made it; `add` loads the ground round a board as far as a building standing on it may reach, so its tops are known.
+- **Turned to the streets (D-205):** `angle` turns a board about its middle (degrees, x toward y: clockwise on a north-up map), so its cells lie along streets that run at an angle. `toWorld`, `toBoard`, `boardCellAt` and the sampling follow the turn; `origin` and `boardRect` stay in the board's frame before the turn (`turnOnBoard` puts a point of it in the world), and `boardBounds` is the box round its corners. With no angle, every answer is as before. `dominantAngle` finds the angle: over the footprints of the buildings in a rectangle, θ = arg(Σ L·e^{4iφ}) / 4 for edges of length L at angle φ, so a quarter turn counts the same as none; `coherence` (0–1) is how well they keep to it. Draw a turned board's view with `yawProjection(base, -angle)` and it lies along the screen's diagonals; `bakeTopDown(…, { angle })` draws its map along it.
 
 ### 7.7 What moved where
 

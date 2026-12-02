@@ -16,8 +16,8 @@ export class Camera {
   constructor(
     public canvasWidth: number,
     public canvasHeight: number,
-    /** How the view lays the world out (D-195). */
-    readonly projection: Projection = ISO_PROJECTION,
+    /** How the view lays the world out (D-195); `WorldView.setProjection` changes it (D-205). */
+    public projection: Projection = ISO_PROJECTION,
   ) {}
 
   get internalWidth(): number {
