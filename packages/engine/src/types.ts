@@ -185,6 +185,12 @@ export interface BakingOptions {
    */
   startTiles?: boolean | string | URL;
   /**
+   * Optional remote pre-baked tile CDN base URL (hosting `<world>/<prefixHash>/index.json`
+   * + `start.pxst` and/or `*.pxbt` tiles). Checked after IndexedDB and before WebGL2 baking;
+   * misses, edits, cutaways and unbaked rotations fall back to local baking automatically.
+   */
+  tiles?: string | URL;
+  /**
    * Megabytes of decoded terrain chunks to keep (D-120; default unlimited):
    * past it, the least recently used go, to load again when something
    * `ensure`s them. About 0.5 MB a 64-cell chunk with micro-terrain.
@@ -242,8 +248,9 @@ export interface WorldViewOptions {
   palette?: "day" | "night";
   /**
    * How the view lays the world out (D-195): `"iso"` (2:1, default), `"steep"`
-   * (4:3 higher camera), or an explicit `Projection`. Fixed for the view's
-   * life; its tiles are kept apart from other projections'. Painted-over hero
+   * (4:3 higher camera), or an explicit `Projection`, such as one turned by a
+   * yaw (`yawProjection`, D-205); `WorldView.setProjection` changes it. Its
+   * tiles are kept apart from other projections'. Painted-over hero
    * landmarks are resampled from their 2:1 paint (D-196).
    */
   projection?: ProjectionPreset | Projection;
@@ -306,7 +313,7 @@ export interface ViewCamera {
   readonly h: number;
   /** Quarter turns, 0–3. */
   rotation: Rotation;
-  /** How the view lays the world out (D-195): the 2:1 view unless `WorldViewOptions.projection` set another. */
+  /** How the view lays the world out (D-195): the 2:1 view unless `WorldViewOptions.projection` or `WorldView.setProjection` set another. */
   readonly projection: Projection;
   /** Integer upscale; setting it fixes the zoom (no longer "auto"). */
   zoom: number;
@@ -372,12 +379,37 @@ export interface ViewStats {
   renderMs: number;
   cache: "indexeddb" | "custom" | "off";
   cacheWrites: number;
+  /** Build-specific cache key prefix (`world|packageHash|styleHash|bake|...`), for prebake tools. */
+  tileKeyPrefix?: string;
   /**
    * Models that failed to generate in this view's bakes, drawn as
    * missing-model markers (D-072): each place once, a repeated object's
    * variant once. Each generator and cause is reported once through `onError`.
    */
   modelsFailed: number;
+}
+
+/** What `WorldView.prefetch` bakes, beyond a place (D-207). */
+export interface PrefetchOptions {
+  /** The tiles within this many cells of the place; none: those a view centred there would show. */
+  radius?: number;
+  /**
+   * For a view in this projection, such as one turned by a yaw that a later
+   * `setProjection` turns to: its tiles are baked into the tile cache only,
+   * never drawn or held on the GPU, after everything the view itself wants
+   * (its look-ahead, other prefetches), and `setProjection` to it finds them
+   * there. Without a radius, those a view centred there waits on (`ready`):
+   * the tiles it would show and the ring around them. Where tiles aren't
+   * kept (no cache) it resolves at once. The view's own projection, or once
+   * the view turns to it: as without.
+   */
+  projection?: ProjectionPreset | Projection;
+  /** For a view at this zoom, without a radius (default the camera's): a lower zoom shows more tiles. */
+  zoom?: number;
+  /** In these quarter turns (default the camera's, as it turns); each tile in all of them before the next tile. */
+  rotations?: readonly Rotation[];
+  /** Cancels the request: its tiles not baked yet aren't, and its promise resolves (one under way still finishes and is kept). */
+  signal?: AbortSignal;
 }
 
 /** One tile bake's timings (`recordBakes`). */
@@ -426,6 +458,8 @@ export interface FrameEvent extends FrameClock {
 export interface ViewState {
   camera: { x: number; y: number; h: number; rotation: Rotation; zoom: number };
   layers: Record<string, unknown>;
+  /** How the view laid the world out (D-205): `restore` sets it again (`setProjection`) where it differs. */
+  projection?: Projection;
   /** The controller's state (`Controller.serialize`), restored into a controller with the same id. */
   controller?: { id: string; state: unknown };
 }
@@ -504,9 +538,11 @@ export interface WorldView extends ControllerView {
    * fast player is heading, the next stop. Without a radius, the tiles a
    * view centred there would show; with one, the tiles within that many
    * cells. Resolves once they are baked in the current rotation (or when
-   * the view is destroyed).
+   * the view is destroyed). With options, for a view at another zoom, in
+   * other rotations, or in another projection (baked for later, kept in the
+   * tile cache: `PrefetchOptions.projection`, D-207); cancelled by a signal.
    */
-  prefetch(x: number, y: number, radius?: number): Promise<void>;
+  prefetch(x: number, y: number, radius?: number | PrefetchOptions): Promise<void>;
   /** Something changed that the engine can't see: redraw, and make `ready()` wait for it. */
   invalidate(): void;
   /** Set the drawing size (device pixels); with `size` omitted the view follows the canvas instead. */
@@ -520,14 +556,18 @@ export interface WorldView extends ControllerView {
    * straight down; a little shows the walls); shadows on by default. The
    * rectangle is widened to whole cells: the image's pixel (i, j) shows cell
    * (x + i / px, y + j / px) of `TopDownImage`. `cache` keeps it with the
-   * view's tiles (D-158). Null where nothing is there.
+   * view's tiles (D-158). With `angle` (degrees, x toward y), the rectangle
+   * is turned that much about its middle, as a board cut at an angle is
+   * (D-205), and the image lies along it, not north up: its pixel (i, j) is
+   * the rectangle's point (x0 + i / px, y0 + j / px) turned so. Null where
+   * nothing is there.
    */
   bakeTopDown(
     x0: number,
     y0: number,
     x1: number,
     y1: number,
-    opts?: { px?: number; tilt?: number; shadows?: boolean; cache?: boolean; sun?: [number, number, number] },
+    opts?: { px?: number; tilt?: number; shadows?: boolean; cache?: boolean; sun?: [number, number, number]; angle?: number },
   ): Promise<TopDownImage | null>;
   /**
    * An entity model's boxes (render units, as `EntitySpec.model` takes them)
@@ -538,6 +578,15 @@ export interface WorldView extends ControllerView {
   bakeSpriteTopDown(boxes: Box[], opts?: { px?: number; sun?: [number, number, number] }): Promise<TopDownSprite | null>;
   /** Called after every animation frame (from the start, before `ready()`); `dt` is game time. */
   onFrame(listener: (e: FrameEvent) => void): () => void;
+  /**
+   * Lay the world out another way from now on (D-205): a preset or any
+   * `Projection`, such as `yawProjection(STEEP_PROJECTION, -29)` for a city
+   * whose streets run at 29°. Every tile and sprite bakes again in it (the
+   * cache keeps each projection's tiles apart); the camera's focus, quarter
+   * turn and zoom stay. A layer that keeps sprites of its own bakes them
+   * again when `FrameInfo.projection` changes.
+   */
+  setProjection(projection: ProjectionPreset | Projection): void;
   /** The camera, every layer's state and the controller's (where it has `serialize`). */
   serialize(): ViewState;
   restore(state: ViewState): void;
@@ -760,10 +809,12 @@ export interface TopDownImage {
   rgba: Uint8ClampedArray<ArrayBuffer>;
   /** The baked image itself: palette indices (R) and local depth, for another palette. */
   image: BakedImage;
-  /** Screen px per world cell, and the world cell at the image's top-left corner. */
+  /** Screen px per world cell, and the world cell at the image's top-left corner (before an `angle` turns it). */
   px: number;
   x: number;
   y: number;
+  /** The turn asked for (degrees, `bakeTopDown`'s `angle`), if any. */
+  angle?: number;
 }
 
 /** An entity's `reveal`, with its defaults. */

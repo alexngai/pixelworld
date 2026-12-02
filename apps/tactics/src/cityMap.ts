@@ -19,6 +19,8 @@ export interface Rect {
   y0: number;
   x1: number;
   y1: number;
+  /** A board turned to its streets (D-205): its corners, drawn in place of the rectangle. */
+  corners?: { x: number; y: number }[];
 }
 
 export class CityMap {
@@ -45,7 +47,7 @@ export class CityMap {
     this.el = document.createElement("div");
     this.el.className = "citymap";
     this.el.hidden = true;
-    this.el.innerHTML = `<div class="caption">The city from above · drag to pan, wheel to zoom · <kbd>C</kbd> or <kbd>Esc</kbd> to close <span class="baking"></span></div>`;
+    this.el.innerHTML = `<div class="caption">The city from above · drag to pan, wheel to zoom<span class="close-hint"> · <kbd>C</kbd> or <kbd>Esc</kbd> to close</span> <span class="baking"></span></div>`;
     this.canvas = document.createElement("canvas");
     this.el.prepend(this.canvas);
     parent.append(this.el);
@@ -77,21 +79,25 @@ export class CityMap {
   }
 
   toggle(): void {
-    if (this.open) return void (this.el.hidden = true);
+    if (this.open) return this.close();
     const b = this.board();
     [this.cx, this.cy] = b ? [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2] : [this.view.camera.x, this.view.camera.y];
+    this.el.querySelector<HTMLElement>(".close-hint")!.hidden = false;
     this.el.hidden = false;
     this.draw();
   }
 
   close(): void {
     this.el.hidden = true;
+    // nothing more asked for from above while it's closed (D-207): its bakes go before tiles, and would hold up the fight's
+    this.top.tiles(0, 0, 0, 0);
   }
 
   /** Open it on a place (world cells), at a scale (px a cell) when given. */
-  show(x: number, y: number, k?: number): void {
+  show(x: number, y: number, k?: number, closeable = true): void {
     [this.cx, this.cy] = [x, y];
     if (k) this.k = k;
+    this.el.querySelector<HTMLElement>(".close-hint")!.hidden = !closeable;
     this.el.hidden = false;
     this.draw();
   }
@@ -173,7 +179,12 @@ export class CityMap {
       g.lineWidth = 2;
       g.shadowColor = "#ffd166";
       g.shadowBlur = 8;
-      g.strokeRect(bx, by, (b.x1 - b.x0) * k, (b.y1 - b.y0) * k);
+      if (b.corners) {
+        g.beginPath();
+        b.corners.forEach((p, n) => (n ? g.lineTo(...at(p.x, p.y)) : g.moveTo(...at(p.x, p.y))));
+        g.closePath();
+        g.stroke();
+      } else g.strokeRect(bx, by, (b.x1 - b.x0) * k, (b.y1 - b.y0) * k);
       g.shadowBlur = 0;
     }
     this.decorate?.(g, at, k);
@@ -193,6 +204,6 @@ export class CityMap {
       g.fillText(p.name, px + 12, py);
     }
     const baking = this.el.querySelector<HTMLElement>(".baking")!;
-    baking.textContent = tiles.length ? "" : "· baking the city from above…";
+    baking.textContent = tiles.length ? "" : "· baking…";
   }
 }

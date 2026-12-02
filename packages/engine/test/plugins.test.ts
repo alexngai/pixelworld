@@ -49,6 +49,19 @@ describe("a view's plugins", () => {
       expect.stringMatching(/^plugins:@pixelworlds\/city-sf#[0-9a-f]{8},my-props@2#[0-9a-f]{8}$/),
     ]);
   });
+
+  it("uses build-time codeHash directly without fetching module URLs, matching across bundle paths", async () => {
+    const fetchText = vi.fn(async () => {
+      throw new Error("should not fetch when codeHash is provided");
+    });
+    const viewBuild: PluginDescriptor = { name: "@pixelworlds/city-sf", url: "/view/assets/worker-AAA.js", version: "0.4.0", codeHash: "0123456789abcdef" };
+    const tacticsBuild: PluginDescriptor = { name: "@pixelworlds/city-sf", url: "/tactics/assets/worker-BBB.js", version: "0.4.0", codeHash: "0123456789abcdef" };
+    const k1 = await pluginsKey([viewBuild], fetchText);
+    const k2 = await pluginsKey([tacticsBuild], fetchText);
+    expect(k1).toEqual(["plugins:@pixelworlds/city-sf@0.4.0#0123456789abcdef"]);
+    expect(k2).toEqual(k1);
+    expect(fetchText).not.toHaveBeenCalled();
+  });
 });
 
 describe("a plugin's code in the tile cache key (D-072)", () => {

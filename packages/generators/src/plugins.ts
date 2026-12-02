@@ -46,6 +46,12 @@ export interface PluginDescriptor {
   plugin?: Plugin;
   /** Changes when the plugin draws differently: it keys the tile cache. */
   version?: string;
+  /**
+   * Build-time hash of the plugin's source code: when present, keys the tile
+   * cache identically across apps, dev servers and builds instead of hashing
+   * bundled module URLs.
+   */
+  codeHash?: string;
 }
 
 /** What registering a plugin added. */

@@ -28,7 +28,7 @@ from .http import CACHE_ROOT, HttpRangeFile, get
 
 BUCKET = "https://overturemaps-us-west-2.s3.amazonaws.com/"
 BBOX_COLS = ("bbox.xmin", "bbox.ymin", "bbox.xmax", "bbox.ymax")
-# a listing of 1,000 keys a page: a loop that runs past this is a bug (D-202)
+# a listing of 1,000 keys a page: a loop that runs past this is a bug (D-209)
 MAX_LIST_PAGES = 1000
 
 

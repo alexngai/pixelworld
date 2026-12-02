@@ -7,7 +7,7 @@ import { serveStatic, type Relay } from "@pixelworlds/multiplayer/server";
 import { DEFAULT_MAP, MAPS, planMap, type Layout } from "../src/rts/maps";
 import { BUILDINGS, MAX_RISE, OBJECTIVE, RTS_LOBBY, WOODS, cellIndex, findPath, passable, walkFrom, type MapGrid, type RtsEvent, type RtsSnap, type RtsWorldNet } from "../src/rts/rules";
 import { BOT, RtsRoom, attachRts, openRtsWorld, rtsLobby, type RtsWorld } from "../src/rts/server";
-import { WORLDS } from "../vite.config";
+import { WORLDS_LOCK } from "../../site/src/worlds";
 import { loopback } from "@pixelworlds/multiplayer/testing";
 
 /**
@@ -40,8 +40,8 @@ afterAll(() => {
 const foot = (g: MapGrid, [x, y]: [number, number], size: number) => Array.from({ length: size * size }, (_, k) => cellIndex(g, x + (k % size), y + Math.floor(k / size)));
 
 describe("Fogfront's maps from a level's cells (D-128)", () => {
-  it("every map's level is one a build ships", () => {
-    expect(WORLDS).toEqual(expect.arrayContaining(Object.values(MAPS).map((m) => m.world)));
+  it("every map's level is pinned in worlds.lock.json", () => {
+    expect(Object.keys(WORLDS_LOCK.worlds)).toEqual(expect.arrayContaining(Object.values(MAPS).map((m) => m.world)));
     expect(MAPS[DEFAULT_MAP]!.layout).toBeDefined(); // the Presidio's, by hand
   });
 

@@ -1,4 +1,4 @@
-import type { FrameInfo, Layer, LayerContext, Sprite, SpriteDraw, Sublayer } from "@pixelworlds/engine";
+import { headingOffset, viewTurn, type FrameInfo, type Layer, type LayerContext, type Sprite, type SpriteDraw, type Sublayer } from "@pixelworlds/engine";
 import { generateModel, modelBoxes, resolveAsset, type AssetCatalog, type Box, type VoxelModel } from "@pixelworlds/generators";
 import { fetchWorldJson, parseWorldFile, type WorldManifest } from "@pixelworlds/world-format";
 import type { VehicleKind } from "./catalog";
@@ -140,6 +140,9 @@ export class TrafficLayer implements Layer {
   private pending = 0;
   /** Counts the views the layer joined and left: a bake asked for in an earlier one is dropped when it arrives. */
   private generation = 0;
+  /** The projection the sprites are baked in (its rows), and where its headings are counted from (radians, D-205). */
+  private laidOut = "";
+  private offset = 0;
   /** Milliseconds spent in the last frame: simulation, and turning poses into sprites. */
   simMs = 0;
   drawMs = 0;
@@ -281,7 +284,7 @@ export class TrafficLayer implements Layer {
   /** The boxes of one vehicle model at one heading (render units). */
   private boxes(kind: VehicleKind, variant: number, part: number, heading: number): Box[] {
     const rs = this.renderScale;
-    const angle = (heading * 2 * Math.PI) / HEADINGS;
+    const angle = (heading * 2 * Math.PI) / HEADINGS + this.offset;
     const { assets, rampIds } = this;
     const group = `vehicle.${kind}`;
     if (assets && rampIds && resolveAsset(assets, group)) {
@@ -323,14 +326,22 @@ export class TrafficLayer implements Layer {
   /** Sprites for this frame's vehicles; `complete` is false while some are still baking. */
   sprites(frame: FrameInfo): { list: SpriteDraw[]; complete: boolean } {
     const rotation = frame.rotation;
+    // the view laid out another way (D-205: another yaw): every sprite baked again in it, headings counted from its yaw
+    const proj = frame.projection;
+    const laidOut = [...proj.x, ...proj.y, ...proj.d].join(",");
+    if (laidOut !== this.laidOut) {
+      if (this.laidOut) this.leave();
+      this.laidOut = laidOut;
+      this.offset = headingOffset(viewTurn(proj), HEADINGS);
+    }
     const list: SpriteDraw[] = [];
     this.drawn = [];
     const t0 = performance.now();
     let complete = true;
     for (const p of this.poses()) {
       if (!this.shown.has(SUBLAYER_OF[p.kind])) continue;
-      // heading in this view, as a heading in rotation 0
-      const k = Math.round((p.heading / (2 * Math.PI)) * HEADINGS);
+      // heading in this view, as a heading in rotation 0 (from the view's yaw)
+      const k = Math.round(((p.heading - this.offset) / (2 * Math.PI)) * HEADINGS);
       const heading = (((k + (HEADINGS / 4) * rotation) % HEADINGS) + HEADINGS) % HEADINGS;
       const key = this.key(p, heading);
       this.request(key, p.kind, p.variant, TrafficLayer.partKey(p.part), heading);

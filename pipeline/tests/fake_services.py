@@ -1,4 +1,4 @@
-"""Fake web services for the record sources' tests (D-202): each is a stand-in
+"""Fake web services for the record sources' tests (D-209): each is a stand-in
 for `http.get` that answers the way the real service does, including the ways
 it can cut a result short."""
 

@@ -34,7 +34,7 @@ sources:
 | `terrain` | `sources.dem` (and `micro.dem`, if micro-terrain reads another) | every build | `usgs-3dep-1arcsec`, `usgs-3dep-13arcsec` (United States); `copernicus-glo30`, `copernicus-glo30-ground` (worldwide, D-107); `ign-rgealti`, `ign-lidar-hd-mnt` (France, D-084); `gsi-dem` (Japan, D-089) |
 | `landcover` | `sources.landcover` | every build | `esa-worldcover-2021` |
 | `features` | `sources.features` | every build: roads, paths, rivers, rails, water, land use, barriers, buildings, transit | `overture` (option `release`, required) |
-| `facts` | `sources.facts` | `objects.typology` | `datasf` (San Francisco), `pluto` (New York), `apur` (Paris), `plateau` (Japan), `areas` (facts written in the spec, by neighbourhood box, D-107), `file` (records in a GeoParquet, GeoPackage or GeoJSON file, by a field map, D-203) |
+| `facts` | `sources.facts` | `objects.typology` | `datasf` (San Francisco), `pluto` (New York), `apur` (Paris), `plateau` (Japan), `areas` (facts written in the spec, by neighbourhood box, D-107), `file` (records in a GeoParquet, GeoPackage or GeoJSON file, by a field map, D-210) |
 | `canopy` | `sources.canopy` (default `meta-chm`) | `canopy:` rules, `ground.lawn.wooded` | `meta-chm` |
 | `heights` | `sources.heights` (default `usgs-3dep-lidar`) | `objects.buildings.lidar` | `usgs-3dep-lidar` (option `project`, required) |
 | `importance` | `sources.importance` (default `wikidata`) | `warp.importance` (`pixelworld importance`) | `wikidata` |
@@ -114,7 +114,7 @@ A facts source (role `facts`) gives each building facts from public records, for
 
 In most cities the iconic type is in the class code rather than in year plus use (see [second-region.md](second-region.md) §2), so map the source's native class to `class` unchanged and let the spec's rules name codes.
 
-**Records in a file, no code** (D-203). Where a place publishes its building records as a file of polygons (footprints, lots or neighbourhoods) in GeoParquet, GeoPackage or GeoJSON, the built-in `file` source reads them with a field map:
+**Records in a file, no code** (D-210). Where a place publishes its building records as a file of polygons (footprints, lots or neighbourhoods) in GeoParquet, GeoPackage or GeoJSON, the built-in `file` source reads them with a field map:
 
 ```yaml
 sources:
@@ -295,7 +295,7 @@ The group `pixelworld.stages` is reserved for build hooks: code a package runs a
   - Make every choice by a stable order (sort keys; break ties the same way every time).
 - **Cache downloads** under `pixelworld_pipeline.sources.http.cache_dir("<name>")`. That is `$PIXELWORLD_CACHE/<name>/` if set, else `pipeline/.cache/<name>/` in a checkout of this repository, else `~/.cache/pixelworld/<name>/` for an installed pipeline. Every checkout and worktree that links the cache then shares them. Name cache files by what they hold (dataset, vintage, columns), and change the name when the query changes, so an old file is never read for a new query.
 - **Fetch politely:** use `pixelworld_pipeline.sources.http.get` (the project's User-Agent, retries with backoff), and `http.get_json` for JSON, which turns an HTML page or an XML exception report into an error that names your source.
-- **Read everything the server counts:** a server may send fewer records a page than asked for, so a short page is no sign of the end. Page with the shared pagers: `sources/arcgis.py` (ArcGIS REST), `sources/wfs.py` (WFS 2.0) and `sources/socrata.py` (Socrata). They check what they read against the server's own count and fail on less (D-202). Cache a result only once it is complete.
+- **Read everything the server counts:** a server may send fewer records a page than asked for, so a short page is no sign of the end. Page with the shared pagers: `sources/arcgis.py` (ArcGIS REST), `sources/wfs.py` (WFS 2.0) and `sources/socrata.py` (Socrata). They check what they read against the server's own count and fail on less (D-209). Cache a result only once it is complete.
 - **Licences:** only openly licensed data, checked when integrated and recorded in [data-sources.md](data-sources.md). Credit it in `attribution`, which goes into every world that uses the source.
 - **No network in tests:** monkeypatch the fetchers, as `test_city_sf.py` does; `pipeline/tests/fake_services.py` has fake ArcGIS, WFS and Socrata servers that also cap, lose and repeat pages.
 - **Don't write into the package.** Sources return data; the pipeline writes the world package.

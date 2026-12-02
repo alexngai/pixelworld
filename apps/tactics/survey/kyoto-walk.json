@@ -3,12 +3,13 @@
  "zoning": "character",
  "zones": 28,
  "candidates": 9622,
- "passed": 1289,
+ "passed": 1293,
  "sites": [
   {
    "x0": 184,
    "y0": 56,
    "cell": 1,
+   "angle": 0,
    "toward": [
     -1,
     -1
@@ -54,6 +55,7 @@
    "x0": 44,
    "y0": 228,
    "cell": 2,
+   "angle": 0,
    "toward": [
     -1,
     -1
@@ -95,99 +97,10 @@
    "lat": 34.991
   },
   {
-   "x0": 176,
-   "y0": 104,
-   "cell": 1,
-   "toward": [
-    -1,
-    -1
-   ],
-   "score": 0.711,
-   "parts": {
-    "readability": 0.902,
-    "interactables": 0.733,
-    "character": 0.47
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.673,
-    "clearance": 1,
-    "water": 1,
-    "fire": 1,
-    "topples": 0.5,
-    "leaps": 0.667,
-    "bands": 0.667,
-    "chokepoints": 0.667,
-    "landmark": 0.289,
-    "signature": 0.592,
-    "richness": 0.566,
-    "age": 0.43
-   },
-   "facts": {
-    "buildings": 11,
-    "hiddenCells": 2,
-    "water": 3,
-    "burnable": 10,
-    "cut": 0,
-    "landmark": "gion-torii-west",
-    "typology": "building.machiya"
-   },
-   "cutObjects": [],
-   "zone": 7,
-   "name": "by the Gion Torii",
-   "area": "Pontochō",
-   "lon": 135.772,
-   "lat": 35.002
-  },
-  {
-   "x0": 156,
-   "y0": 156,
-   "cell": 1,
-   "toward": [
-    -1,
-    -1
-   ],
-   "score": 0.679,
-   "parts": {
-    "readability": 0.942,
-    "interactables": 0.617,
-    "character": 0.445
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.808,
-    "clearance": 1,
-    "water": 1,
-    "fire": 1,
-    "topples": 0,
-    "leaps": 0.667,
-    "bands": 0.333,
-    "chokepoints": 1,
-    "landmark": 0.266,
-    "signature": 0.75,
-    "richness": 0.475,
-    "age": 0.146
-   },
-   "facts": {
-    "buildings": 14,
-    "hiddenCells": 1,
-    "water": 3,
-    "burnable": 8,
-    "cut": 0,
-    "landmark": "gion-torii-west",
-    "typology": "building.house.gabled"
-   },
-   "cutObjects": [],
-   "zone": 14,
-   "name": "house blocks near Shijō-Kawaramachi",
-   "area": "Shijō-Kawaramachi",
-   "lon": 135.77,
-   "lat": 34.998
-  },
-  {
    "x0": 236,
    "y0": 56,
    "cell": 2,
+   "angle": 0,
    "toward": [
     -1,
     -1
@@ -235,6 +148,7 @@
    "x0": 104,
    "y0": 236,
    "cell": 1,
+   "angle": 0,
    "toward": [
     -1,
     -1
@@ -281,6 +195,7 @@
    "x0": 144,
    "y0": 264,
    "cell": 1,
+   "angle": 0,
    "toward": [
     -1,
     -1
@@ -325,6 +240,7 @@
    "x0": 52,
    "y0": 252,
    "cell": 2,
+   "angle": 0,
    "toward": [
     -1,
     -1
@@ -370,9 +286,56 @@
    "lat": 34.989
   },
   {
+   "x0": 156,
+   "y0": 128,
+   "cell": 1,
+   "angle": 23,
+   "toward": [
+    1,
+    1
+   ],
+   "score": 0.641,
+   "parts": {
+    "readability": 0.941,
+    "interactables": 0.467,
+    "character": 0.496
+   },
+   "terms": {
+    "hidden": 1,
+    "terraced": 0.802,
+    "clearance": 1,
+    "water": 1,
+    "fire": 1,
+    "topples": 0,
+    "leaps": 0,
+    "bands": 0.333,
+    "chokepoints": 0.667,
+    "landmark": 0.307,
+    "signature": 0.849,
+    "richness": 0.463,
+    "age": 0.224
+   },
+   "facts": {
+    "buildings": 12,
+    "hiddenCells": 1,
+    "water": 6,
+    "burnable": 14,
+    "cut": 0,
+    "landmark": "gion-torii-west",
+    "typology": "building.midrise"
+   },
+   "cutObjects": [],
+   "zone": 14,
+   "name": "by the Gion Torii",
+   "area": "Shijō-Kawaramachi",
+   "lon": 135.77,
+   "lat": 35
+  },
+  {
    "x0": 136,
    "y0": 100,
    "cell": 2,
+   "angle": 0,
    "toward": [
     -1,
     1
@@ -426,6 +389,7 @@
    "x0": 100,
    "y0": 16,
    "cell": 1,
+   "angle": 0,
    "toward": [
     -1,
     1
@@ -473,6 +437,7 @@
    "x0": 236,
    "y0": 92,
    "cell": 1,
+   "angle": 0,
    "toward": [
     -1,
     -1
@@ -515,98 +480,10 @@
    "lat": 35.003
   },
   {
-   "x0": 156,
-   "y0": 124,
-   "cell": 1,
-   "toward": [
-    1,
-    -1
-   ],
-   "score": 0.62,
-   "parts": {
-    "readability": 0.92,
-    "interactables": 0.517,
-    "character": 0.534
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.735,
-    "clearance": 1,
-    "water": 1,
-    "fire": 1,
-    "topples": 0,
-    "leaps": 0.333,
-    "bands": 0.333,
-    "chokepoints": 0.667,
-    "landmark": 0.304,
-    "signature": 0.901,
-    "richness": 0.449,
-    "age": 0.403
-   },
-   "facts": {
-    "buildings": 12,
-    "hiddenCells": 8,
-    "water": 6,
-    "burnable": 10,
-    "cut": 0,
-    "landmark": "gion-torii-west",
-    "typology": "building.midrise"
-   },
-   "cutObjects": [],
-   "zone": 14,
-   "name": "by the Gion Torii",
-   "area": "Shijō-Kawaramachi",
-   "lon": 135.77,
-   "lat": 35
-  },
-  {
-   "x0": 276,
-   "y0": 184,
-   "cell": 1,
-   "toward": [
-    -1,
-    1
-   ],
-   "score": 0.615,
-   "parts": {
-    "readability": 0.961,
-    "interactables": 0.292,
-    "character": 0.591
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.869,
-    "clearance": 1,
-    "water": 0,
-    "fire": 0.5,
-    "topples": 0,
-    "leaps": 0.667,
-    "bands": 0.333,
-    "chokepoints": 0.333,
-    "landmark": 0.8,
-    "signature": 0.606,
-    "richness": 0.499,
-    "age": 0.294
-   },
-   "facts": {
-    "buildings": 14,
-    "hiddenCells": 1,
-    "water": 0,
-    "burnable": 24,
-    "cut": 0,
-    "landmark": "kiyomizu-dera-pagoda",
-    "typology": "building.midrise"
-   },
-   "cutObjects": [],
-   "zone": 15,
-   "name": "by the Kiyomizu Dera Pagoda",
-   "lon": 135.783,
-   "lat": 34.995
-  },
-  {
    "x0": 84,
    "y0": 16,
    "cell": 1,
+   "angle": 0,
    "toward": [
     1,
     1
@@ -656,6 +533,7 @@
    "x0": 200,
    "y0": 224,
    "cell": 2,
+   "angle": 0,
    "toward": [
     -1,
     -1
@@ -702,6 +580,7 @@
    "x0": 72,
    "y0": 124,
    "cell": 1,
+   "angle": 0,
    "toward": [
     -1,
     -1
@@ -748,9 +627,55 @@
    "lat": 35
   },
   {
+   "x0": 216,
+   "y0": 180,
+   "cell": 1,
+   "angle": 0,
+   "toward": [
+    -1,
+    -1
+   ],
+   "score": 0.59,
+   "parts": {
+    "readability": 0.884,
+    "interactables": 0.517,
+    "character": 0.478
+   },
+   "terms": {
+    "hidden": 1,
+    "terraced": 0.613,
+    "clearance": 1,
+    "water": 0,
+    "fire": 1,
+    "topples": 0,
+    "leaps": 1,
+    "bands": 0.333,
+    "chokepoints": 1,
+    "landmark": 0.22,
+    "signature": 0.817,
+    "richness": 0.535,
+    "age": 0.22
+   },
+   "facts": {
+    "buildings": 14,
+    "hiddenCells": 8,
+    "water": 0,
+    "burnable": 5,
+    "cut": 0,
+    "landmark": "yasaka-pagoda",
+    "typology": "building.house.gabled"
+   },
+   "cutObjects": [],
+   "zone": 19,
+   "name": "house blocks",
+   "lon": 135.776,
+   "lat": 34.995
+  },
+  {
    "x0": 112,
    "y0": 92,
    "cell": 1,
+   "angle": 0,
    "toward": [
     1,
     1
@@ -805,6 +730,7 @@
    "x0": 256,
    "y0": 136,
    "cell": 1,
+   "angle": 0,
    "toward": [
     -1,
     1
@@ -850,9 +776,55 @@
    "lat": 34.999
   },
   {
+   "x0": 240,
+   "y0": 240,
+   "cell": 2,
+   "angle": 12,
+   "toward": [
+    -1,
+    -1
+   ],
+   "score": 0.575,
+   "parts": {
+    "readability": 0.95,
+    "interactables": 0.451,
+    "character": 0.317
+   },
+   "terms": {
+    "hidden": 1,
+    "terraced": 0.835,
+    "clearance": 1,
+    "water": 0,
+    "fire": 0.563,
+    "topples": 0,
+    "leaps": 1,
+    "bands": 0.333,
+    "chokepoints": 1,
+    "landmark": 0.106,
+    "signature": 0.472,
+    "richness": 0.463,
+    "age": 0.185
+   },
+   "facts": {
+    "buildings": 9,
+    "hiddenCells": 4,
+    "water": 0,
+    "burnable": 23,
+    "cut": 0,
+    "landmark": "kiyomizu-dera-pagoda",
+    "typology": "building.residential"
+   },
+   "cutObjects": [],
+   "zone": 24,
+   "name": "residential blocks",
+   "lon": 135.779,
+   "lat": 34.99
+  },
+  {
    "x0": 40,
    "y0": 92,
    "cell": 1,
+   "angle": 0,
    "toward": [
     -1,
     -1
@@ -903,9 +875,58 @@
    "lat": 35.003
   },
   {
+   "x0": 252,
+   "y0": 108,
+   "cell": 1,
+   "angle": 0,
+   "toward": [
+    -1,
+    -1
+   ],
+   "score": 0.569,
+   "parts": {
+    "readability": 0.857,
+    "interactables": 0.517,
+    "character": 0.437
+   },
+   "terms": {
+    "hidden": 1,
+    "terraced": 0.577,
+    "clearance": 0.938,
+    "water": 0,
+    "fire": 1,
+    "topples": 0,
+    "leaps": 1,
+    "bands": 0.333,
+    "chokepoints": 1,
+    "landmark": 0.279,
+    "signature": 0.653,
+    "richness": 0.494,
+    "age": 0.227
+   },
+   "facts": {
+    "buildings": 14,
+    "hiddenCells": 8,
+    "water": 0,
+    "burnable": 15,
+    "cut": 4,
+    "landmark": "yasaka-shrine-west-gate",
+    "typology": "building.house.gabled"
+   },
+   "cutObjects": [
+    23730
+   ],
+   "zone": 9,
+   "name": "house blocks near Gion",
+   "area": "Gion",
+   "lon": 135.78,
+   "lat": 35.002
+  },
+  {
    "x0": 20,
    "y0": 96,
    "cell": 1,
+   "angle": 0,
    "toward": [
     1,
     1
@@ -958,6 +979,7 @@
    "x0": 24,
    "y0": 168,
    "cell": 1,
+   "angle": 0,
    "toward": [
     1,
     1
@@ -1006,6 +1028,7 @@
    "x0": 260,
    "y0": 180,
    "cell": 1,
+   "angle": 0,
    "toward": [
     -1,
     1
@@ -1053,6 +1076,7 @@
    "x0": 60,
    "y0": 104,
    "cell": 1,
+   "angle": 0,
    "toward": [
     1,
     -1
@@ -1103,56 +1127,10 @@
    "lat": 35.002
   },
   {
-   "x0": 248,
-   "y0": 244,
-   "cell": 1,
-   "toward": [
-    -1,
-    -1
-   ],
-   "score": 0.537,
-   "parts": {
-    "readability": 0.803,
-    "interactables": 0.451,
-    "character": 0.337
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.746,
-    "clearance": 0.516,
-    "water": 0,
-    "fire": 0.563,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 1,
-    "landmark": 0.115,
-    "signature": 0.503,
-    "richness": 0.477,
-    "age": 0.214
-   },
-   "facts": {
-    "buildings": 10,
-    "hiddenCells": 2,
-    "water": 0,
-    "burnable": 23,
-    "cut": 31,
-    "landmark": "kiyomizu-dera-pagoda",
-    "typology": "building.residential"
-   },
-   "cutObjects": [
-    29445,
-    32750
-   ],
-   "zone": 24,
-   "name": "residential blocks",
-   "lon": 135.78,
-   "lat": 34.99
-  },
-  {
    "x0": 48,
    "y0": 168,
    "cell": 1,
+   "angle": 0,
    "toward": [
     1,
     1
@@ -1199,6 +1177,7 @@
    "x0": 272,
    "y0": 140,
    "cell": 1,
+   "angle": 0,
    "toward": [
     -1,
     -1
@@ -1243,6 +1222,7 @@
    "x0": 36,
    "y0": 52,
    "cell": 2,
+   "angle": 0,
    "toward": [
     -1,
     -1
@@ -1287,12 +1267,12 @@
   {
    "name": "Pontochō",
    "score": 0.679,
-   "rank": 0.016
+   "rank": 0.019
   },
   {
    "name": "Gion",
    "score": 0.547,
-   "rank": 0.396
+   "rank": 0.382
   },
   {
    "name": "Shijō-Kawaramachi",
@@ -1302,22 +1282,23 @@
  ],
  "samples": [
   {
-   "x0": 212,
-   "y0": 108,
-   "cell": 2,
+   "x0": 208,
+   "y0": 112,
+   "cell": 1,
+   "angle": 0,
    "toward": [
     -1,
     -1
    ],
-   "score": 0.682,
+   "score": 0.643,
    "parts": {
-    "readability": 0.892,
+    "readability": 0.884,
     "interactables": 0.517,
-    "character": 0.652
+    "character": 0.59
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.64,
+    "terraced": 0.613,
     "clearance": 1,
     "water": 0,
     "fire": 1,
@@ -1325,16 +1306,16 @@
     "leaps": 1,
     "bands": 0.333,
     "chokepoints": 1,
-    "landmark": 0.706,
-    "signature": 0.829,
-    "richness": 0.552,
-    "age": 0.355
+    "landmark": 0.669,
+    "signature": 0.734,
+    "richness": 0.528,
+    "age": 0.246
    },
    "facts": {
     "buildings": 12,
-    "hiddenCells": 3,
+    "hiddenCells": 6,
     "water": 0,
-    "burnable": 7,
+    "burnable": 5,
     "cut": 0,
     "landmark": "yasaka-pagoda",
     "typology": "building.house.gabled"
@@ -1343,716 +1324,511 @@
    "zone": 13,
    "name": "Gion",
    "area": "Gion",
-   "lon": 135.776,
+   "lon": 135.775,
    "lat": 35.002,
    "sample": true
   },
   {
-   "x0": 128,
-   "y0": 184,
+   "x0": 184,
+   "y0": 116,
    "cell": 2,
+   "angle": 0,
    "toward": [
-    1,
-    1
+    -1,
+    -1
    ],
-   "score": 0.66,
+   "score": 0.628,
    "parts": {
-    "readability": 0.954,
-    "interactables": 0.533,
-    "character": 0.484
+    "readability": 0.87,
+    "interactables": 0.467,
+    "character": 0.589
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.847,
+    "terraced": 0.567,
     "clearance": 1,
-    "water": 1,
+    "water": 0,
     "fire": 1,
     "topples": 0,
-    "leaps": 0,
-    "bands": 0.667,
+    "leaps": 1,
+    "bands": 0.333,
     "chokepoints": 0.667,
-    "landmark": 0.107,
-    "signature": 0.78,
-    "richness": 0.578,
-    "age": 0.493
+    "landmark": 0.8,
+    "signature": 0.597,
+    "richness": 0.559,
+    "age": 0.199
    },
    "facts": {
-    "buildings": 6,
-    "hiddenCells": 3,
-    "water": 12,
-    "burnable": 7,
+    "buildings": 14,
+    "hiddenCells": 5,
+    "water": 0,
+    "burnable": 16,
     "cut": 0,
-    "landmark": "gion-torii-west",
-    "typology": "building.house.gabled"
+    "landmark": "gion-torii-east",
+    "typology": "building.residential"
    },
    "cutObjects": [],
-   "zone": 18,
-   "name": "house blocks",
-   "lon": 135.767,
-   "lat": 34.995,
+   "zone": 7,
+   "name": "by the Gion Torii",
+   "area": "Gion",
+   "lon": 135.773,
+   "lat": 35.001,
    "sample": true
   },
   {
-   "x0": 168,
-   "y0": 28,
-   "cell": 2,
+   "x0": 232,
+   "y0": 220,
+   "cell": 1,
+   "angle": 15,
    "toward": [
-    1,
-    1
+    -1,
+    -1
    ],
-   "score": 0.642,
+   "score": 0.607,
    "parts": {
-    "readability": 0.933,
-    "interactables": 0.696,
-    "character": 0.424
+    "readability": 0.945,
+    "interactables": 0.467,
+    "character": 0.459
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.812,
-    "clearance": 0.957,
-    "water": 1,
-    "fire": 0.75,
+    "terraced": 0.869,
+    "clearance": 0.938,
+    "water": 0,
+    "fire": 0.667,
     "topples": 0,
     "leaps": 1,
-    "bands": 0.667,
+    "bands": 0.333,
     "chokepoints": 1,
-    "landmark": 0.08,
-    "signature": 0.68,
-    "richness": 0.594,
-    "age": 0.321
+    "landmark": 0.138,
+    "signature": 0.879,
+    "richness": 0.478,
+    "age": 0.233
    },
    "facts": {
-    "buildings": 12,
-    "hiddenCells": 9,
-    "water": 10,
-    "burnable": 20,
-    "cut": 11,
-    "landmark": "yasaka-shrine-west-gate",
-    "typology": "building.midrise"
+    "buildings": 13,
+    "hiddenCells": 6,
+    "water": 0,
+    "burnable": 2,
+    "cut": 4,
+    "landmark": "kiyomizu-dera-pagoda",
+    "typology": "building.house.gabled"
    },
    "cutObjects": [
-    27835,
-    27920,
-    31330
+    3949,
+    16719,
+    18402
    ],
-   "zone": 2,
-   "name": "midrise blocks near Pontochō",
-   "area": "Pontochō",
-   "lon": 135.771,
-   "lat": 35.009,
+   "zone": 19,
+   "name": "house blocks",
+   "lon": 135.778,
+   "lat": 34.992,
    "sample": true
   },
   {
    "x0": 300,
-   "y0": 20,
-   "cell": 2,
+   "y0": 16,
+   "cell": 1,
+   "angle": 0,
    "toward": [
     -1,
     -1
    ],
-   "score": 0.618,
+   "score": 0.598,
    "parts": {
-    "readability": 0.933,
+    "readability": 0.922,
     "interactables": 0.517,
-    "character": 0.424
+    "character": 0.425
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.797,
-    "clearance": 0.977,
+    "terraced": 0.741,
+    "clearance": 1,
     "water": 0,
     "fire": 1,
     "topples": 0,
     "leaps": 1,
     "bands": 0.333,
     "chokepoints": 1,
-    "landmark": 0.147,
-    "signature": 0.723,
-    "richness": 0.534,
-    "age": 0.197
+    "landmark": 0.128,
+    "signature": 0.722,
+    "richness": 0.55,
+    "age": 0.218
    },
    "facts": {
-    "buildings": 9,
-    "hiddenCells": 5,
+    "buildings": 7,
+    "hiddenCells": 7,
     "water": 0,
-    "burnable": 6,
-    "cut": 6,
+    "burnable": 8,
+    "cut": 0,
     "landmark": "chion-in-sanmon",
     "typology": "building.house.gabled"
    },
-   "cutObjects": [
-    4513,
-    24210
-   ],
+   "cutObjects": [],
    "zone": 4,
    "name": "house blocks",
-   "lon": 135.786,
+   "lon": 135.785,
    "lat": 35.01,
    "sample": true
   },
   {
-   "x0": 276,
-   "y0": 20,
-   "cell": 2,
-   "toward": [
-    -1,
-    -1
-   ],
-   "score": 0.608,
-   "parts": {
-    "readability": 0.923,
-    "interactables": 0.417,
-    "character": 0.471
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.761,
-    "clearance": 0.98,
-    "water": 0,
-    "fire": 0.333,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 1,
-    "landmark": 0.186,
-    "signature": 0.736,
-    "richness": 0.597,
-    "age": 0.305
-   },
-   "facts": {
-    "buildings": 12,
-    "hiddenCells": 2,
-    "water": 0,
-    "burnable": 1,
-    "cut": 5,
-    "landmark": "chion-in-sanmon",
-    "typology": "building.machiya"
-   },
-   "cutObjects": [
-    27098,
-    33625
-   ],
-   "zone": 3,
-   "name": "machiya blocks",
-   "lon": 135.783,
-   "lat": 35.01,
-   "sample": true
-  },
-  {
-   "x0": 132,
-   "y0": 212,
+   "x0": 140,
+   "y0": 124,
    "cell": 1,
+   "angle": 16,
    "toward": [
     1,
     1
    ],
-   "score": 0.591,
+   "score": 0.583,
    "parts": {
-    "readability": 0.956,
-    "interactables": 0.467,
-    "character": 0.392
+    "readability": 0.8,
+    "interactables": 0.683,
+    "character": 0.488
    },
    "terms": {
-    "hidden": 1,
-    "terraced": 0.88,
-    "clearance": 0.969,
-    "water": 1,
-    "fire": 0.333,
-    "topples": 0,
-    "leaps": 0.333,
-    "bands": 0.333,
-    "chokepoints": 1,
-    "landmark": 0.04,
-    "signature": 0.752,
-    "richness": 0.424,
-    "age": 0.323
-   },
-   "facts": {
-    "buildings": 6,
-    "hiddenCells": 6,
-    "water": 12,
-    "burnable": 1,
-    "cut": 2,
-    "landmark": "kyoto-tower",
-    "typology": "building.house.gabled"
-   },
-   "cutObjects": [
-    15297,
-    27485
-   ],
-   "zone": 20,
-   "name": "house blocks",
-   "lon": 135.767,
-   "lat": 34.993,
-   "sample": true
-  },
-  {
-   "x0": 84,
-   "y0": 128,
-   "cell": 1,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.579,
-   "parts": {
-    "readability": 0.777,
-    "interactables": 0.5,
-    "character": 0.441
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.465,
-    "clearance": 0.75,
-    "water": 1,
-    "fire": 0,
-    "topples": 1,
+    "hidden": 0.854,
+    "terraced": 0.63,
+    "clearance": 0.906,
+    "water": 0,
+    "fire": 1,
+    "topples": 0.5,
     "leaps": 1,
-    "bands": 0,
-    "chokepoints": 0,
-    "landmark": 0.02,
-    "signature": 0.818,
+    "bands": 0.667,
+    "chokepoints": 1,
+    "landmark": 0.242,
+    "signature": 0.727,
     "richness": 0.538,
-    "age": 0.367
+    "age": 0.419
    },
    "facts": {
-    "buildings": 10,
-    "hiddenCells": 0,
+    "buildings": 11,
+    "hiddenCells": 11,
     "water": 0,
-    "burnable": 0,
-    "cut": 16,
+    "burnable": 16,
+    "cut": 6,
     "landmark": "gion-torii-west",
     "typology": "building.midrise"
    },
    "cutObjects": [
-    3940,
-    7502,
-    8790,
-    16094,
-    25787,
-    26667,
-    31942
+    10588,
+    31777
    ],
-   "floor": 18.52,
-   "zone": 12,
-   "name": "rooftops near Shijō-Kawaramachi",
+   "zone": 14,
+   "name": "Shijō-Kawaramachi",
    "area": "Shijō-Kawaramachi",
-   "lon": 135.762,
+   "lon": 135.768,
    "lat": 35,
    "sample": true
   },
   {
-   "x0": 148,
-   "y0": 88,
-   "cell": 2,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.568,
-   "parts": {
-    "readability": 0.846,
-    "interactables": 0.367,
-    "character": 0.479
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.635,
-    "clearance": 0.82,
-    "water": 1,
-    "fire": 0,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 0,
-    "landmark": 0.208,
-    "signature": 0.675,
-    "richness": 0.547,
-    "age": 0.516
-   },
-   "facts": {
-    "buildings": 10,
-    "hiddenCells": 0,
-    "water": 0,
-    "burnable": 0,
-    "cut": 46,
-    "landmark": "gion-torii-west",
-    "typology": "building.midrise"
-   },
-   "cutObjects": [
-    6701,
-    24148,
-    26202,
-    30016
-   ],
-   "floor": 19.2,
-   "zone": 11,
-   "name": "rooftops of Shijō-Kawaramachi",
-   "area": "Shijō-Kawaramachi",
-   "lon": 135.769,
-   "lat": 35.003,
-   "sample": true
-  },
-  {
-   "x0": 192,
-   "y0": 228,
+   "x0": 236,
+   "y0": 172,
    "cell": 1,
+   "angle": 0,
    "toward": [
     -1,
     -1
    ],
-   "score": 0.563,
+   "score": 0.579,
    "parts": {
-    "readability": 0.897,
-    "interactables": 0.489,
-    "character": 0.342
+    "readability": 0.949,
+    "interactables": 0.367,
+    "character": 0.403
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.656,
+    "terraced": 0.881,
+    "clearance": 0.938,
+    "water": 0,
+    "fire": 1,
+    "topples": 0,
+    "leaps": 1,
+    "bands": 0.333,
+    "chokepoints": 0,
+    "landmark": 0.288,
+    "signature": 0.512,
+    "richness": 0.495,
+    "age": 0.265
+   },
+   "facts": {
+    "buildings": 11,
+    "hiddenCells": 2,
+    "water": 0,
+    "burnable": 10,
+    "cut": 4,
+    "landmark": "yasaka-pagoda",
+    "typology": "building.residential"
+   },
+   "cutObjects": [
+    25213
+   ],
+   "zone": 19,
+   "name": "by the Yasaka Pagoda",
+   "lon": 135.778,
+   "lat": 34.996,
+   "sample": true
+  },
+  {
+   "x0": 24,
+   "y0": 216,
+   "cell": 2,
+   "angle": 0,
+   "toward": [
+    -1,
+    -1
+   ],
+   "score": 0.573,
+   "parts": {
+    "readability": 0.787,
+    "interactables": 0.367,
+    "character": 0.566
+   },
+   "terms": {
+    "hidden": 1,
+    "terraced": 0.289,
     "clearance": 1,
     "water": 0,
-    "fire": 0.813,
+    "fire": 0,
     "topples": 0,
     "leaps": 1,
     "bands": 0.333,
     "chokepoints": 1,
-    "landmark": 0.013,
-    "signature": 0.667,
-    "richness": 0.389,
-    "age": 0.274
+    "landmark": 0.61,
+    "signature": 0.712,
+    "richness": 0.563,
+    "age": 0.192
    },
    "facts": {
-    "buildings": 9,
-    "hiddenCells": 6,
+    "buildings": 13,
+    "hiddenCells": 1,
     "water": 0,
-    "burnable": 19,
+    "burnable": 0,
     "cut": 0,
-    "landmark": "gion-torii-east",
+    "landmark": "kyoto-tower",
     "typology": "building.house.gabled"
    },
    "cutObjects": [],
-   "zone": 20,
+   "zone": 17,
    "name": "house blocks",
-   "lon": 135.773,
-   "lat": 34.991,
+   "lon": 135.755,
+   "lat": 34.992,
    "sample": true
   },
   {
-   "x0": 60,
-   "y0": 112,
+   "x0": 88,
+   "y0": 272,
    "cell": 1,
+   "angle": 0,
    "toward": [
     1,
     1
    ],
-   "score": 0.558,
+   "score": 0.563,
    "parts": {
-    "readability": 0.756,
-    "interactables": 0.5,
-    "character": 0.394
+    "readability": 0.888,
+    "interactables": 0.483,
+    "character": 0.502
    },
    "terms": {
-    "hidden": 1,
-    "terraced": 0.669,
-    "clearance": 0.422,
-    "water": 1,
+    "hidden": 0.958,
+    "terraced": 0.701,
+    "clearance": 0.984,
+    "water": 0,
     "fire": 0,
-    "topples": 1,
-    "leaps": 1,
-    "bands": 0,
-    "chokepoints": 0,
-    "landmark": 0,
-    "signature": 0.773,
-    "richness": 0.441,
-    "age": 0.348
+    "topples": 0.5,
+    "leaps": 0.667,
+    "bands": 0.667,
+    "chokepoints": 1,
+    "landmark": 0.293,
+    "signature": 0.677,
+    "richness": 0.606,
+    "age": 0.393
    },
    "facts": {
-    "buildings": 9,
-    "hiddenCells": 0,
+    "buildings": 12,
+    "hiddenCells": 10,
     "water": 0,
     "burnable": 0,
-    "cut": 37,
+    "cut": 1,
+    "landmark": "kyoto-tower",
     "typology": "building.midrise"
    },
    "cutObjects": [
-    813,
-    4295,
-    4487,
-    13619,
-    19729,
-    26716,
-    27702,
-    29069,
-    30489,
-    32987
+    25444
    ],
-   "floor": 19.2,
-   "zone": 5,
-   "name": "tower rooftops",
-   "lon": 135.759,
-   "lat": 35.002,
+   "zone": 23,
+   "name": "by the Kyoto Tower",
+   "lon": 135.762,
+   "lat": 34.987,
    "sample": true
   },
   {
-   "x0": 228,
-   "y0": 80,
-   "cell": 1,
+   "x0": 156,
+   "y0": 56,
+   "cell": 2,
+   "angle": 0,
    "toward": [
     1,
     1
    ],
-   "score": 0.548,
+   "score": 0.557,
    "parts": {
-    "readability": 0.801,
-    "interactables": 0.467,
-    "character": 0.622
+    "readability": 0.804,
+    "interactables": 0.633,
+    "character": 0.453
    },
    "terms": {
     "hidden": 0.854,
-    "terraced": 0.593,
+    "terraced": 0.598,
+    "clearance": 0.961,
+    "water": 1,
+    "fire": 0.333,
+    "topples": 0,
+    "leaps": 1,
+    "bands": 0.667,
+    "chokepoints": 1,
+    "landmark": 0.104,
+    "signature": 0.755,
+    "richness": 0.557,
+    "age": 0.372
+   },
+   "facts": {
+    "buildings": 12,
+    "hiddenCells": 11,
+    "water": 4,
+    "burnable": 1,
+    "cut": 10,
+    "landmark": "gion-torii-west",
+    "typology": "building.midrise"
+   },
+   "cutObjects": [
+    951,
+    16077,
+    18104,
+    18676
+   ],
+   "zone": 7,
+   "name": "Pontochō",
+   "area": "Pontochō",
+   "lon": 135.77,
+   "lat": 35.006,
+   "sample": true
+  },
+  {
+   "x0": 280,
+   "y0": 48,
+   "cell": 1,
+   "angle": 13,
+   "toward": [
+    -1,
+    -1
+   ],
+   "score": 0.551,
+   "parts": {
+    "readability": 0.913,
+    "interactables": 0.467,
+    "character": 0.263
+   },
+   "terms": {
+    "hidden": 1,
+    "terraced": 0.71,
+    "clearance": 1,
+    "water": 1,
+    "fire": 0,
+    "topples": 0,
+    "leaps": 1,
+    "bands": 0.333,
+    "chokepoints": 0.667,
+    "landmark": 0.278,
+    "signature": 0.392,
+    "richness": 0.197,
+    "age": 0.083
+   },
+   "facts": {
+    "buildings": 10,
+    "hiddenCells": 4,
+    "water": 6,
+    "burnable": 34,
+    "cut": 0,
+    "landmark": "chion-in-sanmon",
+    "typology": "building.midrise"
+   },
+   "cutObjects": [],
+   "zone": 3,
+   "name": "midrise blocks",
+   "lon": 135.783,
+   "lat": 35.007,
+   "sample": true
+  },
+  {
+   "x0": 112,
+   "y0": 204,
+   "cell": 1,
+   "angle": 15,
+   "toward": [
+    -1,
+    1
+   ],
+   "score": 0.536,
+   "parts": {
+    "readability": 0.929,
+    "interactables": 0.367,
+    "character": 0.357
+   },
+   "terms": {
+    "hidden": 1,
+    "terraced": 0.802,
     "clearance": 0.953,
     "water": 0,
     "fire": 1,
     "topples": 0,
     "leaps": 0.667,
     "bands": 0.333,
-    "chokepoints": 1,
-    "landmark": 0.8,
-    "signature": 0.745,
-    "richness": 0.469,
-    "age": 0.273
-   },
-   "facts": {
-    "buildings": 13,
-    "hiddenCells": 11,
-    "water": 0,
-    "burnable": 5,
-    "cut": 3,
-    "landmark": "yasaka-shrine-west-gate",
-    "typology": "building.midrise"
-   },
-   "cutObjects": [
-    3547,
-    7847
-   ],
-   "zone": 7,
-   "name": "by the Yasaka Shrine West Gate",
-   "area": "Gion",
-   "lon": 135.777,
-   "lat": 35.004,
-   "sample": true
-  },
-  {
-   "x0": 28,
-   "y0": 268,
-   "cell": 2,
-   "toward": [
-    -1,
-    -1
-   ],
-   "score": 0.543,
-   "parts": {
-    "readability": 0.892,
-    "interactables": 0.433,
-    "character": 0.447
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.678,
-    "clearance": 0.953,
-    "water": 0,
-    "fire": 0,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0.667,
-    "chokepoints": 1,
-    "landmark": 0.281,
-    "signature": 0.63,
-    "richness": 0.506,
-    "age": 0.319
-   },
-   "facts": {
-    "buildings": 10,
-    "hiddenCells": 9,
-    "water": 0,
-    "burnable": 0,
-    "cut": 12,
-    "landmark": "kyoto-tower",
-    "typology": "building.midrise"
-   },
-   "cutObjects": [
-    12972
-   ],
-   "zone": 22,
-   "name": "by the Kyoto Tower",
-   "lon": 135.756,
-   "lat": 34.987,
-   "sample": true
-  },
-  {
-   "x0": 84,
-   "y0": 260,
-   "cell": 2,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.538,
-   "parts": {
-    "readability": 0.83,
-    "interactables": 0.3,
-    "character": 0.475
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.583,
-    "clearance": 0.82,
-    "water": 1,
-    "fire": 0,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0,
-    "chokepoints": 0,
-    "landmark": 0.293,
-    "signature": 0.644,
-    "richness": 0.585,
-    "age": 0.318
-   },
-   "facts": {
-    "buildings": 8,
-    "hiddenCells": 0,
-    "water": 0,
-    "burnable": 0,
-    "cut": 46,
-    "landmark": "kyoto-tower",
-    "typology": "building.midrise"
-   },
-   "cutObjects": [
-    8893,
-    11789,
-    12153,
-    14001,
-    14182
-   ],
-   "floor": 17.3,
-   "zone": 18,
-   "name": "rooftops by the Kyoto Tower",
-   "lon": 135.762,
-   "lat": 34.988,
-   "sample": true
-  },
-  {
-   "x0": 116,
-   "y0": 248,
-   "cell": 1,
-   "toward": [
-    -1,
-    -1
-   ],
-   "score": 0.534,
-   "parts": {
-    "readability": 0.865,
-    "interactables": 0.433,
-    "character": 0.447
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.59,
-    "clearance": 0.953,
-    "water": 0,
-    "fire": 0,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0.667,
-    "chokepoints": 1,
-    "landmark": 0.168,
-    "signature": 0.722,
-    "richness": 0.498,
-    "age": 0.369
-   },
-   "facts": {
-    "buildings": 12,
-    "hiddenCells": 9,
-    "water": 0,
-    "burnable": 0,
-    "cut": 3,
-    "landmark": "kyoto-tower",
-    "typology": "building.midrise"
-   },
-   "cutObjects": [
-    1850,
-    25440
-   ],
-   "zone": 23,
-   "name": "midrise blocks",
-   "lon": 135.765,
-   "lat": 34.989,
-   "sample": true
-  },
-  {
-   "x0": 228,
-   "y0": 200,
-   "cell": 1,
-   "toward": [
-    -1,
-    -1
-   ],
-   "score": 0.53,
-   "parts": {
-    "readability": 0.916,
-    "interactables": 0.317,
-    "character": 0.337
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.719,
-    "clearance": 1,
-    "water": 0,
-    "fire": 1,
-    "topples": 0,
-    "leaps": 0.333,
-    "bands": 0.333,
     "chokepoints": 0.333,
-    "landmark": 0.172,
-    "signature": 0.462,
-    "richness": 0.451,
-    "age": 0.226
+    "landmark": 0.074,
+    "signature": 0.602,
+    "richness": 0.533,
+    "age": 0.14
    },
    "facts": {
-    "buildings": 10,
-    "hiddenCells": 2,
+    "buildings": 5,
+    "hiddenCells": 6,
     "water": 0,
-    "burnable": 9,
-    "cut": 0,
-    "landmark": "yasaka-pagoda",
-    "typology": "building.residential"
+    "burnable": 7,
+    "cut": 3,
+    "landmark": "kyoto-tower",
+    "typology": "building.house.gabled"
    },
-   "cutObjects": [],
-   "zone": 19,
-   "name": "residential blocks",
-   "lon": 135.777,
-   "lat": 34.994,
+   "cutObjects": [
+    40,
+    16103
+   ],
+   "zone": 18,
+   "name": "house blocks",
+   "lon": 135.765,
+   "lat": 34.993,
    "sample": true
   },
   {
-   "x0": 184,
-   "y0": 84,
+   "x0": 100,
+   "y0": 244,
    "cell": 1,
+   "angle": 0,
    "toward": [
     -1,
     -1
    ],
-   "score": 0.521,
+   "score": 0.523,
    "parts": {
-    "readability": 0.868,
+    "readability": 0.794,
     "interactables": 0.433,
-    "character": 0.403
+    "character": 0.423
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.585,
-    "clearance": 0.969,
+    "terraced": 0.573,
+    "clearance": 0.688,
     "water": 0,
     "fire": 0,
     "topples": 0.5,
@@ -2060,315 +1836,268 @@
     "bands": 0.667,
     "chokepoints": 1,
     "landmark": 0.219,
-    "signature": 0.556,
-    "richness": 0.517,
-    "age": 0.28
+    "signature": 0.696,
+    "richness": 0.419,
+    "age": 0.292
    },
    "facts": {
-    "buildings": 14,
-    "hiddenCells": 9,
+    "buildings": 9,
+    "hiddenCells": 7,
     "water": 0,
     "burnable": 0,
-    "cut": 2,
-    "landmark": "yasaka-shrine-west-gate",
+    "cut": 20,
+    "landmark": "kyoto-tower",
     "typology": "building.midrise"
    },
    "cutObjects": [
-    17497,
-    20029
-   ],
-   "zone": 7,
-   "name": "Pontochō",
-   "area": "Pontochō",
-   "lon": 135.773,
-   "lat": 35.004,
-   "sample": true
-  },
-  {
-   "x0": 24,
-   "y0": 224,
-   "cell": 1,
-   "toward": [
-    -1,
-    1
-   ],
-   "score": 0.516,
-   "parts": {
-    "readability": 0.904,
-    "interactables": 0.417,
-    "character": 0.363
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.719,
-    "clearance": 0.953,
-    "water": 0,
-    "fire": 0.333,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 1,
-    "landmark": 0.169,
-    "signature": 0.532,
-    "richness": 0.521,
-    "age": 0.151
-   },
-   "facts": {
-    "buildings": 11,
-    "hiddenCells": 9,
-    "water": 0,
-    "burnable": 1,
-    "cut": 3,
-    "landmark": "kyoto-tower",
-    "typology": "building.residential"
-   },
-   "cutObjects": [
-    7775,
-    26642
-   ],
-   "zone": 22,
-   "name": "residential blocks",
-   "lon": 135.755,
-   "lat": 34.991,
-   "sample": true
-  },
-  {
-   "x0": 92,
-   "y0": 276,
-   "cell": 1,
-   "toward": [
-    -1,
-    -1
-   ],
-   "score": 0.51,
-   "parts": {
-    "readability": 0.807,
-    "interactables": 0.483,
-    "character": 0.467
-   },
-   "terms": {
-    "hidden": 0.854,
-    "terraced": 0.602,
-    "clearance": 0.969,
-    "water": 0,
-    "fire": 0,
-    "topples": 0.5,
-    "leaps": 0.667,
-    "bands": 0.667,
-    "chokepoints": 1,
-    "landmark": 0.274,
-    "signature": 0.581,
-    "richness": 0.596,
-    "age": 0.41
-   },
-   "facts": {
-    "buildings": 12,
-    "hiddenCells": 11,
-    "water": 0,
-    "burnable": 0,
-    "cut": 2,
-    "landmark": "kyoto-tower",
-    "typology": "building.house.gabled"
-   },
-   "cutObjects": [
-    16663
+    1487,
+    9378,
+    14214
    ],
    "zone": 23,
-   "name": "house blocks",
+   "name": "midrise blocks",
    "lon": 135.763,
-   "lat": 34.987,
+   "lat": 34.99,
    "sample": true
   },
   {
-   "x0": 92,
-   "y0": 128,
+   "x0": 200,
+   "y0": 40,
    "cell": 1,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.504,
-   "parts": {
-    "readability": 0.822,
-    "interactables": 0.517,
-    "character": 0.391
-   },
-   "terms": {
-    "hidden": 0.854,
-    "terraced": 0.742,
-    "clearance": 0.859,
-    "water": 0,
-    "fire": 1,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 1,
-    "landmark": 0.052,
-    "signature": 0.651,
-    "richness": 0.528,
-    "age": 0.321
-   },
-   "facts": {
-    "buildings": 12,
-    "hiddenCells": 11,
-    "water": 0,
-    "burnable": 3,
-    "cut": 9,
-    "landmark": "gion-torii-west",
-    "typology": "building.residential"
-   },
-   "cutObjects": [
-    419,
-    7810,
-    21497,
-    24907
-   ],
-   "zone": 12,
-   "name": "residential blocks near Shijō-Kawaramachi",
-   "area": "Shijō-Kawaramachi",
-   "lon": 135.763,
-   "lat": 35,
-   "sample": true
-  },
-  {
-   "x0": 88,
-   "y0": 76,
-   "cell": 2,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.497,
-   "parts": {
-    "readability": 0.827,
-    "interactables": 0.25,
-    "character": 0.399
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.483,
-    "clearance": 0.93,
-    "water": 1,
-    "fire": 0,
-    "topples": 0,
-    "leaps": 0.667,
-    "bands": 0,
-    "chokepoints": 0,
-    "landmark": 0,
-    "signature": 0.697,
-    "richness": 0.531,
-    "age": 0.381
-   },
-   "facts": {
-    "buildings": 8,
-    "hiddenCells": 0,
-    "water": 0,
-    "burnable": 0,
-    "cut": 18,
-    "typology": "building.midrise"
-   },
-   "cutObjects": [
-    7869,
-    16010,
-    18138,
-    24575
-   ],
-   "floor": 20.1,
-   "zone": 6,
-   "name": "rooftops near Shijō-Kawaramachi",
-   "area": "Shijō-Kawaramachi",
-   "lon": 135.763,
-   "lat": 35.004,
-   "sample": true
-  },
-  {
-   "x0": 280,
-   "y0": 68,
-   "cell": 1,
+   "angle": 0,
    "toward": [
     -1,
     -1
    ],
-   "score": 0.491,
+   "score": 0.506,
    "parts": {
-    "readability": 0.914,
-    "interactables": 0.367,
-    "character": 0.325
+    "readability": 0.847,
+    "interactables": 0.417,
+    "character": 0.394
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.712,
+    "terraced": 0.491,
     "clearance": 1,
     "water": 0,
     "fire": 1,
     "topples": 0,
-    "leaps": 0.667,
+    "leaps": 0.333,
     "bands": 0.333,
-    "chokepoints": 0.333,
-    "landmark": 0.343,
-    "signature": 0.532,
-    "richness": 0.167,
-    "age": 0.139
+    "chokepoints": 1,
+    "landmark": 0.626,
+    "signature": 0.27,
+    "richness": 0.407,
+    "age": 0.154
    },
    "facts": {
-    "buildings": 9,
+    "buildings": 6,
     "hiddenCells": 9,
     "water": 0,
-    "burnable": 4,
+    "burnable": 8,
     "cut": 0,
-    "landmark": "chion-in-sanmon",
-    "typology": "building.house.gabled"
+    "landmark": "yasaka-shrine-west-gate",
+    "typology": "building.residential"
    },
    "cutObjects": [],
-   "zone": 9,
-   "name": "by the Chion In Sanmon",
-   "area": "Gion",
-   "lon": 135.783,
-   "lat": 35.006,
+   "zone": 2,
+   "name": "residential blocks near Pontochō",
+   "area": "Pontochō",
+   "lon": 135.774,
+   "lat": 35.008,
    "sample": true
   },
   {
-   "x0": 68,
-   "y0": 40,
+   "x0": 32,
+   "y0": 168,
    "cell": 1,
+   "angle": 0,
+   "toward": [
+    -1,
+    1
+   ],
+   "score": 0.501,
+   "parts": {
+    "readability": 0.712,
+    "interactables": 0.733,
+    "character": 0.427
+   },
+   "terms": {
+    "hidden": 0.542,
+    "terraced": 0.766,
+    "clearance": 0.953,
+    "water": 0,
+    "fire": 1,
+    "topples": 1,
+    "leaps": 1,
+    "bands": 0.667,
+    "chokepoints": 0.667,
+    "landmark": 0,
+    "signature": 0.809,
+    "richness": 0.45,
+    "age": 0.481
+   },
+   "facts": {
+    "buildings": 13,
+    "hiddenCells": 14,
+    "water": 0,
+    "burnable": 5,
+    "cut": 3,
+    "typology": "building.machiya"
+   },
+   "cutObjects": [
+    10945
+   ],
+   "zone": 17,
+   "name": "machiya blocks",
+   "lon": 135.756,
+   "lat": 34.997,
+   "sample": true
+  },
+  {
+   "x0": 212,
+   "y0": 136,
+   "cell": 1,
+   "angle": 0,
    "toward": [
     -1,
     -1
    ],
-   "score": 0.48,
+   "score": 0.455,
    "parts": {
-    "readability": 0.76,
-    "interactables": 0.35,
-    "character": 0.303
+    "readability": 0.752,
+    "interactables": 0.439,
+    "character": 0.453
+   },
+   "terms": {
+    "hidden": 0.75,
+    "terraced": 0.6,
+    "clearance": 0.938,
+    "water": 0,
+    "fire": 0.813,
+    "topples": 0,
+    "leaps": 1,
+    "bands": 0.333,
+    "chokepoints": 0.667,
+    "landmark": 0.273,
+    "signature": 0.716,
+    "richness": 0.501,
+    "age": 0.209
+   },
+   "facts": {
+    "buildings": 13,
+    "hiddenCells": 12,
+    "water": 0,
+    "burnable": 19,
+    "cut": 4,
+    "landmark": "gion-torii-east",
+    "typology": "building.house.gabled"
+   },
+   "cutObjects": [
+    24806
+   ],
+   "zone": 13,
+   "name": "house blocks near Gion",
+   "area": "Gion",
+   "lon": 135.776,
+   "lat": 34.999,
+   "sample": true
+  },
+  {
+   "x0": 64,
+   "y0": 164,
+   "cell": 2,
+   "angle": 0,
+   "toward": [
+    1,
+    1
+   ],
+   "score": 0.442,
+   "parts": {
+    "readability": 0.78,
+    "interactables": 0.433,
+    "character": 0.383
+   },
+   "terms": {
+    "hidden": 0.75,
+    "terraced": 0.674,
+    "clearance": 0.961,
+    "water": 0,
+    "fire": 0.333,
+    "topples": 0,
+    "leaps": 0.667,
+    "bands": 0.667,
+    "chokepoints": 1,
+    "landmark": 0,
+    "signature": 0.654,
+    "richness": 0.518,
+    "age": 0.385
+   },
+   "facts": {
+    "buildings": 14,
+    "hiddenCells": 12,
+    "water": 0,
+    "burnable": 1,
+    "cut": 10,
+    "typology": "building.midrise"
+   },
+   "cutObjects": [
+    595,
+    6689,
+    14480,
+    23826
+   ],
+   "zone": 12,
+   "name": "midrise blocks",
+   "lon": 135.76,
+   "lat": 34.997,
+   "sample": true
+  },
+  {
+   "x0": 72,
+   "y0": 36,
+   "cell": 1,
+   "angle": 0,
+   "toward": [
+    -1,
+    -1
+   ],
+   "score": 0.423,
+   "parts": {
+    "readability": 0.693,
+    "interactables": 0.25,
+    "character": 0.311
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.461,
-    "clearance": 0.688,
+    "terraced": 0.642,
+    "clearance": 0.203,
     "water": 1,
     "fire": 0,
     "topples": 0.5,
-    "leaps": 0.667,
+    "leaps": 0,
     "bands": 0,
     "chokepoints": 0,
     "landmark": 0,
-    "signature": 0.465,
-    "richness": 0.488,
-    "age": 0.279
+    "signature": 0.628,
+    "richness": 0.384,
+    "age": 0.175
    },
    "facts": {
     "buildings": 3,
     "hiddenCells": 0,
     "water": 0,
     "burnable": 0,
-    "cut": 20,
+    "cut": 51,
     "typology": "building.midrise"
    },
    "cutObjects": [
-    8791,
+    4594,
+    11331,
+    11332,
     16076
    ],
-   "floor": 21,
+   "floor": 21.5,
    "zone": 5,
    "name": "tower rooftops",
    "lon": 135.76,
@@ -2376,342 +2105,146 @@
    "sample": true
   },
   {
-   "x0": 216,
-   "y0": 236,
-   "cell": 2,
+   "x0": 292,
+   "y0": 60,
+   "cell": 1,
+   "angle": 0,
    "toward": [
-    -1,
+    1,
     1
    ],
-   "score": 0.47,
+   "score": 0.408,
    "parts": {
-    "readability": 0.895,
-    "interactables": 0.302,
-    "character": 0.253
+    "readability": 0.793,
+    "interactables": 0.314,
+    "character": 0.251
    },
    "terms": {
     "hidden": 1,
-    "terraced": 0.65,
-    "clearance": 1,
+    "terraced": 0.441,
+    "clearance": 0.844,
     "water": 0,
-    "fire": 0.125,
-    "topples": 0,
-    "leaps": 0.667,
-    "bands": 0.667,
-    "chokepoints": 0.333,
-    "landmark": 0.052,
-    "signature": 0.381,
-    "richness": 0.348,
-    "age": 0.239
-   },
-   "facts": {
-    "buildings": 8,
-    "hiddenCells": 6,
-    "water": 0,
-    "burnable": 30,
-    "cut": 0,
-    "landmark": "kiyomizu-dera-pagoda",
-    "typology": "building.temple"
-   },
-   "cutObjects": [],
-   "zone": 19,
-   "name": "temple blocks",
-   "lon": 135.777,
-   "lat": 34.99,
-   "sample": true
-  },
-  {
-   "x0": 124,
-   "y0": 276,
-   "cell": 1,
-   "toward": [
-    -1,
-    -1
-   ],
-   "score": 0.462,
-   "parts": {
-    "readability": 0.833,
-    "interactables": 0.367,
-    "character": 0.322
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.561,
-    "clearance": 0.859,
-    "water": 0,
-    "fire": 0,
+    "fire": 0.313,
     "topples": 0,
     "leaps": 1,
     "bands": 0.333,
-    "chokepoints": 1,
-    "landmark": 0.148,
-    "signature": 0.555,
-    "richness": 0.345,
-    "age": 0.165
+    "chokepoints": 0.333,
+    "landmark": 0.285,
+    "signature": 0.483,
+    "richness": 0.081,
+    "age": 0
    },
    "facts": {
-    "buildings": 5,
+    "buildings": 11,
     "hiddenCells": 9,
     "water": 0,
-    "burnable": 0,
-    "cut": 9,
-    "landmark": "kyoto-tower",
-    "typology": "building.midrise"
-   },
-   "cutObjects": [
-    29045
-   ],
-   "zone": 26,
-   "name": "midrise blocks",
-   "lon": 135.766,
-   "lat": 34.987,
-   "sample": true
-  },
-  {
-   "x0": 152,
-   "y0": 36,
-   "cell": 2,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.45,
-   "parts": {
-    "readability": 0.792,
-    "interactables": 0.417,
-    "character": 0.414
-   },
-   "terms": {
-    "hidden": 0.75,
-    "terraced": 0.724,
-    "clearance": 0.949,
-    "water": 1,
-    "fire": 0,
-    "topples": 0,
-    "leaps": 0.333,
-    "bands": 0.333,
-    "chokepoints": 1,
-    "landmark": 0.05,
-    "signature": 0.716,
-    "richness": 0.547,
-    "age": 0.318
-   },
-   "facts": {
-    "buildings": 14,
-    "hiddenCells": 12,
-    "water": 2,
-    "burnable": 0,
-    "cut": 13,
-    "landmark": "yasaka-shrine-west-gate",
-    "typology": "building.midrise"
-   },
-   "cutObjects": [
-    842,
-    6176,
-    19466,
-    21594,
-    23986
-   ],
-   "zone": 1,
-   "name": "midrise blocks near Pontochō",
-   "area": "Pontochō",
-   "lon": 135.77,
-   "lat": 35.008,
-   "sample": true
-  },
-  {
-   "x0": 16,
-   "y0": 64,
-   "cell": 1,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.435,
-   "parts": {
-    "readability": 0.679,
-    "interactables": 0.517,
-    "character": 0.436
-   },
-   "terms": {
-    "hidden": 0.646,
-    "terraced": 0.565,
-    "clearance": 0.875,
-    "water": 0,
-    "fire": 1,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 1,
-    "landmark": 0,
-    "signature": 0.842,
-    "richness": 0.523,
-    "age": 0.351
-   },
-   "facts": {
-    "buildings": 13,
-    "hiddenCells": 13,
-    "water": 0,
-    "burnable": 6,
-    "cut": 8,
+    "burnable": 27,
+    "cut": 10,
+    "landmark": "chion-in-sanmon",
     "typology": "building.house.gabled"
    },
    "cutObjects": [
-    10958,
-    10998,
-    11811,
-    25430
+    2548,
+    13928,
+    15179,
+    17973
    ],
-   "zone": 0,
-   "name": "house blocks",
-   "lon": 135.754,
+   "zone": 9,
+   "name": "by the Chion In Sanmon",
+   "lon": 135.784,
    "lat": 35.006,
    "sample": true
   },
   {
-   "x0": 48,
-   "y0": 20,
+   "x0": 252,
+   "y0": 244,
    "cell": 1,
+   "angle": 18,
    "toward": [
     -1,
     -1
    ],
-   "score": 0.417,
+   "score": 0.391,
    "parts": {
-    "readability": 0.744,
-    "interactables": 0.383,
-    "character": 0.399
+    "readability": 0.869,
+    "interactables": 0.176,
+    "character": 0.309
    },
    "terms": {
-    "hidden": 0.75,
-    "terraced": 0.651,
-    "clearance": 0.844,
+    "hidden": 0.958,
+    "terraced": 0.873,
+    "clearance": 0.703,
     "water": 0,
-    "fire": 0,
+    "fire": 0.063,
     "topples": 0,
-    "leaps": 0.667,
-    "bands": 0.667,
-    "chokepoints": 1,
-    "landmark": 0,
-    "signature": 0.781,
-    "richness": 0.501,
-    "age": 0.267
+    "leaps": 0.333,
+    "bands": 0.333,
+    "chokepoints": 0.333,
+    "landmark": 0.123,
+    "signature": 0.472,
+    "richness": 0.426,
+    "age": 0.164
    },
    "facts": {
-    "buildings": 11,
-    "hiddenCells": 12,
+    "buildings": 14,
+    "hiddenCells": 10,
     "water": 0,
-    "burnable": 0,
-    "cut": 10,
+    "burnable": 31,
+    "cut": 19,
+    "landmark": "kiyomizu-dera-pagoda",
     "typology": "building.midrise"
    },
    "cutObjects": [
-    99,
-    7413,
-    7654,
-    13839,
-    28417
+    32750
    ],
-   "zone": 5,
+   "zone": 24,
    "name": "midrise blocks",
-   "lon": 135.758,
-   "lat": 35.01,
+   "lon": 135.78,
+   "lat": 34.99,
    "sample": true
   },
   {
    "x0": 64,
-   "y0": 156,
+   "y0": 20,
    "cell": 1,
+   "angle": 0,
    "toward": [
     1,
     1
    ],
-   "score": 0.4,
+   "score": 0.372,
    "parts": {
-    "readability": 0.615,
-    "interactables": 0.533,
-    "character": 0.374
+    "readability": 0.762,
+    "interactables": 0.283,
+    "character": 0.346
    },
    "terms": {
-    "hidden": 0.646,
-    "terraced": 0.677,
-    "clearance": 0.484,
+    "hidden": 0.75,
+    "terraced": 0.725,
+    "clearance": 0.828,
     "water": 0,
     "fire": 0,
     "topples": 0.5,
-    "leaps": 1,
+    "leaps": 0,
     "bands": 0.667,
-    "chokepoints": 1,
+    "chokepoints": 0.333,
     "landmark": 0,
-    "signature": 0.748,
-    "richness": 0.389,
-    "age": 0.352
+    "signature": 0.798,
+    "richness": 0.319,
+    "age": 0.182
    },
    "facts": {
-    "buildings": 9,
-    "hiddenCells": 13,
+    "buildings": 7,
+    "hiddenCells": 12,
     "water": 0,
     "burnable": 0,
-    "cut": 33,
+    "cut": 11,
     "typology": "building.midrise"
    },
    "cutObjects": [
-    9927,
-    21042,
-    21593,
-    27775,
-    33561
-   ],
-   "zone": 12,
-   "name": "midrise blocks",
-   "lon": 135.759,
-   "lat": 34.998,
-   "sample": true
-  },
-  {
-   "x0": 60,
-   "y0": 20,
-   "cell": 2,
-   "toward": [
-    -1,
-    -1
-   ],
-   "score": 0.377,
-   "parts": {
-    "readability": 0.617,
-    "interactables": 0.533,
-    "character": 0.36
-   },
-   "terms": {
-    "hidden": 0.542,
-    "terraced": 0.507,
-    "clearance": 0.883,
-    "water": 0,
-    "fire": 0.667,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0.667,
-    "chokepoints": 1,
-    "landmark": 0,
-    "signature": 0.669,
-    "richness": 0.463,
-    "age": 0.287
-   },
-   "facts": {
-    "buildings": 12,
-    "hiddenCells": 14,
-    "water": 0,
-    "burnable": 2,
-    "cut": 30,
-    "typology": "building.midrise"
-   },
-   "cutObjects": [
-    11622,
-    12362,
-    14144,
-    16722,
-    25941,
-    27220
+    4223,
+    17841,
+    32643
    ],
    "zone": 1,
    "name": "midrise blocks",
@@ -2720,103 +2253,154 @@
    "sample": true
   },
   {
-   "x0": 80,
-   "y0": 64,
+   "x0": 120,
+   "y0": 60,
    "cell": 1,
+   "angle": 0,
    "toward": [
     -1,
     -1
    ],
-   "score": 0.278,
+   "score": 0.314,
    "parts": {
-    "readability": 0.527,
-    "interactables": 0.483,
-    "character": 0.325
+    "readability": 0.546,
+    "interactables": 0.517,
+    "character": 0.387
    },
    "terms": {
     "hidden": 0.333,
-    "terraced": 0.502,
-    "clearance": 0.906,
+    "terraced": 0.485,
+    "clearance": 1,
     "water": 0,
     "fire": 1,
     "topples": 0,
-    "leaps": 0.333,
+    "leaps": 1,
+    "bands": 0.333,
+    "chokepoints": 1,
+    "landmark": 0.029,
+    "signature": 0.758,
+    "richness": 0.462,
+    "age": 0.24
+   },
+   "facts": {
+    "buildings": 14,
+    "hiddenCells": 16,
+    "water": 0,
+    "burnable": 4,
+    "cut": 0,
+    "landmark": "gion-torii-west",
+    "typology": "building.midrise"
+   },
+   "cutObjects": [],
+   "zone": 6,
+   "name": "midrise blocks near Shijō-Kawaramachi",
+   "area": "Shijō-Kawaramachi",
+   "lon": 135.766,
+   "lat": 35.006,
+   "sample": true
+  },
+  {
+   "x0": 76,
+   "y0": 72,
+   "cell": 1,
+   "angle": 0,
+   "toward": [
+    -1,
+    -1
+   ],
+   "score": 0.232,
+   "parts": {
+    "readability": 0.414,
+    "interactables": 0.433,
+    "character": 0.363
+   },
+   "terms": {
+    "hidden": 0.333,
+    "terraced": 0.423,
+    "clearance": 0.547,
+    "water": 0,
+    "fire": 0,
+    "topples": 0,
+    "leaps": 1,
     "bands": 0.667,
     "chokepoints": 1,
     "landmark": 0,
-    "signature": 0.671,
-    "richness": 0.362,
-    "age": 0.223
+    "signature": 0.764,
+    "richness": 0.361,
+    "age": 0.289
    },
    "facts": {
     "buildings": 12,
     "hiddenCells": 16,
     "water": 0,
-    "burnable": 5,
-    "cut": 6,
+    "burnable": 0,
+    "cut": 29,
     "typology": "building.midrise"
    },
    "cutObjects": [
+    7760,
+    8452,
+    21358,
+    22556,
     24939,
-    33524
+    25011,
+    25527
    ],
    "zone": 6,
    "name": "midrise blocks near Shijō-Kawaramachi",
    "area": "Shijō-Kawaramachi",
    "lon": 135.761,
-   "lat": 35.006,
+   "lat": 35.005,
    "sample": true
   },
   {
-   "x0": 64,
-   "y0": 60,
+   "x0": 52,
+   "y0": 104,
    "cell": 1,
+   "angle": 0,
    "toward": [
-    1,
-    1
+    -1,
+    -1
    ],
-   "score": 0.236,
+   "score": 0.177,
    "parts": {
-    "readability": 0.534,
-    "interactables": 0.283,
-    "character": 0.342
+    "readability": 0.379,
+    "interactables": 0.433,
+    "character": 0.376
    },
    "terms": {
-    "hidden": 0.437,
-    "terraced": 0.682,
-    "clearance": 0.531,
+    "hidden": 0.125,
+    "terraced": 0.45,
+    "clearance": 0.75,
     "water": 0,
     "fire": 0,
     "topples": 0,
-    "leaps": 0,
+    "leaps": 1,
     "bands": 0.667,
     "chokepoints": 1,
     "landmark": 0,
-    "signature": 0.73,
-    "richness": 0.386,
-    "age": 0.177
+    "signature": 0.786,
+    "richness": 0.427,
+    "age": 0.224
    },
    "facts": {
-    "buildings": 9,
-    "hiddenCells": 15,
+    "buildings": 13,
+    "hiddenCells": 18,
     "water": 0,
     "burnable": 0,
-    "cut": 30,
+    "cut": 16,
     "typology": "building.midrise"
    },
    "cutObjects": [
-    7760,
-    11283,
-    12191,
-    14279,
-    22531,
-    23504,
-    25011
+    10391,
+    15963,
+    18698,
+    23104
    ],
    "zone": 5,
    "name": "midrise blocks",
-   "lon": 135.759,
-   "lat": 35.006,
+   "lon": 135.758,
+   "lat": 35.002,
    "sample": true
   }
  ]

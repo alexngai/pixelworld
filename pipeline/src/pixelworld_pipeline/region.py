@@ -192,7 +192,7 @@ class Province:
     polygon: tuple[tuple[float, float], ...]  # lon/lat ring
 
 
-# Region fields that aren't the spec's, left out of its digest (D-203)
+# Region fields that aren't the spec's, left out of its digest (D-210)
 UNHASHED = frozenset({"spec_dir"})
 
 
@@ -235,7 +235,7 @@ class Region:
     widths: dict[str, Any] | None = None
     # Ground surfaces from land use (M3.5): {"lawn": {...}, "yard": {...}}; see ground.py.
     ground: dict[str, Any] | None = None
-    # Where the spec stands (D-203): the directory a source's relative paths are read
+    # Where the spec stands (D-210): the directory a source's relative paths are read
     # from. Not part of the spec, so not in the digest: a package doesn't depend on
     # where its spec was checked out. None for a region made from a dict alone.
     spec_dir: str | None = field(default=None, compare=False)

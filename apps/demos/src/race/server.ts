@@ -100,12 +100,18 @@ export function logLine(l: RelayLog): void {
  * next one tries again. An empty room stays open a minute. `lag` holds every
  * message back that many ms each way.
  */
-export function attachRace(server: Server, opts: Pick<RelayOptions, "lag" | "maxRooms" | "log" | "version" | "sameOrigin"> = {}): Relay {
+export function attachRace(
+  server: Server,
+  opts: {
+    /** Resolve a world path (e.g. `"/southwest/"`) to an external URL such as R2. */
+    worldUrl?: (world: string) => string;
+  } & Pick<RelayOptions, "lag" | "maxRooms" | "log" | "version" | "sameOrigin"> = {},
+): Relay {
   let opened: Promise<RaceWorld> | null = null;
   const world = () => {
     if (!opened) {
       const { port } = server.address() as AddressInfo;
-      opened = openRaceWorld(`http://localhost:${port}${RACE_WORLD}`);
+      opened = openRaceWorld(opts.worldUrl?.(RACE_WORLD) ?? `http://localhost:${port}${RACE_WORLD}`);
       opened.catch((e: unknown) => {
         console.error("race: the world didn't open:", e);
         opened = null;

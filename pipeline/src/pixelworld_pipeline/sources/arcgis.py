@@ -1,5 +1,5 @@
 """Every feature of an ArcGIS REST query, checked against the layer's own count
-(D-202).
+(D-209).
 
 A server returns at most its layer's `maxRecordCount` features a request, and
 may return fewer (setting `exceededTransferLimit`), so a short page is no sign

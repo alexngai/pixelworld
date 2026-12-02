@@ -1,5 +1,5 @@
 import { joinRoom } from "@pixelworlds/multiplayer";
-import { frontAct, newFront, toWire, type Action, type Armed, type Combat, type FighterKind, type Front, type FrontMessage } from "@pixelworlds/tactics";
+import { frontAct, newFront, toWire, type Action, type Armed, type Combat, type FighterKind, type Front, type FrontMessage, type Grade } from "@pixelworlds/tactics";
 import { sitesOf, type Block } from "./sites";
 
 /**
@@ -55,6 +55,7 @@ export const FIGHT_ROUNDS = 3;
 export interface Fought {
   held: boolean;
   lost: number;
+  grade: Grade;
   razed: number[];
   turns: Action[][];
 }
@@ -80,8 +81,11 @@ export interface Campaign {
   readonly front: Front;
   readonly crews: Readonly<Record<string, Crew>>;
   send(m: Exclude<FrontMessage, { k: "report" }>): void;
-  /** A block fought: reported as it went alone; in a room, as its start and moves, which the room replays (D-186). */
-  fought(threat: number, start: Combat, o: Fought): void;
+  /**
+   * A block fought: reported as it went alone; in a room, as its start and moves, which the room replays (D-186). A fight
+   * that couldn't be picked up after a reload (D-208, alone) has no start.
+   */
+  fought(threat: number, start: Combat | null, o: Fought): void;
   /** Called after every change; returns its undoing. */
   listen(f: () => void): () => void;
   /** A joint finale's message to the room, and the room's to this page (D-187); alone, there are none. */
@@ -125,7 +129,7 @@ export function soloCampaign(pool: readonly Block[], crew: Crew, seed: number, s
     lost: null,
     chooseBy: null,
     send: apply,
-    fought: (threat, _start, o) => apply({ k: "report", threat, held: o.held, lost: o.lost, razed: o.razed }),
+    fought: (threat, _start, o) => apply({ k: "report", threat, held: o.held, lost: o.lost, razed: o.razed, grade: o.grade }),
     listen: (f) => ls.listen(f),
     joint: () => {},
     onJoint: () => () => {},

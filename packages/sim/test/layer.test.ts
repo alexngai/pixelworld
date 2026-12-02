@@ -1,4 +1,4 @@
-import { ISO_PROJECTION, type FrameInfo, type LayerContext, type Rotation, type Sprite, type WorldView } from "@pixelworlds/engine";
+import { ISO_PROJECTION, yawProjection, type Box, type FrameInfo, type LayerContext, type Rotation, type Sprite, type WorldView } from "@pixelworlds/engine";
 import { describe, expect, it } from "vitest";
 import { RouteNetwork, parseRoutes, trafficLayer, type RoutesFile } from "../src";
 
@@ -321,4 +321,32 @@ describe("the traffic layer", () => {
     expect(layer.drawn).toEqual([]);
     expect(layer.serialize().sim.ticks).toBe(ticks);
   });
+
+  it("bakes its sprites again when the view's projection changes, headings counted from its yaw (D-205)", async () => {
+    const layer = trafficLayer({ routes: streets(), seed: 3, time: 2, density: 4, paused: true });
+    const { ctx, frame } = context(0);
+    const bakes: { boxes: Box[]; done: (s: Sprite | null) => void }[] = [];
+    const released: Sprite[] = [];
+    ctx.bakeSprite = (_r, boxes) => new Promise((done) => bakes.push({ boxes, done }));
+    ctx.releaseSprite = (s) => released.push(s);
+    await layer.init(ctx);
+    layer.sprites(frame());
+    const first = bakes.length;
+    // unturned, every heading a 16th of a turn from east
+    const step = Math.PI / 8;
+    const off = (b: Box) => ((((b.rot ?? 0) % step) + step) % step);
+    expect(bakes.every((b) => b.boxes.every((x) => Math.min(off(x), step - off(x)) < 1e-9))).toBe(true);
+    for (const b of bakes) b.done({ texture: {}, image: {} } as unknown as Sprite);
+    await flush();
+    expect(layer.sprites(frame()).complete).toBe(true);
+    // Manhattan's yaw: the old sprites go, and the new ones are counted from 29° (6.5° past a 16th)
+    const turned = (): FrameInfo => ({ ...frame(), projection: yawProjection(ISO_PROJECTION, -29) });
+    const drawn = layer.sprites(turned());
+    expect(drawn.complete).toBe(false);
+    expect(released.length).toBe(first);
+    expect(bakes.length).toBeGreaterThan(first);
+    for (const b of bakes.slice(first)) for (const x of b.boxes) expect(off(x)).toBeCloseTo((6.5 * Math.PI) / 180, 2);
+    expect(layer.spriteCount).toBe(bakes.length - first);
+  });
 });
+

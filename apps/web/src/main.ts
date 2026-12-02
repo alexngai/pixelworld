@@ -1,5 +1,8 @@
 import {
+  ISO_PROJECTION,
+  STEEP_PROJECTION,
   createWorldView,
+  yawProjection,
   fogLayer,
   roverController,
   steamLayer,
@@ -12,6 +15,7 @@ import { stylePack } from "./styles";
 import { verticalExaggeration, type WorldManifest } from "@pixelworlds/world-format";
 import { inspectOnAltClick, inspector, type Inspection } from "./inspect";
 import { viewerPlugins } from "./plugins";
+import { resolveStartTiles, resolveTileSource, resolveWorldUrl } from "../../site/src/worlds";
 
 /**
  * The reference viewer (`@pixelworlds/viewer`), a client of the engine: the
@@ -66,6 +70,12 @@ interface PixelworldDebug {
   tileBakes: () => TileBake[];
   /** What is under a canvas point (CSS px): ramp and shade, ground, placed object, generator, landmark (Alt+click logs it). */
   inspect: (x: number, y: number) => Inspection;
+  /** World grid dimensions and tile edge (cells), for tile prebake tools. */
+  worldSize: () => { cellsX: number; cellsY: number; tileSize: number };
+  /** Set camera quarter-turn rotation (0–3). */
+  setRotation: (rot: number) => void;
+  /** Bake a top-down rectangle into the tile cache (tools/tiles.mjs --topdown). */
+  bakeTopDown: (x0: number, y0: number, x1: number, y1: number, opts?: { px?: number; tilt?: number; shadows?: boolean; cache?: boolean }) => Promise<boolean>;
 }
 declare global {
   interface Window {
@@ -174,16 +184,21 @@ async function main() {
   // Steam (D-138): plumes over the objects the style says steam; steam=0 starts it off
   const steam = steamLayer({ enabled: params.get("steam") !== "0", time: num("steamTime", 0), paused: params.get("steamPause") === "1" });
 
-  const worldUrl = params.get("world") ?? "/southwest/";
-  const worldBase = new URL(worldUrl, location.href);
+  const rawWorld = params.get("world") ?? "/southwest/";
+  const worldUrl = resolveWorldUrl(rawWorld);
+  const worldBase = new URL(rawWorld, location.href);
   const view = await createWorldView({
     canvas,
     worldUrl,
     // ?style=<id> draws the world with another pack, merged with its parents first
     style: params.has("style") ? await stylePack(params.get("style")!) : stylePack,
     size,
-    // projection=steep: the higher camera (D-195), 4:3 tiles
-    ...(params.get("projection") === "steep" ? { projection: "steep" as const } : {}),
+    // projection=steep: the higher camera (D-195), 4:3 tiles; yaw=<deg>: turned by that much more than its quarter turn (D-205)
+    ...(params.has("yaw")
+      ? { projection: yawProjection(params.get("projection") === "steep" ? STEEP_PROJECTION : ISO_PROJECTION, num("yaw", 0)) }
+      : params.get("projection") === "steep"
+        ? { projection: "steep" as const }
+        : {}),
     palette: params.get("palette") === "night" ? "night" : "day",
     camera: {
       rotation: num("rot", 0) & 3,
@@ -204,7 +219,9 @@ async function main() {
     baking: {
       cache: params.get("cache") !== "0",
       groundFirst: params.get("ground") !== "0", // ground=0: no ground-only bake before a tile's own
-      startTiles: params.get("startTiles") !== "0", // the world's start-tiles.bin, where prebake.mjs built one
+      idleBake: params.get("idle") !== "0",
+      startTiles: resolveStartTiles(rawWorld, params.get("startTiles") !== "0"), // local start-tiles.bin in dev; R2 uses tiles/index.json
+      tiles: params.get("tiles") === "0" ? undefined : resolveTileSource(),
       chunkBudgetMB: maybeNum("chunkBudget"), // decoded terrain kept at most (MB, D-120)
       // bench=1 (the benchmark page, apps/web/bench.html): every baked tile's timings, for its report
       recordBakes: params.get("bench") === "1",
@@ -372,6 +389,7 @@ async function main() {
       objects: view.world.objectCount,
       palette: view.palette,
       cacheWrites: s.cacheWrites,
+      tileKeyPrefix: s.tileKeyPrefix,
       modelsFailed: s.modelsFailed,
       // CPU time of the last drawn frame: compositor submission and screen passes (traffic's are below)
       renderMs: s.renderMs,
@@ -488,6 +506,12 @@ async function main() {
     },
     tileBakes: () => view.tools.tileBakes(),
     inspect,
+    worldSize: () => ({ cellsX: manifest.cellsX, cellsY: manifest.cellsY, tileSize: manifest.render?.tileSize ?? 32 }),
+    setRotation: (r) => {
+      view.camera.rotation = (r & 3) as 0 | 1 | 2 | 3;
+      view.invalidate();
+    },
+    bakeTopDown: async (x0, y0, x1, y1, opts) => Boolean(await view.bakeTopDown(x0, y0, x1, y1, opts)),
   };
 }
 

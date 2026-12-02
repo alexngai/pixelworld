@@ -18,7 +18,7 @@ Options:
   definition is kept as `classDefinition`.
 
 Datasets are read through the Socrata API, paged, checked against the
-portal's own count (D-202), and cached in the shared download cache under
+portal's own count (D-209), and cached in the shared download cache under
 datasf/ as gzipped JSON.
 """
 
@@ -61,7 +61,7 @@ ASSESSOR_COLUMNS = [
 
 
 def _soql(dataset: str, params: dict[str, str], name: str) -> list[dict]:
-    """Every row of a SoQL query, paged and counted (D-202); cached by name."""
+    """Every row of a SoQL query, paged and counted (D-209); cached by name."""
     return socrata.cached_rows(
         BASE, dataset, params, cache="datasf", name=name, label=f"DataSF {dataset}", page=PAGE
     )

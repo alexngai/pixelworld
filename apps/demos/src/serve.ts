@@ -7,6 +7,7 @@ import { attachDogfight, dogfightLobby } from "./dogfight/server";
 import { attachRace, raceLobby } from "./race/server";
 import { DAY } from "./rts/rules";
 import { attachRts, rtsLobby } from "./rts/server";
+import { resolveWorldUrl } from "../../site/src/worlds";
 
 /**
  * The three demos in production (D-143), as play.pixelworld.site runs them:
@@ -33,10 +34,12 @@ let lobbies: ((req: IncomingMessage, res: ServerResponse) => boolean)[] = [];
 const server = createServer((req, res) => lobbies.some((lobby) => lobby(req, res)) || files(req, res));
 const lag = (name: string) => Number(process.env[name] ?? 0);
 const checks = { version, sameOrigin: true };
-// the dogfight reads its world from disk (D-123); the race and Fogfront fetch theirs from this server
-const dogfight = attachDogfight(server, { ...checks, lag: lag("DOGFIGHT_LAG"), worlds: client });
-const race = attachRace(server, { ...checks, lag: lag("RACE_LAG") });
-const rts = attachRts(server, { ...checks, lag: lag("RTS_LAG") });
+// World packages come from R2 pinned by worlds.lock.json (same build as the pages); WORLDS_DIR overrides with local files.
+const worldsDir = process.env.WORLDS_DIR;
+const worldUrl = worldsDir ? undefined : (w: string) => resolveWorldUrl(w, { remote: true });
+const dogfight = attachDogfight(server, { ...checks, lag: lag("DOGFIGHT_LAG"), worlds: worldsDir, worldUrl });
+const race = attachRace(server, { ...checks, lag: lag("RACE_LAG"), worldUrl });
+const rts = attachRts(server, { ...checks, lag: lag("RTS_LAG"), worldUrl });
 // Hold the Block's co-op rooms (D-184): its pages don't send the build, so only the origin is checked
 const coop = attachCoop(server, { sameOrigin: true, lag: lag("COOP_LAG") });
 lobbies = [dogfightLobby(dogfight), raceLobby(race), rtsLobby(rts)];

@@ -79,7 +79,8 @@ describe("co-op rooms (D-179)", () => {
     expect(g.wave).toBe(2);
     expect(g.razed).toEqual([12, 40, 41]);
     expect(g.pressure[ta!.district]).toBe(CALM);
-    expect(g.trust).toBe(8);
+    // b's block lost as its replay has it (everyone in it lost, D-208): two trust
+    expect(g.trust).toBe(7);
   });
 
   it("lets go of a leaver's block, and the wave goes on without them", () => {
@@ -147,6 +148,6 @@ describe("co-op rooms (D-179)", () => {
     }
     expect(r.sent.a!.filter((m) => m.k === "j-turn")).toHaveLength(3);
     expect(r.last().front.over).toBe("held");
-    expect(r.last().front.news[0]).toMatch(/fought, 100 people lost/);
+    expect(r.last().front.news[0]).toMatch(/lost, 100 people lost: still threatened \(trust −2\)/);
   });
 });

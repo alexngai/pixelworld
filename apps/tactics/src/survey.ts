@@ -1,5 +1,5 @@
-import type { OpenedWorld } from "@pixelworlds/engine";
-import { Boards, CELL_TREES, CELL_WATER, readCells, type Board } from "@pixelworlds/engine/boards";
+import { cameraRay, STEEP_PROJECTION, yawProjection, type OpenedWorld, type Rotation } from "@pixelworlds/engine";
+import { boardBounds, Boards, CELL_TREES, CELL_WATER, dominantAngle, readCells, toWorld, turnOnBoard, type Board } from "@pixelworlds/engine/boards";
 import { arenaFromBoard, hiddenFrom, rooftop, rooftopFloor, type Arena } from "@pixelworlds/tactics";
 import weights from "../survey/weights.json";
 
@@ -12,8 +12,9 @@ import weights from "../survey/weights.json";
  * richness, age and contrast); the city split into character zones (a plain
  * grid where the data can't tell places apart); each zone's best elected into
  * a pool of sites. The coarse pass reads a raster of the city; each zone's best
- * few are scored again on the arena the game itself builds. Runs in Node
- * (`tools/survey-sites.mjs`) or a page.
+ * few are scored again on the arena the game itself builds. Each board is
+ * scored as it is played (D-205): turned to its buildings' angle, seen from a
+ * view turned to match. Runs in Node (`tools/survey-sites.mjs`) or a page.
  */
 
 export const SIZE = 8;
@@ -79,7 +80,13 @@ export interface Site {
   cell: number;
   /** A rooftop map's floor (steps, D-180): the roofs at it and above are played on, the street below is a chasm. */
   floor?: number;
-  /** The diagonal the clearest side's camera looks from (a world cell across each way, toward it). */
+  /** Degrees the board is turned to its buildings (`BoardSpec.angle`, D-205): 0 not turned. */
+  angle: number;
+  /**
+   * The diagonal the clearest side's camera looks from (a world cell across
+   * each way, toward it), in the board's frame: on a turned board it is turned
+   * with the board in the world, as its fight's view is.
+   */
   toward: [number, number];
   zone: number;
   name: string;
@@ -134,12 +141,16 @@ const HIDDEN_MAX = 0.3;
  */
 export const hiddenPenalty = (hiddenCells: number): number => WEIGHTS.penalty.hidden * (hiddenCells / (HIDDEN_MAX * SIZE * SIZE)) ** 2;
 
-const DIAGONALS: readonly (readonly [number, number])[] = [
-  [1, 1],
-  [1, -1],
-  [-1, 1],
-  [-1, -1],
-];
+/** The quarter turns a board is seen from, their cameras on its diagonals (1, 1), (1, −1), (−1, 1), (−1, −1): the first clearest is kept. */
+const SIDES: readonly Rotation[] = [0, 1, 3, 2];
+/** A board turns to its buildings' angle where they keep to one this well and it's at least this far off the grid (degrees), as the game turns its fights (D-205). */
+const COHERENT = 0.5;
+const LEAST_TURN = 10;
+
+/** The angle a board is turned to from its buildings' (`dominantAngle`): whole degrees, 0 where they don't keep to one or keep to the grid (D-205). */
+export const turnOf = ({ deg, coherence }: { deg: number; coherence: number }): number =>
+  coherence >= COHERENT && Math.abs(deg) >= LEAST_TURN ? Math.round(deg) : 0;
+
 const BURNABLE = new Set(["forest", "woodland", "scrub", "grass", "lawn", "yard", "farmland"]);
 const PARK = new Set(["forest", "woodland", "scrub", "grass", "lawn"]);
 const A_WATER = 1;
@@ -238,11 +249,13 @@ export async function surveyCity(w: OpenedWorld, opts: SurveyOptions): Promise<S
     for (let y0 = MARGIN; y0 + span + MARGIN <= H; y0 += step)
       for (let x0 = MARGIN; x0 + span + MARGIN <= W; x0 += step) {
         candidates++;
-        const g = coarseGround(x0, y0, cell);
+        // turned as its fight will be (D-205)
+        const angle = turnOf(dominantAngle(w.query, [x0, y0, x0 + span, y0 + span]));
+        const g = coarseGround(x0, y0, cell, angle);
         // as it is, and as rooftops where it splits into towers and the street (D-180): the better kept
-        const flat = score(x0, y0, cell, g, null);
+        const flat = score(x0, y0, cell, angle, g, null);
         const f = rooftopFloor(g, mps);
-        const roofs = f === null ? null : score(x0, y0, cell, rooftop(g, f), null);
+        const roofs = f === null ? null : score(x0, y0, cell, angle, rooftop(g, f), null);
         const c = roofs && (!flat || roofs.score > flat.score) ? roofs : flat;
         if (!c) continue;
         passed++;
@@ -264,12 +277,12 @@ export async function surveyCity(w: OpenedWorld, opts: SurveyOptions): Promise<S
   for (const { zone, list } of zones) {
     const rescored: Candidate[] = [];
     for (const c of [...list.slice(0, fine), ...list.slice(fine).filter((c) => rating(c) === "good")]) {
-      const board = await boards.add({ x0: c.x0, y0: c.y0, w: SIZE, h: SIZE, cell: c.cell });
+      const board = await boards.add({ x0: c.x0, y0: c.y0, w: SIZE, h: SIZE, cell: c.cell, angle: c.angle });
       const a = arenaFromBoard(board, w.query, surfaces, { metersPerCell: mpc });
       boards.remove(board);
       // a rooftop's floor found again on the real roofs
       const f = c.floor === undefined ? undefined : rooftopFloor(a, mps);
-      const again = f === null ? null : score(c.x0, c.y0, c.cell, f === undefined ? a : rooftop(a, f), board);
+      const again = f === null ? null : score(c.x0, c.y0, c.cell, c.angle, f === undefined ? a : rooftop(a, f), board);
       if (again) rescored.push({ ...again, zone });
     }
     // the ones rated good first, and taken whatever the quota
@@ -314,8 +327,9 @@ export async function surveyCity(w: OpenedWorld, opts: SurveyOptions): Promise<S
 
   // ------------------------------------------------------------------ the parts
 
-  /** A board's arena from the raster: each board cell's majority building, its roof, water and what burns. */
-  function coarseGround(x0: number, y0: number, cell: number): Ground {
+  /** A board's arena from the raster: each board cell's majority building, its roof, water and what burns; on a turned board, the world cells under its turned cells. */
+  function coarseGround(x0: number, y0: number, cell: number, angle: number): Ground {
+    const turn = { origin: [x0, y0] as [number, number], w: SIZE, h: SIZE, cell, angle };
     const n = SIZE * SIZE;
     const g: Ground = { w: SIZE, h: SIZE, flags: new Uint8Array(n), height: new Float32Array(n), roof: new Float32Array(n), struct: new Int16Array(n).fill(-1), structures: [] };
     const ids = new Map<number, number>();
@@ -331,7 +345,8 @@ export async function surveyCity(w: OpenedWorld, opts: SurveyOptions): Promise<S
       count.clear();
       for (let dy = 0; dy < cell; dy++)
         for (let dx = 0; dx < cell; dx++) {
-          const i = (by + dy) * W + bx + dx;
+          const p = turnOnBoard(turn, bx + dx + 0.5, by + dy + 0.5);
+          const i = Math.floor(p.y) * W + Math.floor(p.x);
           ground += cells.height[i]!;
           wet += water[i]!;
           burns += burn[i]!;
@@ -366,7 +381,7 @@ export async function surveyCity(w: OpenedWorld, opts: SurveyOptions): Promise<S
   }
 
   /** A position's gates and scores on an arena (the coarse one, or the game's with its board); null where it fails a gate. */
-  function score(x0: number, y0: number, cell: number, g: Ground | Arena, board: Board | null): Omit<Candidate, "zone"> | null {
+  function score(x0: number, y0: number, cell: number, angle: number, g: Ground | Arena, board: Board | null): Omit<Candidate, "zone"> | null {
     const n = SIZE * SIZE;
     // on a rooftop map (D-180) the roofs are the open ground, and there is no water: the chasm is everywhere
     const onRoofs = g.floor !== undefined;
@@ -385,25 +400,30 @@ export async function surveyCity(w: OpenedWorld, opts: SurveyOptions): Promise<S
     if (openN < 0.3 * n || openN > 0.7 * n || wet > 0.25 * n) return null;
     // the open ground one region (roofs joined by leaps too)
     if (largestRegion(open, onRoofs) < 0.85 * openN) return null;
-    // hidden from each side: the clearest
-    const b = board ?? ({ origin: [x0, y0], cell, w: SIZE, h: SIZE } as unknown as Board);
+    // hidden from each side: the clearest. The view turns with the board (D-205), so each side's camera is on a
+    // diagonal of the board's frame, turned in the world (`cameraRay`); its ray rises two steps as it always has here
+    const b = board ?? ({ origin: [x0, y0], cell, w: SIZE, h: SIZE, ...(angle ? { angle } : {}) } as unknown as Board);
     const a = g as unknown as Arena;
-    let toward = DIAGONALS[0]!;
+    const view = yawProjection(STEEP_PROJECTION, -angle);
+    let side = SIDES[0]!;
     let hiddenCells = Infinity;
-    for (const d of DIAGONALS) {
+    for (const r of SIDES) {
+      const [rx, ry] = cameraRay(view, r);
       // on rooftops, the roofs hidden: the chasm has nobody to hide
-      const hid = hiddenFrom(b, a, d).reduce((s, v, k) => s + (onRoofs && !open(k) ? 0 : v), 0);
-      if (hid < hiddenCells) [toward, hiddenCells] = [d, hid];
+      const hid = hiddenFrom(b, a, [rx, ry]).reduce((s, v, k) => s + (onRoofs && !open(k) ? 0 : v), 0);
+      if (hid < hiddenCells) [side, hiddenCells] = [r, hid];
     }
     if (hiddenCells > HIDDEN_MAX * n) return null;
-    const [tx, ty] = toward;
+    // the side in the board's frame, and its ray in the world
+    const [tx, ty] = cameraRay(STEEP_PROJECTION, side);
+    const [rx, ry] = cameraRay(view, side);
 
     // readability
     const hidden = clamp((HIDDEN_MAX - hiddenCells / n) / 0.15);
     const stand = Array.from({ length: n }, (_, k) => g.roof[k]!);
     const back = Array.from({ length: n }, (_, k) => -((k % SIZE) * tx + Math.floor(k / SIZE) * ty));
     const terraced = clamp((spearman(stand, back) + 1) / 2);
-    const { area: cut, objects: cutObjects } = cutAway(x0, y0, cell, stand, toward, !board);
+    const { area: cut, objects: cutObjects } = cutAway(b, stand, [tx, ty], [rx, ry], !board);
     const clearance = clamp(1 - cut / (n * cell * cell));
 
     // interactables
@@ -464,12 +484,19 @@ export async function surveyCity(w: OpenedWorld, opts: SurveyOptions): Promise<S
       const vx = l.x - cx;
       const vy = l.y - cy;
       const d = Math.hypot(vx, vy);
-      const inside = l.x >= x0 && l.x < x0 + span && l.y >= y0 && l.y < y0 + span;
-      const behind = d > 0 && (-(vx * tx + vy * ty) / (d * Math.SQRT2)) >= Math.cos((25 * Math.PI) / 180);
+      const q = turnOnBoard(b, l.x, l.y, true);
+      const inside = q.x >= x0 && q.x < x0 + span && q.y >= y0 && q.y < y0 + span;
+      const behind = d > 0 && (-(vx * rx + vy * ry) / (d * Math.SQRT2)) >= Math.cos((25 * Math.PI) / 180);
       const s = inside ? 0.6 : behind && d <= 60 ? 1 - (0.4 * d) / 60 : d < span * 0.75 + 8 ? 0.8 : d < 100 ? 0.4 * (1 - d / 100) : 0;
       if (s > landmark) [landmark, landmarkId] = [s, l.id];
     }
-    const here = objectsIn(x0 - 2, y0 - 2, x0 + span + 2, y0 + span + 2).map((i) => opts.objects[i]!);
+    // what stands on the board and two cells round it, in its frame (looked for in the box round that, turned)
+    const [bx0, by0, bx1, by1] = boardBounds(b);
+    const here = objectsIn(Math.floor(bx0) - 3, Math.floor(by0) - 3, Math.ceil(bx1) + 3, Math.ceil(by1) + 3).flatMap((i) => {
+      const o = opts.objects[i]!;
+      const q = turnOnBoard(b, o.x, o.y, true);
+      return q.x >= x0 - 2 && q.x < x0 + span + 2 && q.y >= y0 - 2 && q.y < y0 + span + 2 ? [o] : [];
+    });
     const maxIdf = Math.log(opts.cities);
     let sw = 0;
     let ss = 0;
@@ -516,6 +543,7 @@ export async function surveyCity(w: OpenedWorld, opts: SurveyOptions): Promise<S
       x0,
       y0,
       cell,
+      angle,
       toward: [tx, ty],
       score: total,
       parts,
@@ -529,24 +557,27 @@ export async function surveyCity(w: OpenedWorld, opts: SurveyOptions): Promise<S
   /**
    * The world cells of buildings outside the board cut away to see it from a
    * side (D-168): those standing above the view rays from its cells. Rays from
-   * every cell (from the front edges alone in the coarse pass).
+   * every cell (from the front edges alone in the coarse pass). The side is a
+   * diagonal of the board's frame (`tx`, `ty`), its ray turned in the world with
+   * the board (`rx`, `ry`).
    */
-  function cutAway(x0: number, y0: number, cell: number, stand: readonly number[], [tx, ty]: readonly [number, number], quick: boolean): { area: number; objects: number[] } {
-    const span = SIZE * cell;
+  function cutAway(b: Board, stand: readonly number[], [tx, ty]: readonly [number, number], [rx, ry]: readonly [number, number], quick: boolean): { area: number; objects: number[] } {
+    const [x0, y0] = b.origin;
+    const span = SIZE * b.cell;
     const objects = new Set<number>();
     for (let k = 0; k < SIZE * SIZE; k++) {
       const i = k % SIZE;
       const j = Math.floor(k / SIZE);
       if (quick && i !== (tx > 0 ? SIZE - 1 : 0) && j !== (ty > 0 ? SIZE - 1 : 0)) continue;
-      const px = x0 + (i + 0.5) * cell;
-      const py = y0 + (j + 0.5) * cell;
+      const p = toWorld(b, { x: i + 0.5, y: j + 0.5 });
       for (let t = 0.5; ; t += quick ? 0.75 : 0.4) {
         const z = stand[k]! + 2 * t;
         if (z > maxTop) break;
-        const x = px + tx * t;
-        const y = py + ty * t;
+        const x = p.x + rx * t;
+        const y = p.y + ry * t;
         if (x < 0 || y < 0 || x >= W || y >= H) break;
-        if (x >= x0 && x < x0 + span && y >= y0 && y < y0 + span) continue;
+        const q = turnOnBoard(b, x, y, true);
+        if (q.x >= x0 && q.x < x0 + span && q.y >= y0 && q.y < y0 + span) continue;
         const wi = Math.floor(y) * W + Math.floor(x);
         if (wall[wi]! >= 0 && top[wi]! > z) objects.add(wall[wi]!);
       }

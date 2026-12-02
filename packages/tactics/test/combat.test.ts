@@ -460,9 +460,10 @@ describe("a fight over several rounds (D-152)", () => {
     expect(done.line[0]).toEqual([]);
   });
 
-  it("makes puzzles whose whole fight can be held, the line kept with them", async () => {
-    const p = await generatePuzzle(a, { seed: 3, attempts: 60, timeMs: 20_000, rounds: 3, clever: false, target: 3 });
+  it("makes puzzles whose whole fight can be held, the line kept with them, more arriving each round (D-208)", async () => {
+    const p = await generatePuzzle(a, { seed: 3, attempts: 60, timeMs: 20_000, rounds: 3, clever: false, target: 3, arrivals: [1, 2] });
     expect(p?.fight?.line.length).toBeGreaterThan(0);
+    expect(p!.combat.schedule.map((r) => r.length)).toEqual([1, 2]);
     expect(p!.solution.plan).toEqual(p!.fight!.line[0]);
     let d = p!.combat;
     for (const plan of p!.fight!.line) {
@@ -566,6 +567,23 @@ describe("puzzles (D-150)", () => {
     "#.....~~",
     "##...w~~",
   ]);
+
+  it("lets a mortar lob shells over buildings and push adjacent units outward", () => {
+    const m = arena(["........", ".#.#....", "........"]);
+    const c = newCombat(m, [
+      { kind: "mortar", at: 1 * m.w + 0 },
+      { kind: "wrecker", at: 1 * m.w + 2 },
+    ]);
+    planInvaders(c);
+    // mortar lobs over the building at (1,1) onto (2,1) or (3,1)
+    expect(c.aim[0]).toBe(1); // east
+    expect(c.reach[0]).toBeGreaterThanOrEqual(2);
+    const beforeHp = c.hp[1]!;
+    const beforePos = c.pos[1]!;
+    const beforeRazed = c.razed;
+    resolveInvaders(c);
+    expect(c.hp[1]! < beforeHp || c.pos[1] !== beforePos || c.razed > beforeRazed).toBe(true);
+  });
 
   it("are solvable, not solved by the greedy player, and come out the same from the same seed", async () => {
     const opts = { seed: 7, attempts: 80, timeMs: 20_000, target: 3, clever: false };

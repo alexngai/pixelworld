@@ -354,7 +354,7 @@ def source(region, role: str):
 def attribution(region, role: str) -> list[dict]:
     """The attribution entries of the source the spec selects for `role`, read
     from the plugin without opening it: its `attribution`, or, for a source
-    whose data the spec names (the `file` facts source, D-203), what its
+    whose data the spec names (the `file` facts source, D-210), what its
     `attribution_for(options)` makes of the spec's options."""
     ref = spec_ref(region, role)
     if ref is None:

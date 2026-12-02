@@ -69,16 +69,15 @@ jobs:
           pnpm site:preview > /dev/null 2>&1 &
           for i in $(seq 60); do curl -sf http://localhost:4190/ > /dev/null && exit 0; sleep 1; done
           echo "::error::the site's preview server did not start"; exit 1
-      # one desktop view: the pack is fetched whole before the first frame, so larger views (12.8 MB for sf-walk at 1920x1080 and a phone) cost more than they save
-      - run: node tools/prebake.mjs --world ${{ matrix.world }} --url http://localhost:4190/view --sizes 1440x900
-      - uses: actions/upload-artifact@v4
-        with:
-          name: start-tiles-${{ matrix.world }}
-          path: fixtures/${{ matrix.world }}/start-tiles.bin
-          retention-days: 1
+      # Content-addressed start.pxst on R2: skips baking in seconds when already uploaded for this build's key prefix.
+      - name: Pre-bake & publish start tiles to R2 (skip if cached)
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: node tools/tiles.mjs start --world ${{ matrix.world }} --url http://localhost:4190/view --sizes 1440x900
 
   deploy:
-    needs: [build, start-tiles]
+    needs: [build]
     if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
@@ -92,20 +91,6 @@ jobs:
         with:
           name: site
           path: _site
-      # start-tiles-<world>/start-tiles.bin → _site/<world>/start-tiles.bin
-      - uses: actions/download-artifact@v4
-        continue-on-error: true # none when every prebake failed
-        with:
-          path: start-tiles
-          pattern: start-tiles-*
-      - name: Start tiles into their worlds
-        run: |
-          for d in start-tiles/start-tiles-*/; do
-            [ -f "$d/start-tiles.bin" ] || continue
-            world=$(basename "$d"); world=${world#start-tiles-}
-            cp "$d/start-tiles.bin" "_site/$world/"
-          done
-          ls -l _site/*/start-tiles.bin || echo "::warning::no start tiles: every first view bakes in the browser"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

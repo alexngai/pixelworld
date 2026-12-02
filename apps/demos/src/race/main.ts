@@ -4,6 +4,7 @@ import { stylePack } from "@pixelworlds/game/src/styles";
 import { quickRoom } from "@pixelworlds/multiplayer";
 import { startRace } from "./client";
 import { COURSE, RACE_LOBBY, RACE_WORLD } from "./rules";
+import { resolveTileSource, resolveWorldUrl } from "../../../site/src/worlds";
 
 /**
  * The race demo's page (D-119): the example game's car on the Southwest's
@@ -22,11 +23,13 @@ async function main() {
   }
   const game = await Game.create({
     canvas: document.getElementById("view") as HTMLCanvasElement,
-    worldUrl: RACE_WORLD,
+    worldUrl: resolveWorldUrl(RACE_WORLD),
     start: COURSE[0],
     style: stylePack,
     hud: document.getElementById("ui"),
     traffic: { enabled: false },
+    startTiles: false, // none baked for this demo
+    tiles: resolveTileSource(),
     zoom: 2, // close enough to see the cars bump (1–6 change it)
   });
   window.addEventListener("keydown", (e) => {

@@ -1,5 +1,5 @@
 import type { Box, FrameInfo, Layer, LayerContext, Rotation, Sprite, SpriteDraw, WorldQuery } from "@pixelworlds/engine";
-import { CELL_WALL, boardBounds, boardRect, type Board } from "@pixelworlds/engine/boards";
+import { CELL_WALL, boardRect, toWorld, turnOnBoard, type Board } from "@pixelworlds/engine/boards";
 import { rampsFor, type Role } from "./models";
 
 /**
@@ -8,7 +8,8 @@ import { rampsFor, type Role } from "./models";
  * attacks and pushes, drawn on the ground or the roof each cell stands on.
  * It is one sprite baked from boxes, depth-tested against the world, so a
  * building in front hides what lies behind it. It bakes again when the marks,
- * the board's cells (an edit) or the view's rotation change.
+ * the board's cells (an edit) or the view's rotation or projection change. On
+ * a board turned to its streets (D-205), its boxes turn with it.
  */
 
 /** What a mark means, and so its colour. */
@@ -119,13 +120,16 @@ export class BoardOverlay implements Layer {
   }
 
   sprites(frame: FrameInfo): { list: SpriteDraw[]; complete: boolean } {
-    const want = `${frame.rotation}:${this.version}`;
+    const p = frame.projection;
+    const want = `${frame.rotation}:${this.version}:${[...p.x, ...p.y, ...p.d].join(",")}`;
     if (want !== this.shown && want !== this.baking) this.bake(frame.rotation, want);
-    // not over the void of tiles still baking (as traffic and entities wait)
-    const [bx0, by0, bx1, by1] = boardBounds(this.board);
-    const drawn = [[bx0, by0], [bx1 - 1e-3, by0], [bx0, by1 - 1e-3], [bx1 - 1e-3, by1 - 1e-3]].every(([x, y]) => frame.isDrawn(x!, y!));
+    // not over the void of tiles still baking (as traffic and entities wait); its corners, where the board's turn puts them
+    const b = this.board;
+    const e = 1e-3 / b.cell;
+    const drawn = [[0, 0], [b.w - e, 0], [0, b.h - e], [b.w - e, b.h - e]].map(([x, y]) => toWorld(b, { x: x!, y: y! })).every((q) => frame.isDrawn(q.x, q.y));
     if (!this.sprite || !drawn) return { list: [], complete: want === this.shown && drawn };
-    const s = frame.project(bx0, by0, 0);
+    const o = toWorld(b, { x: 0, y: 0 });
+    const s = frame.project(o.x, o.y, 0);
     return { list: [{ sprite: this.sprite, sx: s.sx, sy: s.sy, depth: s.depth, silhouette: false }], complete: want === this.shown };
   }
 
@@ -156,18 +160,20 @@ export class BoardOverlay implements Layer {
     if (b.flags[k]! & CELL_WALL) return Math.max(this.floor, b.top[k]!);
     const [x0, y0, x1, y1] = boardRect(b, k);
     let hi = b.height[k]!;
-    for (const [x, y] of [[x0, y0], [x1 - 1e-3, y0], [x0, y1 - 1e-3], [x1 - 1e-3, y1 - 1e-3], [(x0 + x1) / 2, (y0 + y1) / 2]] as const) {
+    for (const [px, py] of [[x0, y0], [x1 - 1e-3, y0], [x0, y1 - 1e-3], [x1 - 1e-3, y1 - 1e-3], [(x0 + x1) / 2, (y0 + y1) / 2]] as const) {
+      const { x, y } = turnOnBoard(b, px, py);
       const h = query.heightAt(x, y);
       if (h !== null) hi = Math.max(hi, h);
     }
     return Math.max(this.floor, hi);
   }
 
-  /** The overlay's boxes (render units, from the board's corner at height 0). */
+  /** The overlay's boxes (render units, from the board's corner at height 0, turned with the board). */
   boxes(query: WorldQuery, rampIds: ReadonlyMap<string, number>, rs: number): Box[] {
     const b = this.board;
     const ramps = rampsFor(rampIds);
     const c = b.cell;
+    const rot = ((b.angle ?? 0) * Math.PI) / 180;
     const out: Box[] = [];
     const heights = new Map<number, number>();
     const stand = (i: number, j: number) => {
@@ -177,7 +183,7 @@ export class BoardOverlay implements Layer {
       return h;
     };
     const box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, ramp: number) =>
-      out.push({ x0: x0 * rs, y0: y0 * rs, z0: z0 * rs, x1: x1 * rs, y1: y1 * rs, z1: z1 * rs, ramp });
+      out.push({ x0: x0 * rs, y0: y0 * rs, z0: z0 * rs, x1: x1 * rs, y1: y1 * rs, z1: z1 * rs, ramp, ...(rot ? { rot } : {}) });
     if (this.grid) {
       const w = Math.min(0.06, c * 0.06);
       for (let j = 0; j < b.h; j++)

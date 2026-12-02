@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { mergeConfig, type Plugin } from "vite";
+import { defineConfig, mergeConfig, type Plugin } from "vite";
 import game from "./vite.config";
 
 /**
@@ -35,4 +35,5 @@ const ratings = (): Plugin => ({
   },
 });
 
-export default mergeConfig(game, { server: { port: 5301 }, plugins: [ratings()] });
+// the game's config is a function of the mode (D-184)
+export default defineConfig((env) => mergeConfig(game(env), { server: { port: 5301 }, plugins: [ratings()] }));

@@ -49,6 +49,7 @@ uniform mat2 uRot;
 uniform vec3 uProjX;  // screen x, y and depth from (u, v, h) (D-155)
 uniform vec3 uProjY;
 uniform vec3 uProjD;
+uniform int uSnap;    // 1 for a projection turned by a yaw (D-205): points to a sixteenth of a pixel
 uniform vec2 uOrigin;      // screen px of the target's top-left corner
 uniform vec2 uSize;        // target size in px
 uniform vec2 uDepthRange;  // scene min/max depth
@@ -78,6 +79,12 @@ void main() {
   vec3 q = vec3(uv, h);
   float sx = dot(uProjX, q);
   float sy = dot(uProjY, q);
+  // a view turned by a yaw (D-205) has rows that aren't whole: to a sixteenth of a pixel, so two tiles put a corner they share on
+  // the same point (any other projection draws as it did)
+  if (uSnap == 1) {
+    sx = floor(sx * 16.0 + 0.5) / 16.0;
+    sy = floor(sy * 16.0 + 0.5) / 16.0;
+  }
   float d = dot(uProjD, q);
   gl_Position = vec4(
     2.0 * (sx - uOrigin.x) / uSize.x - 1.0,
@@ -1215,6 +1222,7 @@ uniform mat2 uRot;
 uniform vec3 uProjX;  // screen x, y and depth from (u, v, h) (D-155)
 uniform vec3 uProjY;
 uniform vec3 uProjD;
+uniform int uSnap;    // 1 for a projection turned by a yaw (D-205): points to a sixteenth of a pixel
 uniform vec2 uOrigin;
 uniform vec2 uSize;
 uniform vec2 uDepthRange;
@@ -1282,6 +1290,12 @@ void main() {
   vec3 q = vec3(uv, h);
   float sx = dot(uProjX, q);
   float sy = dot(uProjY, q);
+  // a view turned by a yaw (D-205) has rows that aren't whole: to a sixteenth of a pixel, so two tiles put a corner they share on
+  // the same point (any other projection draws as it did)
+  if (uSnap == 1) {
+    sx = floor(sx * 16.0 + 0.5) / 16.0;
+    sy = floor(sy * 16.0 + 0.5) / 16.0;
+  }
   float d = dot(uProjD, q);
   gl_Position = vec4(
     2.0 * (sx - uOrigin.x) / uSize.x - 1.0,

@@ -51,4 +51,19 @@ describe("fights made ahead", () => {
     expect(log).toEqual(["make 1", "make 9", "make 4"]);
     expect(dropped).toEqual([1]);
   });
+
+  it("lets go of fights made for sites no longer wanted (their threat gone)", async () => {
+    const { finish, ahead, tick, dropped } = rig();
+    ahead.want([1, 2]);
+    await tick();
+    finish.get(1)!();
+    await tick();
+    finish.get(2)!();
+    await tick();
+    // the threat at 1 is gone: its fight let go, 2's kept
+    ahead.want([2, 4]);
+    await tick();
+    expect(dropped).toEqual([1]);
+    expect(await ahead.take(2)).toBe(2);
+  });
 });

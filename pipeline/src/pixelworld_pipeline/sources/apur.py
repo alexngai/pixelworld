@@ -19,7 +19,7 @@ Facts are looked up by point in APUR footprint. A footprint finds its BD TOPO
 building by its representative point, and its quartier by its centroid.
 APUR's layers are read through its ArcGIS REST service, BD TOPO through the
 Géoplateforme's WFS, both limited to the region's box, paged, checked against
-the server's own count (D-202), and cached in the shared download cache under
+the server's own count (D-209), and cached in the shared download cache under
 paris/.
 
 Licences (checked 2026-11-10, second-region.md §8): APUR's layers are under
@@ -137,7 +137,7 @@ def _cached(name: str, fetch) -> list[dict]:
 
 def _arcgis(layer: str, params: dict[str, str]) -> list[dict]:
     """Every GeoJSON feature of an ArcGIS REST query (lon/lat), in OBJECTID order,
-    as many as the layer counts (D-202)."""
+    as many as the layer counts (D-209)."""
     return arcgis.query(APUR + layer, params, label=f"APUR {layer}", page_size=APUR_PAGE)
 
 

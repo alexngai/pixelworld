@@ -50,7 +50,7 @@ def cache_dir(name: str) -> Path:
 class FetchError(RuntimeError):
     """A server's answer that isn't what was asked for: an HTML or XML page where
     JSON was expected, an error envelope, a range it ignored, or fewer records
-    than it counts for the query (D-202)."""
+    than it counts for the query (D-209)."""
 
 
 # client errors worth trying again: a request timeout and too many requests (5xx always are)
@@ -137,7 +137,7 @@ def parse_json(body: bytes, *, url: str, label: str) -> Any:
 def get_range(url: str, start: int, length: int, timeout: float = 120, tries: int = 4) -> bytes:
     """`length` bytes of a file from `start`, by an HTTP range request. A server
     that ignores the range answers 200 with the whole file, which would read as
-    the slice asked for; that, and a short answer, are FetchErrors (D-202)."""
+    the slice asked for; that, and a short answer, are FetchErrors (D-209)."""
     end = start + length - 1
     status, body = _fetch(url, {"Range": f"bytes={start}-{end}"}, timeout, tries, None)
     whole = status == 200 and start == 0 and len(body) == length
