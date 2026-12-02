@@ -499,6 +499,11 @@ export interface PuzzleOptions {
   arrivals?: number | readonly number[];
   /** Bonus objectives to give a fight over several rounds (D-199; default none). */
   objectives?: number;
+  /**
+   * With `rounds`: fights whose greedy player (`greedyTurn` each round) loses this share of the people at stake, at least and at
+   * most, are taken over others (a wave's ramp: a gentle first wave, mistakes costing more later); default any.
+   */
+  greedyLoss?: readonly [number, number];
 }
 
 function mulberry(seed: number): () => number {
@@ -510,6 +515,20 @@ function mulberry(seed: number): () => number {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+/** The share of the people at stake the greedy player (`greedyTurn` each round) loses over a fight of `rounds`. */
+export function greedyLoss(start: Combat, rounds: number): number {
+  const c = cloneCombat(start);
+  const squad = () => c.roster.some((_, u) => teamOf(c, u) === SQUAD && c.hp[u]! > 0);
+  for (let r = 0; r < rounds && squad(); r++) {
+    for (const a of greedyTurn(c).plan) act(c, a.unit, a.dest, a.strike);
+    resolveInvaders(c);
+    endRound(c);
+    if (r < rounds - 1) planInvaders(c);
+  }
+  const people = start.arena.structures.reduce((n, s) => n + s.people, 0);
+  return people > 0 ? (c.lost - start.lost) / people : 0;
 }
 
 /** Invaders arriving at the end of round `r` (0-based): `arrivals` itself, or its count for that round, the last repeated. */
@@ -588,6 +607,7 @@ export async function generatePuzzle(a: Arena, opts: PuzzleOptions = {}): Promis
   const target = opts.target ?? 12;
   const wantClever = opts.clever ?? true;
   let best: Puzzle | null = null;
+  let bestFits = false;
   let tried = 0;
   for (; tried < (opts.attempts ?? 60) && performance.now() - t0 < (opts.timeMs ?? 4000); tried++) {
     const invaders = Array.isArray(opts.invaders)
@@ -605,9 +625,12 @@ export async function generatePuzzle(a: Arena, opts: PuzzleOptions = {}): Promis
         const clever = mechanics.reduce((n, m) => n + CLEVER[m], 0);
         const traps = f ? 2 * Math.log2(f.firstTurns / f.safeFirstTurns) : 0;
         const difficulty = Math.log2(res.leaves / res.perfectLeaves) + 1.5 * Math.max(0, res.minStrikes - 1) + clever + traps;
-        // a clever puzzle over a plain one, whatever their bits
-        const rank = (p: Puzzle | null) => (p ? (wantClever && p.mechanics.some((m) => CLEVER[m] > 0) ? 100 : 0) + p.difficulty : -Infinity);
-        if (rank({ difficulty, mechanics } as Puzzle) > rank(best)) {
+        const loss = f && opts.greedyLoss ? greedyLoss(c, rounds) : 0;
+        const fits = !opts.greedyLoss || (loss >= opts.greedyLoss[0] && loss <= opts.greedyLoss[1]);
+        // a clever puzzle over a plain one, whatever their bits; then one the greedy player loses as much as is wanted
+        const rank = (p: Puzzle | null, ok: boolean) => (p ? (wantClever && p.mechanics.some((m) => CLEVER[m] > 0) ? 100 : 0) + (ok ? 50 : 0) + p.difficulty : -Infinity);
+        if (rank({ difficulty, mechanics } as Puzzle, fits) > rank(best, bestFits)) {
+          bestFits = fits;
           const { nodes, leaves, perfectLeaves, minStrikes } = res;
           best = { combat: c, solution, mechanics, difficulty, stats: { nodes, leaves, perfectLeaves, minStrikes, attempts: tried + 1, ms: 0 } };
           if (f) best.fight = { rounds, line: f.line, firstTurns: f.firstTurns, safeFirstTurns: f.safeFirstTurns };
@@ -615,7 +638,7 @@ export async function generatePuzzle(a: Arena, opts: PuzzleOptions = {}): Promis
       }
     }
     opts.onProgress?.(tried + 1, best?.difficulty ?? null);
-    if (best && best.difficulty >= target && (!wantClever || best.mechanics.some((m) => CLEVER[m] > 0))) break;
+    if (best && bestFits && best.difficulty >= target && (!wantClever || best.mechanics.some((m) => CLEVER[m] > 0))) break;
     await new Promise((r) => setTimeout(r, 0)); // let the page draw
   }
   if (best?.fight && opts.objectives) best.objectives = pickObjectives(best.combat, best.fight.rounds, rand, opts.objectives, opts.fightNodes ?? 200_000);

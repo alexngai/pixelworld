@@ -41,7 +41,13 @@ export function saveProfile(p: Profile): void {
 export const isUnlocked = (p: Profile, s: Squad) => !s.unlock || (p.blocksHeld >= (s.unlock.blocksHeld ?? 0) && p.operationsHeld >= (s.unlock.operationsHeld ?? 0));
 
 const unlockText = (s: Squad) =>
-  s.unlock?.operationsHeld ? `Hold a city to its last wave to unlock.` : s.unlock?.blocksHeld ? `Hold ${s.unlock.blocksHeld} blocks to unlock.` : "";
+  s.unlock?.operationsHeld
+    ? s.unlock.operationsHeld === 1
+      ? `Hold a city to its last wave to unlock.`
+      : `Hold ${s.unlock.operationsHeld} cities to their last wave to unlock.`
+    : s.unlock?.blocksHeld
+      ? `Hold ${s.unlock.blocksHeld} blocks to unlock.`
+      : "";
 
 export interface RunRig {
   kind: FighterKind;

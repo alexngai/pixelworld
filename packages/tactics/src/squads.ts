@@ -84,7 +84,8 @@ export const SQUADS: readonly Squad[] = [
       { kind: "ladder", slots: ["deluge", null] },
       { kind: "dozer", slots: ["blade", null] },
     ],
-    unlock: { blocksHeld: 2 },
+    // a run's worth of blocks: the first run, held well, or most of two
+    unlock: { blocksHeld: 4 },
   },
   {
     id: "heavy",
@@ -95,7 +96,8 @@ export const SQUADS: readonly Squad[] = [
       { kind: "crane", slots: ["wreckingBall", "hoist"] },
       { kind: "dozer", slots: ["blade", null] },
     ],
-    unlock: { operationsHeld: 1 },
+    // a second city held: one run doesn't open every squad
+    unlock: { operationsHeld: 2 },
   },
 ];
 

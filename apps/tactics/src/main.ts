@@ -196,12 +196,17 @@ async function openCity(city: City): Promise<WorldView> {
   return view;
 }
 
-/** Wave-scaled invader pools and target puzzle depth: Wave 1 teaches the core trio; Wave 2+ brings in Mortar artillery; Wave 3–4 scale up. */
-function waveSpec(wave: number): { invaderPool: readonly FighterKind[]; invaders?: number; target: number } {
+/**
+ * Wave-scaled invader pools and target puzzle depth: Wave 1 teaches the core trio; Wave 2+ brings in Mortar artillery; Wave 3–4
+ * scale up. Waves 3–4 also take fights a player taking each rig's best move alone loses more in (a share of the people at stake;
+ * over a fifth loses the block), so mistakes cost more late in a run; measured on the surveyed boards, it moves those waves and
+ * not the first two, where it only made fights slower to make.
+ */
+function waveSpec(wave: number): { invaderPool: readonly FighterKind[]; invaders?: number; target: number; greedyLoss?: readonly [number, number] } {
   if (wave <= 1) return { invaderPool: ["crawler", "brute", "flyer"], target: 11 };
   if (wave === 2) return { invaderPool: ["crawler", "brute", "flyer", "mortar"], target: 12 };
-  if (wave === 3) return { invaderPool: ["crawler", "brute", "flyer", "mortar"], invaders: 3, target: 13 };
-  return { invaderPool: ["brute", "flyer", "mortar", "crawler"], invaders: 3, target: 14 };
+  if (wave === 3) return { invaderPool: ["crawler", "brute", "flyer", "mortar"], invaders: 3, target: 13, greedyLoss: [0.08, 1] };
+  return { invaderPool: ["brute", "flyer", "mortar", "crawler"], invaders: 3, target: 14, greedyLoss: [0.12, 1] };
 }
 
 /** Wait briefly for visible tiles and unit sprites to bake so turned boards don't pop in under the HUD. */
