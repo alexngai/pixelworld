@@ -14,7 +14,7 @@ import type { PlaneInput } from "./plane";
 import { nearestRoad, roadUnder } from "./roads";
 import { stylePack } from "./styles";
 import { driveFixed, flyFixed, routeTo, scriptedRun, type RunReport, type Sample } from "./run";
-import { resolveStartTiles, resolveWorldUrl } from "../../site/src/worlds";
+import { resolveStartTiles, resolveTileSource, resolveWorldUrl } from "../../site/src/worlds";
 
 /**
  * pixelworld's example game (M4): drive and fly a world package, built only
@@ -112,6 +112,7 @@ async function main() {
     fog: params.get("fog") !== "0",
     cache: params.get("cache") !== "0",
     startTiles: (url) => resolveStartTiles(url, params.get("startTiles") !== "0"),
+    tiles: params.get("tiles") === "0" ? undefined : resolveTileSource(),
     bakeWorkers: params.has("workers") ? num("workers", 0) : undefined,
     groundFirst: params.get("ground") !== "0",
     idleBake: params.get("idle") !== "0",

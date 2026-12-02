@@ -364,7 +364,7 @@ function parseCli(argv) {
   return { cmd, ...opts };
 }
 
-function loadEnvFile(file) {
+export function loadEnvFile(file) {
   if (!existsSync(file)) return;
   for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {
     const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/.exec(line);

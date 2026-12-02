@@ -188,3 +188,133 @@ export function hashString(s: string): string {
   }
   return (h >>> 0).toString(16).padStart(8, "0");
 }
+
+/** Deterministic 16-hex-char hash of a world+style+bake+plugins tile key prefix. */
+export function tilePrefixHash(prefix: string): string {
+  return hashString(prefix) + hashString(`\0${prefix}`);
+}
+
+/**
+ * Single baked tile file (`.pxbt`): 24-byte header (`"PXBT"`, left i32, top i32,
+ * width u32, height u32, depthBase f32, all little-endian) + gzipped pixels.
+ */
+export async function encodeBakedTile(image: BakedImage): Promise<Uint8Array> {
+  const gz = new Uint8Array(await gzip(image.pixels));
+  const out = new Uint8Array(24 + gz.length);
+  out.set([0x50, 0x58, 0x42, 0x54], 0); // "PXBT"
+  const dv = new DataView(out.buffer);
+  dv.setInt32(4, image.left, true);
+  dv.setInt32(8, image.top, true);
+  dv.setUint32(12, image.width, true);
+  dv.setUint32(16, image.height, true);
+  dv.setFloat32(20, image.depthBase, true);
+  out.set(gz, 24);
+  return out;
+}
+
+export async function decodeBakedTile(file: Uint8Array): Promise<BakedImage | null> {
+  if (file.length < 24 || file[0] !== 0x50 || file[1] !== 0x58 || file[2] !== 0x42 || file[3] !== 0x54) return null;
+  const dv = new DataView(file.buffer, file.byteOffset, 24);
+  const pixels = new Uint8Array(await gunzip(file.slice(24).buffer));
+  return {
+    left: dv.getInt32(4, true),
+    top: dv.getInt32(8, true),
+    width: dv.getUint32(12, true),
+    height: dv.getUint32(16, true),
+    depthBase: dv.getFloat32(20, true),
+    pixels,
+  };
+}
+
+/** Manifest at `<base>/<world>/<prefixHash>/index.json` listing what is pre-baked on a remote tile CDN. */
+export interface RemoteTilesIndex {
+  /** Optional start-tiles pack beside index.json (e.g. `"start.pxst"`). */
+  startTiles?: string;
+  /** Pre-baked rotations per projection (`"iso"`, `"steep"`, …), e.g. `{ iso: [0] }`. */
+  projections?: Record<string, number[]>;
+  /** Pre-baked TopDownMap specs (`"<tile>:<px>:<tilt>:<shadows>"`), e.g. `["64:4:0:1"]`. */
+  topDown?: string[];
+}
+
+/** Map a cache key to its `.pxbt` filename under `<world>/<prefixHash>/`, or null if not covered by `index`. */
+export function remoteTileFile(key: string, index: RemoteTilesIndex): string | null {
+  const parts = key.split("|");
+  for (let i = 1; i < parts.length; i++) {
+    const p = parts[i]!;
+    if (p.startsWith("edits:") || p.startsWith("cells:") || p.startsWith("cut:")) return null;
+  }
+  const tile = parts[parts.length - 1] ?? "";
+  if (tile.startsWith("top:")) {
+    if (!index.topDown?.length) return null;
+    const m = /^top:(\d+),(\d+),(\d+),(\d+):(\d+):(\d+):([01])$/.exec(tile);
+    if (!m) return null;
+    const [x0, y0, x1, y1, px, tilt, shadows] = m.slice(1).map(Number) as [number, number, number, number, number, number, number];
+    const ok = index.topDown.some((spec) => {
+      const [sz, spx, stilt, ssh] = spec.split(":").map(Number) as [number, number, number, number];
+      return sz > 0 && spx === px && stilt === tilt && ssh === shadows && x0 % sz === 0 && y0 % sz === 0 && x1 - x0 <= sz && y1 - y0 <= sz;
+    });
+    return ok ? `${tile.replace(/[:,]/g, "_")}.pxbt` : null;
+  }
+  // tileKey format: `<rot>:<tx>,<ty>` (iso) or `<rot>:<tx>,<ty>@<projectionKey>` (steep/custom); `:bare`/`:cutaway` don't match.
+  const m = /^([0-3]):(-?\d+),(-?\d+)(?:@(.+))?$/.exec(tile);
+  if (!m) return null;
+  const rot = Number(m[1]);
+  const rawProj = m[4];
+  const proj = rawProj ?? "iso";
+  if (!index.projections?.[proj]?.includes(rot)) return null;
+  return `r${rot}_${m[2]}_${m[3]}${rawProj ? `@${hashString(rawProj)}` : ""}.pxbt`;
+}
+
+/**
+ * Remote pre-baked tile source (e.g. Cloudflare R2 / CDN): reads one small
+ * `index.json` per `<world>/<prefixHash>/` so unbaked worlds, rotations, yaws,
+ * cutaways and edits skip the network with zero 404s.
+ */
+export class RemoteTiles {
+  private readonly inflight = new Map<string, Promise<BakedImage | null>>();
+
+  private constructor(
+    private readonly dir: URL,
+    readonly index: RemoteTilesIndex,
+    private readonly start: Promise<StartTiles | null>,
+    private readonly fetcher: typeof fetch,
+  ) {}
+
+  static async load(baseUrl: string | URL, worldId: string, prefixHash: string, fetcher: typeof fetch = fetch): Promise<RemoteTiles | null> {
+    try {
+      const base = String(baseUrl);
+      const root = new URL(base.endsWith("/") ? base : `${base}/`, typeof location === "undefined" ? undefined : location.href);
+      const dir = new URL(`${worldId}/${prefixHash}/`, root);
+      const res = await fetcher(new URL("index.json", dir));
+      if (!res.ok) return null;
+      const index = (await res.json()) as RemoteTilesIndex;
+      const start = index.startTiles ? StartTiles.load(new URL(index.startTiles, dir)) : Promise.resolve(null);
+      return new RemoteTiles(dir, index, start, fetcher);
+    } catch {
+      return null;
+    }
+  }
+
+  async get(key: string): Promise<BakedImage | null> {
+    const startHit = await (await this.start)?.get(key);
+    if (startHit) return startHit;
+    const file = remoteTileFile(key, this.index);
+    if (!file) return null;
+    let p = this.inflight.get(key);
+    if (!p) {
+      const doFetch = this.fetcher;
+      p = (async () => {
+        try {
+          const res = await doFetch(new URL(file, this.dir));
+          return res.ok ? await decodeBakedTile(new Uint8Array(await res.arrayBuffer())) : null;
+        } catch {
+          return null;
+        } finally {
+          this.inflight.delete(key);
+        }
+      })();
+      this.inflight.set(key, p);
+    }
+    return p;
+  }
+}

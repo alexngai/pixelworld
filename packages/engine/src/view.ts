@@ -5,12 +5,14 @@ import {
   BakeService,
   Camera,
   Compositor,
+  RemoteTiles,
   StartTiles,
   TileCache,
   MAX_REVEALS,
   objectInSlice,
   revealRect,
   tileKey,
+  tilePrefixHash,
   worldDepthRange,
   type FogField,
   type FogDraw,
@@ -135,7 +137,7 @@ export async function createWorldView(opts: WorldViewOptions): Promise<WorldView
   const start = !baking.startTiles
     ? Promise.resolve(null)
     : StartTiles.load(baking.startTiles === true ? new URL("start-tiles.bin", withSlash(w.base)) : baking.startTiles);
-  const keyed = cache !== null || !!baking.startTiles;
+  const keyed = cache !== null || !!baking.startTiles || !!baking.tiles;
   // another projection (D-195): its tiles kept apart, its hero landmarks resampled from the 2:1 view they are painted for (D-196)
   const projection = resolveProjection(opts.projection);
   const iso = sameProjection(projection, ISO_PROJECTION);
@@ -143,6 +145,14 @@ export async function createWorldView(opts: WorldViewOptions): Promise<WorldView
   // keyed by the package, style, bake code and the plugins' code, once they are registered here (D-072)
   const cacheKeyReady = mainThread.then(async () => tileCacheKey(w, keyed ? await pluginsKey(plugins.descriptors) : [], undefined, projection));
   cacheKeyReady.catch(() => {}); // awaited below
+  // Optional remote pre-baked tile source (R2 / CDN): reads one index.json for this world+build prefix.
+  const remote: Promise<RemoteTiles | null> = !baking.tiles
+    ? Promise.resolve(null)
+    : cacheKeyReady.then((fn) => {
+        const prefix = fn({ rotation: 0, tx: 0, ty: 0 }).split("|").slice(0, -1).join("|");
+        return RemoteTiles.load(baking.tiles!, w.manifest.id, tilePrefixHash(prefix));
+      });
+  remote.catch(() => {});
   // objects taken out at runtime (D-124): each tile's bake leaves out those it reaches, and is kept under them;
   // terrain edited (D-147): each tile's slice holds the edits it reaches, and is kept under those
   const edits = new EditLog(w.objects?.instances.length ?? 0, cellEditor(w));
@@ -155,7 +165,11 @@ export async function createWorldView(opts: WorldViewOptions): Promise<WorldView
       // a ground request is answered with the whole tile where that is kept
       const cells = tileEdits.cellsFor(t.tx, t.ty);
       const key = (await cacheKeyReady)(t.ground ? { rotation: t.rotation, tx: t.tx, ty: t.ty } : t, removed, cells, cut);
-      const hit = (await (await start)?.get(key)) ?? (await cache?.get(key));
+      let hit = (await (await start)?.get(key)) ?? (await cache?.get(key));
+      if (!hit && baking.tiles) {
+        hit = (await (await remote)?.get(key)) ?? null;
+        if (hit && cache) void cache.put(key, hit);
+      }
       if (hit) return { cached: hit, ...(t.ground ? { whole: true } : {}), removed, ...(cells ? { cells } : {}), ...(cut ? { cut } : {}) };
     }
     const { slice, cells } = await tileSlice(w, t);
@@ -172,7 +186,7 @@ export async function createWorldView(opts: WorldViewOptions): Promise<WorldView
     service.dispose();
     throw e;
   });
-  const view = new View(opts, projection, w, compositor, service, cache, await cacheKeyReady, edits, tileEdits);
+  const view = new View(opts, projection, w, compositor, service, cache, await cacheKeyReady, edits, tileEdits, remote);
   await view.start(opts);
   return view;
 }
@@ -259,6 +273,7 @@ class View implements WorldView {
     private readonly cacheKey: (t: TileRequest, removed?: readonly number[], cells?: string, cut?: string) => string,
     editLog: EditLog,
     private readonly tileEdits: TileEdits,
+    private readonly remote: Promise<RemoteTiles | null>,
   ) {
     const baking = opts.baking ?? {};
     this.canvas = opts.canvas;
@@ -957,6 +972,7 @@ class View implements WorldView {
       renderMs: this.renderMs,
       cache: !this.cache ? "off" : this.cache instanceof TileCache ? "indexeddb" : "custom",
       cacheWrites: this.cache?.writes ?? 0,
+      tileKeyPrefix: this.cacheKey({ rotation: 0, tx: 0, ty: 0 }).split("|").slice(0, -1).join("|"),
       modelsFailed: this.service.failures.count,
     };
   }
@@ -1068,10 +1084,6 @@ class View implements WorldView {
     const sy0 = Math.max(0, owned.y0 - m);
     const sx1 = Math.min(manifest.cellsX, owned.x1 + m);
     const sy1 = Math.min(manifest.cellsY, owned.y1 + m);
-    await store.ensureRect(sx0, sy0, sx1, sy1);
-    const s = store.slice(sx0, sy0, sx1, sy1);
-    const slice = { x0: s.x0, y0: s.y0, width: s.grid.width, height: s.grid.height, layers: s.grid.layers(), micro: s.grid.micro };
-    const rs = this.rs;
     // the objects taken out that this slice holds (an edit elsewhere doesn't change its image)
     const instances = this.w.objects?.instances;
     const removed = this.edits.removed().filter((i) => {
@@ -1080,12 +1092,21 @@ class View implements WorldView {
     });
     const tilt = opts.tilt ?? 0;
     const shadows = opts.shadows ?? true;
-    // kept with the tiles (D-158): the tile key's world, style and bake code (all but its last part, the tile's own), the
-    // area's, and the edits its slice holds: objects taken out, terrain edited (D-147)
+    // Check L1 IndexedDB and L2 remote tile source before downloading terrain chunks.
     const cells = store.editsIn(sx0, sy0, sx1, sy1);
-    const key = opts.cache && this.cache ? [this.cacheKey({ rotation: 0, tx: 0, ty: 0 }).split("|").slice(0, -1).join("|"), `top:${owned.x0},${owned.y0},${owned.x1},${owned.y1}:${px}:${tilt}:${shadows ? 1 : 0}${opts.sun ? `:${opts.sun.join("/")}` : ""}`, ...(removed.length ? [`edits:${removed.join(",")}`] : []), ...(cells ? [`cells:${cells}`] : [])].join("|") : null;
-    const kept = key ? await this.cache!.get(key) : null;
-    if (kept) return { width: kept.width, height: kept.height, rgba: paletteImage(kept, this.w.palette), image: kept, px, x: owned.x0, y: owned.y0 };
+    const key = opts.cache ? [this.cacheKey({ rotation: 0, tx: 0, ty: 0 }).split("|").slice(0, -1).join("|"), `top:${owned.x0},${owned.y0},${owned.x1},${owned.y1}:${px}:${tilt}:${shadows ? 1 : 0}${opts.sun ? `:${opts.sun.join("/")}` : ""}`, ...(removed.length ? [`edits:${removed.join(",")}`] : []), ...(cells ? [`cells:${cells}`] : [])].join("|") : null;
+    if (key) {
+      let kept = (await this.cache?.get(key)) ?? null;
+      if (!kept) {
+        kept = (await (await this.remote)?.get(key)) ?? null;
+        if (kept && this.cache) void this.cache.put(key, kept);
+      }
+      if (kept) return { width: kept.width, height: kept.height, rgba: paletteImage(kept, this.w.palette), image: kept, px, x: owned.x0, y: owned.y0 };
+    }
+    await store.ensureRect(sx0, sy0, sx1, sy1);
+    const s = store.slice(sx0, sy0, sx1, sy1);
+    const slice = { x0: s.x0, y0: s.y0, width: s.grid.width, height: s.grid.height, layers: s.grid.layers(), micro: s.grid.micro };
+    const rs = this.rs;
     // the whole slice drawn (an object anchored in the margin reaches into the rectangle too), then cut to the rectangle
     const whole = await this.service.bakeArea({
       owned: { x0: sx0, y0: sy0, x1: sx1, y1: sy1 },
@@ -1111,7 +1132,7 @@ class View implements WorldView {
       if (i1 > i0) pixels.set(whole.pixels.subarray((sj * whole.width + left + i0 - whole.left) * 4, (sj * whole.width + left + i1 - whole.left) * 4), (j * width + i0) * 4);
     }
     const image = { left, top, width, height, depthBase: whole.depthBase, pixels };
-    if (key) void this.cache!.put(key, image);
+    if (key && this.cache) void this.cache.put(key, image);
     return { width, height, rgba: paletteImage(image, this.w.palette), image, px, x: owned.x0, y: owned.y0 };
   }
 
