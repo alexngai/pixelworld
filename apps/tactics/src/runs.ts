@@ -414,6 +414,8 @@ export interface SavedRun {
   tally?: RunTally;
   pressures?: string[];
   crew?: (Seat | null)[];
+  /** A city of a campaign (D-211): its end goes on to the campaign's next. */
+  campaign?: boolean;
   name: string;
   rigs: RunRig[];
   reputation: number;

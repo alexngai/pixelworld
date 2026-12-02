@@ -15,7 +15,8 @@ import { FIGHT_ROUNDS, coopCampaign, roomCode, soloCampaign, type JointOut } fro
 import { Fight, type FightOutcome, type FightSave } from "./fight";
 import "./game.css";
 import { chooseThreat, drawFront } from "./overworld";
-import { ACHIEVEMENTS, PAINTS, achievementList, announce, earn, noTally, pressuresOpen, recruitsEarned, tallyBlock, weaponOpen, type Moment } from "./achievements";
+import { ACHIEVEMENTS, PAINTS, achievementList, announce, campaignLongOpen, earn, noTally, pressuresOpen, recruitsEarned, tallyBlock, weaponOpen, type Moment } from "./achievements";
+import { loadCampaign, offerButton, offers, saveCampaign, stepOf, type CampaignState } from "./campaign";
 import { afterBlock, crewFor, fillRoster, pilotLines, rankOf, seatOf, stars } from "./pilots";
 import { isPressure, pressed, pressureCap, pressureOf, type Pressed } from "./pressures";
 import { DIFFICULTIES, GRADE_WORDS, depot, gradeTitle, isDifficulty, isUnlocked, type Difficulty, playedGrade, type PlayedOutcome, type SavedFight, loadProfile, loadRun, loadouts, newRun, pickSquad, reward, saveProfile, saveRun, poolKey, type Run, type SavedRun } from "./runs";
@@ -154,8 +155,10 @@ function note(html: string): { set(html: string): void; close(): void } {
 }
 
 /** The title, and the city chosen; or the run kept from before a reload (D-188), continued. */
-async function title(pools: Record<string, Block[]>, kept: SavedRun | null, skipTitle = false): Promise<{ city: City; resume: SavedRun | null }> {
+async function title(pools: Record<string, Block[]>, kept: SavedRun | null, skipTitle = false): Promise<{ city: City; resume: SavedRun | null } | { tour: "new" | "continue" }> {
   const keptCity = kept && CITIES.find((c) => c.world === kept.world);
+  // a campaign between cities (D-211), to go on with
+  const tour = !kept ? loadCampaign() : null;
   let showTitle = !skipTitle;
   for (;;) {
     if (showTitle) {
@@ -163,9 +166,11 @@ async function title(pools: Record<string, Block[]>, kept: SavedRun | null, skip
         `<h1>Hold the Block</h1>
          <p>Invaders are landing in the cities. Your squad of three rigs holds one block at a time while the front spreads through the city's districts; between blocks, the depot arms it with what the blocks held have earned. Defend a city alone, or with other squads.</p>
          <p>Every invader shows where it will strike before you move. Push them, drown them, drop them off roofs, bring towers down on them: whatever keeps the people in the buildings alive.</p>
-         <button data-go="start">Start</button>${keptCity ? `<button data-go="continue">Continue in ${keptCity.name}: wave ${kept!.front?.wave ?? 1} of ${kept!.front?.waves ?? 4}</button>` : ""}<button data-go="achievements">Achievements</button>`,
+         <button data-go="start">Start</button>${keptCity ? `<button data-go="continue">Continue in ${keptCity.name}: wave ${kept!.front?.wave ?? 1} of ${kept!.front?.waves ?? 4}</button>` : ""}<button data-go="campaign">Campaign</button>${tour ? `<button data-go="tour">Continue the campaign: ${stepOf(tour)}</button>` : ""}<button data-go="achievements">Achievements</button>`,
         "title",
       );
+      if (go0 === "campaign") return { tour: "new" };
+      if (go0 === "tour" && tour) return { tour: "continue" };
       if (go0 === "continue" && keptCity) return { city: keptCity, resume: kept };
       // the achievements (D-211): each earned or not, and what it unlocks
       if (go0 === "achievements") {
@@ -384,25 +389,40 @@ function armedNow<P extends Fightable>(p: P, run: Run): P {
  * the squad takes a block on the overworld, fights it, is paid, and visits
  * the depot. One board given (the gallery's link) is fought on its own.
  */
-async function operation(city: City, squad: Squad, cityPool: readonly Block[], opts: { board?: Block; room?: string; name?: string; resume?: SavedRun; difficulty?: Difficulty }): Promise<void> {
+async function operation(
+  city: City,
+  squad: Squad,
+  cityPool: readonly Block[],
+  opts: { board?: Block; room?: string; name?: string; resume?: SavedRun; difficulty?: Difficulty; campaign?: CampaignState },
+): Promise<void> {
+  const tour = opts.campaign ?? null;
   const profile = loadProfile();
   const resume = opts.resume;
   if (!resume) profile.runs++;
   saveProfile(profile);
   // a run resumed after a reload (D-188): its rigs and wallet as they were
   // the run's difficulty (a co-op room's front is the room's: Standard)
-  const difficulty: Difficulty = opts.room ? "standard" : (resume?.difficulty ?? opts.difficulty ?? "standard");
+  const difficulty: Difficulty = opts.room ? "standard" : (resume?.difficulty ?? tour?.difficulty ?? opts.difficulty ?? "standard");
   // its pressures (D-211): on Mastery, once open, as chosen (within the cap), or as a run kept had them
   const chosen = (profile.pressures ?? []).filter(isPressure);
-  const pressures = resume ? (resume.pressures ?? []) : difficulty === "mastery" && pressuresOpen(profile) && pressureOf(chosen) <= pressureCap(profile.pressureHeld ?? 0) ? chosen : [];
+  const pressures = resume
+    ? (resume.pressures ?? [])
+    : tour
+      ? tour.pressures
+      : difficulty === "mastery" && pressuresOpen(profile) && pressureOf(chosen) <= pressureCap(profile.pressureHeld ?? 0)
+        ? chosen
+        : [];
   const pressure = pressureOf(pressures);
-  const pr = pressed(DIFFICULTIES[difficulty], pressures);
+  const pr = campaignRamp(pressed(DIFFICULTIES[difficulty], pressures), tour?.held.length ?? 0);
   const level = pr.level;
   const run: Run = resume
     ? { squad, difficulty, pressures, crew: resume.crew ?? [], tally: resume.tally ?? noTally(), rigs: resume.rigs, reputation: resume.reputation, cores: resume.cores, store: resume.store }
-    : newRun(squad, difficulty, pressures);
-  // its pilots (D-211): a city's run seats the roster's best, filled back to three, the veterans earned joining it
-  if (!resume && !opts.board) {
+    : tour?.carry
+      ? { squad, difficulty, pressures, ...tour.carry }
+      : newRun(squad, difficulty, pressures);
+  // its pilots (D-211): a city's run seats the roster's best, filled back to three, the veterans earned joining it (a campaign's
+  // next city goes on with the crew it had)
+  if (!resume && !opts.board && !tour?.carry) {
     fillRoster(profile, (Math.random() * 2 ** 30) >>> 0, recruitsEarned(profile));
     run.crew = crewFor(profile, run.rigs.length);
     saveProfile(profile);
@@ -446,6 +466,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
       tally: run.tally,
       pressures: run.pressures,
       crew: run.crew,
+      ...(tour ? { campaign: true } : {}),
       name: crew.name,
       rigs: run.rigs,
       reputation: run.reputation,
@@ -929,9 +950,42 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
      <p>${Math.round(lost)} people lost in your fights. The ${squad.name} ends the run with ★ ${run.reputation} and ◆ ${run.cores} unspent.</p>
      ${got}
      ${raised ? `<p class="unlock">Held under pressure ${pressure}: runs may now take up to <b>${pressureCap(pressure)}</b>.</p>` : ""}
-     <button data-go="cities">Another city</button>`,
-  );
-  location.search = "";
+     ${tour ? await tourEnd(tour, city, f?.over === "held", run, profile) : `<button data-go="cities">Another city</button>`}`,
+  ).then((go) => {
+    // a campaign's next city, chosen: the page again on it, the campaign kept with the squad as it is
+    if (tour && CITIES[Number(go)]) location.search = `?city=${go}&campaign=1`;
+  });
+  if (!tour || !(f?.over === "held" && tour.held.length < tour.length)) location.search = "";
+}
+
+/**
+ * A campaign's city over (D-211): held, the squad goes on and the next two cities are offered (the last held, the campaign is won);
+ * lost, the campaign ends. Kept, or let go; what the result screen says and offers, as its buttons.
+ */
+async function tourEnd(tour: CampaignState, city: City, held: boolean, run: Run, profile: ReturnType<typeof loadProfile>): Promise<string> {
+  if (!held) {
+    saveCampaign(null);
+    return `<p class="lost-pilot">The campaign ends here: ${tour.held.length} of ${tour.length} cities held.</p><button data-go="title">Back to the title</button>`;
+  }
+  tour.held.push(city.world);
+  tour.carry = { rigs: run.rigs, reputation: run.reputation, cores: run.cores, store: run.store, crew: run.crew, tally: run.tally };
+  if (tour.held.length >= tour.length) {
+    saveCampaign(null);
+    const got = announce(earn(profile, { at: "campaign", held: tour.held.length, of: tour.length }));
+    saveProfile(profile);
+    return `<p class="unlock">Campaign won: ${tour.length} cities held.</p>${got}<button data-go="title">Back to the title</button>`;
+  }
+  saveCampaign(tour);
+  return `<h3>On to the next city (${stepOf(tour)})</h3><div class="cities">${offers(tour)
+    .map((c) => offerButton(c, THEMES[c.world], (k) => FIGHTERS[k].name))
+    .join("")}</div>`;
+}
+
+/** A campaign's later cities a step harder (D-211): the late waves' ramp up a little for each city held. */
+function campaignRamp(p: Pressed, held: number): Pressed {
+  if (!held) return p;
+  const ramp = Object.fromEntries([2, 3, 4].map((w) => [w, [(p.level.ramp[w]?.[0] ?? 0) + 0.03 * held, 1] as const]));
+  return { ...p, level: { ...p.level, ramp } };
 }
 
 /** Playing with other squads: a name, and a room opened (its code) or the one in the link joined. */
@@ -994,9 +1048,11 @@ async function main() {
   let squad: Squad;
   let board: Block | undefined;
 
+  // a campaign's city (D-211): its squad the campaign's, a run of it a reload left picked up again
+  const tour = params.get("campaign") ? loadCampaign() : null;
   if (hasCity) {
     city = CITIES[Number(i)]!;
-    resume = kept && linked && kept.room === linked && kept.world === city.world ? kept : null;
+    resume = kept && ((linked && kept.room === linked) || (tour && kept.campaign)) && kept.world === city.world ? kept : null;
     const pool = pools[city.world] ?? [];
     const given = at && pool.find((b) => b.x0 === at[0] && b.y0 === at[1] && b.cell === at[2]);
     board = at ? given || { name: "The surveyed board", zone: -1, x0: at[0]!, y0: at[1]!, cell: at[2] ?? 2, score: 0 } : undefined;
@@ -1004,7 +1060,9 @@ async function main() {
     coop = joined === "back" ? null : joined;
     squad = resume
       ? (SQUADS.find((s) => s.id === resume!.squad) ?? SQUADS[0]!)
-      : sq !== null && SQUADS[Number(sq)] && isUnlocked(profile, SQUADS[Number(sq)]!)
+      : tour
+        ? (SQUADS.find((s) => s.id === tour.squad) ?? SQUADS[0]!)
+        : sq !== null && SQUADS[Number(sq)] && isUnlocked(profile, SQUADS[Number(sq)]!)
         ? SQUADS[Number(sq)]!
         : sq !== null
           ? SQUADS[0]!
@@ -1014,6 +1072,37 @@ async function main() {
     setup: for (;;) {
       const start = await title(pools, kept && !kept.room ? kept : null, skipTitle);
       skipTitle = true;
+      // a campaign (D-211): begun (its squad and difficulty chosen, its length if five are open), or gone on with; its next city
+      // chosen, the page again on it
+      if ("tour" in start) {
+        let t = start.tour === "continue" ? loadCampaign() : null;
+        if (!t) {
+          const picked = await pickSquad(ui, profile, true, true);
+          if (!picked) continue setup;
+          const long = campaignLongOpen(profile) && (await screen(`<h2>Campaign</h2><p>How many cities?</p><button data-go="3">Three</button><button data-go="5">Five</button>`)) === "5";
+          const d = profile.difficulty ?? "standard";
+          const chosenP = (profile.pressures ?? []).filter(isPressure);
+          t = {
+            seed: (Math.random() * 2 ** 31) >>> 0,
+            length: long ? 5 : 3,
+            held: [],
+            squad: picked.id,
+            difficulty: d,
+            pressures: d === "mastery" && pressuresOpen(profile) && pressureOf(chosenP) <= pressureCap(profile.pressureHeld ?? 0) ? chosenP : [],
+            carry: null,
+          };
+        }
+        const go = await screen(
+          `<h2>Campaign · ${stepOf(t)}</h2><p>Choose where the squad goes${t.held.length ? " next" : " first"}: each city has its own invader, and its boss at the last wave. The squad goes on from city to city as it is; a city lost ends the campaign.</p>
+           <div class="cities">${offers(t)
+             .map((c) => offerButton(c, THEMES[c.world], (k) => FIGHTERS[k].name))
+             .join("")}</div><p><button data-go="back">Back</button></p>`,
+        );
+        if (go === "back") continue setup;
+        saveCampaign(t);
+        location.search = `?city=${go}&campaign=1`;
+        return;
+      }
       city = start.city;
       resume = start.resume?.world === city.world ? start.resume : null;
       const pool = pools[city.world] ?? [];
@@ -1061,7 +1150,9 @@ async function main() {
   const pool = pools[city.world] ?? [];
   if (coop) history.replaceState(null, "", `?${new URLSearchParams({ city: String(CITIES.indexOf(city)), room: coop.room })}`);
   const difficulty = isDifficulty(linkedDifficulty) ? linkedDifficulty : (profile.difficulty ?? "standard");
-  await operation(city, squad, pool, { board, difficulty, ...(coop || {}), ...(resume ? { resume } : {}) });
+  // a kept run of a campaign's city goes on with its campaign
+  const campaign = tour ?? (resume?.campaign ? loadCampaign() : null);
+  await operation(city, squad, pool, { board, difficulty, ...(coop || {}), ...(resume ? { resume } : {}), ...(campaign ? { campaign } : {}) });
 }
 
 main().catch((e: unknown) => {
