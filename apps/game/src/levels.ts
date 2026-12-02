@@ -1,4 +1,5 @@
 import type { WorldManifest } from "@pixelworlds/engine";
+import { resolveWorldUrl, worldIdFromUrl } from "../../site/src/worlds";
 
 /**
  * Moving between scale levels (D-046, D-048): each level is its own world
@@ -10,8 +11,11 @@ import type { WorldManifest } from "@pixelworlds/engine";
 export function levelUrl(worldUrl: string, manifest: WorldManifest, name: string, base = "http://localhost/"): string | null {
   const level = manifest.levels?.find((l) => l.name === name);
   if (!level) return null;
+  if (/^https?:\/\//i.test(worldUrl) && worldIdFromUrl(worldUrl)) {
+    return resolveWorldUrl(`/${level.world}/`, { remote: true });
+  }
   const here = new URL(worldUrl.endsWith("/") ? worldUrl : worldUrl + "/", base);
-  return new URL(`../${level.world}/`, here).pathname;
+  return /^https?:\/\//i.test(worldUrl) ? new URL(`../${level.world}/`, here).href : new URL(`../${level.world}/`, here).pathname;
 }
 
 /** The label of a world's level (its manifest's list), or its name. */

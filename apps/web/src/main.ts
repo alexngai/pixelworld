@@ -15,6 +15,7 @@ import { stylePack } from "./styles";
 import { verticalExaggeration, type WorldManifest } from "@pixelworlds/world-format";
 import { inspectOnAltClick, inspector, type Inspection } from "./inspect";
 import { viewerPlugins } from "./plugins";
+import { resolveStartTiles, resolveWorldUrl } from "../../site/src/worlds";
 
 /**
  * The reference viewer (`@pixelworlds/viewer`), a client of the engine: the
@@ -177,8 +178,9 @@ async function main() {
   // Steam (D-138): plumes over the objects the style says steam; steam=0 starts it off
   const steam = steamLayer({ enabled: params.get("steam") !== "0", time: num("steamTime", 0), paused: params.get("steamPause") === "1" });
 
-  const worldUrl = params.get("world") ?? "/southwest/";
-  const worldBase = new URL(worldUrl, location.href);
+  const rawWorld = params.get("world") ?? "/southwest/";
+  const worldUrl = resolveWorldUrl(rawWorld);
+  const worldBase = new URL(rawWorld, location.href);
   const view = await createWorldView({
     canvas,
     worldUrl,
@@ -211,7 +213,7 @@ async function main() {
     baking: {
       cache: params.get("cache") !== "0",
       groundFirst: params.get("ground") !== "0", // ground=0: no ground-only bake before a tile's own
-      startTiles: params.get("startTiles") !== "0", // the world's start-tiles.bin, where prebake.mjs built one
+      startTiles: resolveStartTiles(rawWorld, params.get("startTiles") !== "0"), // the world's start-tiles.bin, where prebake.mjs built one
       chunkBudgetMB: maybeNum("chunkBudget"), // decoded terrain kept at most (MB, D-120)
       // bench=1 (the benchmark page, apps/web/bench.html): every baked tile's timings, for its report
       recordBakes: params.get("bench") === "1",

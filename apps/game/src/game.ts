@@ -44,7 +44,7 @@ export interface GameOptions {
   fog?: boolean;
   cache?: boolean;
   /** Read the world's start tiles, its first view baked ahead (default true; tools/prebake.mjs bakes without). */
-  startTiles?: boolean;
+  startTiles?: boolean | string | URL | ((worldUrl: string) => boolean | string | URL);
   /** Bake workers (default the engine's: the cores less one, at most 4). */
   bakeWorkers?: number;
   /** Show visible tiles' ground while they bake (default true). */
@@ -231,7 +231,7 @@ export class Game {
       replace: old,
       baking: {
         cache: opts.cache ?? true,
-        startTiles: opts.startTiles !== false,
+        startTiles: typeof opts.startTiles === "function" ? opts.startTiles(worldUrl) : (opts.startTiles ?? true),
         ...(opts.bakeWorkers ? { workers: opts.bakeWorkers } : {}),
         ...(opts.groundFirst === false ? { groundFirst: false } : {}),
         ...(opts.idleBake === false ? { idleBake: false } : {}),

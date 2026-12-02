@@ -17,6 +17,7 @@ import "./game.css";
 import { chooseThreat, drawFront } from "./overworld";
 import { GRADE_WORDS, depot, gradeTitle, isUnlocked, playedGrade, type PlayedOutcome, type SavedFight, loadProfile, loadRun, loadouts, newRun, pickSquad, reward, saveProfile, saveRun, poolKey, type Run, type SavedRun } from "./runs";
 import { CITIES, type Block, type City } from "./sites";
+import { resolveWorldUrl } from "../../site/src/worlds";
 
 /**
  * The tactics game (D-153): pick a city, then defend it against invaders one
@@ -183,7 +184,7 @@ async function openCity(city: City): Promise<WorldView> {
   const canvas = document.getElementById("view") as HTMLCanvasElement;
   const view = await createWorldView({
     canvas,
-    worldUrl: `/${city.world}/`,
+    worldUrl: resolveWorldUrl(`/${city.world}/`),
     style: async (id) => (await STYLES[id]!()).default,
     plugins: PACKS,
     // the higher camera (D-195): 4:3 tiles, more of the board between the buildings
