@@ -227,6 +227,7 @@ interface WorldViewOptions {
   renderScale?: number;                               // default the package's
   cache?: boolean | TileStore;                        // IndexedDB by default
   startTiles?: boolean | string | URL;               // the first view baked ahead (tools/prebake.mjs): true for start-tiles.bin in the package; default none
+  tiles?: string | URL;                              // optional remote pre-baked tile CDN base URL (`<world>/<prefixHash>/index.json` + `start.pxst` / `*.pxbt`, D-210)
   objects?: boolean; scatter?: boolean; heroes?: boolean;
   chunkBudgetMB?: number;                             // decoded terrain kept at most, least recently used let go (D-120); default unlimited
   palette?: "day" | "night";

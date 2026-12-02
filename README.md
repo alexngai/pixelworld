@@ -137,6 +137,7 @@ Requires Node 22.12+ and pnpm 10, plus a browser with WebGL2 (the pipeline: Pyth
 
 ```sh
 pnpm install
+pnpm fixtures:sync  # download pre-built worlds from worlds.pixelworld.site into fixtures/
 pnpm dev            # http://localhost:5173: the US Southwest
 ```
 

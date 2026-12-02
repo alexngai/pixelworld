@@ -291,8 +291,7 @@ Bakes run in two places with the same code:
   - **Ground first:** the ground of each visible tile not baked yet is baked alone first (no buildings, quick) and drawn behind everything until the view is whole, so it is never blank.
   - **Ahead and while idle:** the view bakes what it will show 1.5, 3 and 6 s along the camera's motion. With the camera still and nothing else waiting, one worker bakes what the view would show there in the other rotations, then the tiles around it, into the cache rather than onto the GPU.
   - **Ahead in another projection (D-207):** a tile request may name a projection of its own (`TileRequest.projection`, `BakeTileMessage.projection`); the worker bakes it in that one (`msg.projection ?? init.projection`), and the bake service neither drops it when the view's projection changes nor lets it share a request key with the view's tile. The view puts such requests (`prefetch` with `projection`) after everything else it wants, and their images go to the tile cache under that projection's key, never to the GPU. A worker keeps tile scenes by yaw and tile ("yaw|tx,ty", meshes depend on the yaw since D-205 Phase 2), in two lanes of its share each: the view's own tiles', oldest out first, and those baked ahead, so neither pushes the other's out. The ahead lane keeps the first scenes of a yaw (`sceneOut`): requests come nearest the place first, so those stay meshed, and a tile there that bakes again once the view has turned (a cut, D-168) is only drawn again. Its last place takes each new tile as it comes, so a tile's other rotations, asked for right after, aren't meshed again. The service mirrors both lanes to send a tile back to the worker that holds its scene.
-  - **Start tiles:** `tools/prebake.mjs` bakes a world's first view ahead into `start-tiles.bin` beside the package, read before the cache; packs are built where they are served, not committed.
-  - **Not done: pre-baked tiles from a CDN** (estimated November 2026, deferred). The eight levels then built came to 3,103 tiles per rotation at about 215 KB each: about 650 MB per rotation, 2.6 GB for four, baked in roughly 15–35 minutes on one machine with four workers. A tile would download in about 35 ms at 50 Mbps against about 0.7 s to bake. Any change to the bake code, plugins, style or package makes the whole set stale, so it would be rebuilt for each release against the shipped build. Deferred while live baking keeps up on desktops; phones are the case for it.
+  - **Start tiles & remote pre-baked tile CDN (D-210):** `BakingOptions.tiles` plugs a remote L2 tile source (e.g. `https://worlds.pixelworld.site/_tiles/`) between IndexedDB and WebGL2 baking. Each `<world>/<prefixHash>/` directory holds an `index.json` naming what is pre-baked for that exact `(world, style, bakeCode, plugins)` build prefix—either a first-view `start.pxst` pack (`pnpm tiles:start`, run in parallel by `.github/workflows/site.yml` and skipped via `HEAD` when unchanged) and/or individual `.pxbt` tiles for full projections (`iso`, `steep`) and `TopDownMap` (`pnpm tiles:publish`). Unbaked worlds, unbaked rotations, turned fight yaws, `:bare` reveals, cutaways (`cut:`), and runtime edits (`edits:`, `cells:`) skip the network with zero 404s and fall back automatically to WebGL2. Build-time source hashes on each city pack (`PluginDescriptor.codeHash`) keep tile keys identical across apps and builds. Stale objects under `_tiles/` expire automatically after 90 days via an R2 lifecycle rule.
 - **Offline**, in headless Chromium via Playwright, for hero assets (`tools/hero-bake.mjs`, D-053), building kits and vehicle sprite sheets. Cars get 16 headings; planes get 16–32 headings × pitch/bank steps. These outputs are indexed PNGs that can be painted over (e.g. in Aseprite's indexed mode).
 
 ### 8.2 Runtime compositor
@@ -342,7 +341,7 @@ The same scene builder feeds a live Three.js camera (e.g. a chase cam for flight
 - **Compression:** chunk files are stored as deterministic gzip (`.pxwc.gz`) and decompressed in the client with `DecompressionStream`. A CDN may also apply brotli.
 - **Codecs:** a TypeScript reader and a Python writer, kept in sync by shared golden test files.
 - **Spec:** [world-format.md](world-format.md).
-- **Hosting:** packages are static files on any CDN, possibly bundled as one archive the client reads with HTTP range requests.
+- **Hosting (D-209):** pre-built world packages are hosted as immutable content-addressed static files on Cloudflare R2 (`https://worlds.pixelworld.site/<world>/<hash>/`, behind a Cloudflare edge Cache Rule with `Cache-Control: public, max-age=31536000, immutable`) and pinned in Git by `worlds.lock.json`. Local dev and CI sync them into `fixtures/` with `pnpm fixtures:sync`; production builds (`pixelworld.site` and `play.pixelworld.site`) load directly from R2 via `apps/site/src/worlds.ts`.
 
 ## 11. Repository layout
 
@@ -351,8 +350,9 @@ Entries marked † don't exist yet. [CONTRIBUTING.md](../CONTRIBUTING.md#2-where
 ```
 docs/                     architecture, roadmap, data sources, decisions, format + style specs
 worlds/                   region specs, style packs, landmark registry with hero bakes and paint-overs, overrides†
+worlds.lock.json          immutable R2 content hashes pinning each pre-built world package (D-209)
 assets/†                  hero models (.vox), palettes
-fixtures/                 committed world packages served by the dev app (M0 slice, Southwest)
+fixtures/                 git-ignored world packages synced from R2 (`pnpm fixtures:sync`) for dev and tests
 testdata/                 cross-language golden files
 pipeline/                 Python geo pipeline (uv-managed package + CLI)
 packages/grid/            coordinates, projection, rotations, cell model
