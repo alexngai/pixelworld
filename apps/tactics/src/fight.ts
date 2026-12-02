@@ -125,6 +125,8 @@ export interface FightOutcome {
   /** People in the board's buildings when it began. */
   atStake: number;
   squadDown: boolean;
+  /** The squad's rigs down at the end: what costs a block a clean hold though nobody's lost. */
+  rigsDown: number;
   roundsHeld: number;
   rounds: number;
   invadersDown: number;
@@ -1842,7 +1844,7 @@ export class Fight {
       if (e.t === "evacuate") tags.push({ k: d.arena.structures[e.id]!.cells[0]!, text: "evacuate", cls: "good" });
     }
     const hurt = d.arena.structures.flatMap((_, id) => (d.structHp[id]! < c.structHp[id]! ? [id] : []));
-    const text = this.consequences(c, d, log);
+    const text = this.consequences(c, d, log, s, k);
     this.preview = { state: d, arrows, tags, hurt, slides, text, key };
     this.say(this.tapped === k ? `${text} Tap it again to strike.` : text);
     this.paint();
@@ -1852,7 +1854,7 @@ export class Fight {
    * What a strike does, in words (D-191): each unit it hurts, downs or moves, each building it hurts or brings down and the people
    * lost there; then the round's end if nothing else acts, with the people it loses against those lost without the strike.
    */
-  private consequences(c: Combat, d: Combat, log: readonly CombatEvent[]): string {
+  private consequences(c: Combat, d: Combat, log: readonly CombatEvent[], s: Strike, k: number): string {
     const name = (u: number) => FIGHTERS[c.roster[u]!].name;
     const said: string[] = [];
     for (let u = 0; u < c.roster.length; u++) {
@@ -1876,16 +1878,33 @@ export class Fight {
         said.push(`${what} evacuates at round's end (after invaders strike)`);
       }
     // the round played out from here, the invaders striking where they now aim
-    const lostBy = (from: Combat) => {
+    const after = (from: Combat) => {
       const e = cloneCombat(from);
       resolveInvaders(e);
       endRound(e);
-      return Math.round(e.lost - c.lost);
+      return e;
     };
-    const withIt = lostBy(d);
-    const without = lostBy(c);
+    const e = after(d);
+    const withIt = Math.round(e.lost - c.lost);
+    const without = Math.round(after(c).lost - c.lost);
     const end = withIt === without ? `the round ends with ${withIt} people lost, as without it` : `the round ends with ${withIt} people lost (${without} without it)`;
-    return `${said.length ? `${said.join(" · ")}. ` : "It hits nothing. "}If nothing else acts, ${end}.`;
+    // and the squad's own losses then (struck, burnt where it stands): what costs the block a clean hold though nobody's lost
+    const rigs = c.roster.flatMap((kind, u) =>
+      teamOf(c, u) === SQUAD && d.hp[u]! > 0 && e.hp[u]! < d.hp[u]! ? [`your ${FIGHTERS[kind].name.toLowerCase()} ${e.hp[u]! <= 0 ? "goes down" : `takes ${d.hp[u]! - e.hp[u]!}`}`] : [],
+    );
+    const nothing = this.outOfReach(c, s, k) ?? "It hits nothing.";
+    return `${said.length ? `${said.join(" · ")}.` : nothing} If nothing else acts, ${end}${rigs.length ? `, and ${rigs.join(" and ")}` : ""}.`;
+  }
+
+  /** Why a melee strike or a charge at a unit does nothing: it stands too far above or below to reach (`arena.reach`). */
+  private outOfReach(c: Combat, s: Strike, k: number): string | null {
+    const u = this.selected;
+    const v = k >= 0 ? c.occ[k]! : -1;
+    const w = weaponsOf(c, u)[s.weapon]!;
+    if (v < 0 || v === u || (w.kind !== "melee" && w.kind !== "charge") || strikeTarget(c, u, s, k).unit >= 0) return null;
+    const mps = c.arena.metersPerStep;
+    const m = Math.round((standAt(c, k) - standAt(c, c.pos[u]!)) * mps);
+    return `Out of reach: the ${FIGHTERS[c.roster[v]!].name.toLowerCase()} is ${Math.abs(m)} m ${m < 0 ? "below" : "above"}, and the ${w.name} reaches ${Math.round(c.arena.reach * mps)} m.`;
   }
 
   /**
@@ -2028,7 +2047,7 @@ export class Fight {
     if ((civilianLoss > 0 || rigLost || wasted) && this.confirmStrike !== k) {
       this.confirmStrike = k;
       const why = civilianLoss > 0 ? `loses ${civilianLoss} people` : "downs one of your rigs";
-      this.say(wasted ? "That strike hits nothing. Click again to strike anyway, X to hold fire, or right-click to take the move back." : `Careful: that strike directly ${why}! Click again to confirm, or right-click to cancel.`);
+      this.say(wasted ? `${this.outOfReach(c, s, k) ?? "That strike hits nothing."} Click again to strike anyway, X to hold fire, or right-click to take the move back.` : `Careful: that strike directly ${why}! Click again to confirm, or right-click to cancel.`);
       return this.paint();
     }
     this.confirmStrike = -1;
@@ -2341,7 +2360,8 @@ export class Fight {
     const people = atStake(this.start);
     const result: FightOutcome = {
       held,
-      grade: gradeOf({ held, squadDown: !squad, lost: o.lost }, people),
+      grade: gradeOf({ held, squadDown: !squad, lost: o.lost, rigsDown: o.rigsDown }, people),
+      rigsDown: o.rigsDown,
       bonuses: (this.puzzle.objectives ?? []).map((ob) => ({ text: objectiveText(ob, this.start), met: objectiveMet(ob, this.start, this.c) })),
       lost: o.lost,
       atStake: people,
@@ -2400,7 +2420,9 @@ export function strikeWords(c: Combat, log: readonly CombatEvent[]): string {
   const units = new Map<number, { dmg: number; moved: boolean; end: string }>();
   const at = (u: number) => units.get(u) ?? units.set(u, { dmg: 0, moved: false, end: "" }).get(u)!;
   const hit = new Map<number, { dmg: number; people: number; down: boolean }>();
+  let alight = false;
   for (const e of log) {
+    if (e.t === "ignite") alight = true;
     if (e.t === "damage") at(e.unit).dmg += e.amount;
     else if (e.t === "push" || e.t === "bump") at(e.unit).moved = true;
     else if (e.t === "down") at(e.unit).end = e.drowned ? "drowns" : "down";
@@ -2415,7 +2437,9 @@ export function strikeWords(c: Combat, log: readonly CombatEvent[]): string {
   return [
     ...[...units].map(([u, x]) => `${FIGHTERS[c.roster[u]!].name} ${x.moved ? ICON.knocked : ""}${x.end ? end(x.end) : x.dmg ? `−${x.dmg}` : ""}`),
     ...[...hit].map(([id, b]) => `<span class="ppl">${icon(c.arena.structures[id]!.name.replace(/^building\./, "").replace(/\./g, " "), BUILDING)}${b.people >= 0.5 ? peopleMark(b.people, "−") : `−${b.dmg}`}${b.down ? icon("comes down", CROSS) : ""}</span>`),
-  ].join(" · ");
+  ]
+    .join(" · ")
+    .concat(alight ? ` ${ICON.fire}` : "");
 }
 
 /** A mark in the text's colour, its meaning on hover. */
@@ -2425,6 +2449,7 @@ const CROSS = "M0 1.5L1 .5l2.5 2.5L6 .5l1 1L4.5 4 7 6.5l-1 1L3.5 5 1 7.5l-1-1L2.
 const ICON = {
   knocked: icon("knocked", "M0 1l3 3-3 3zm4 0l3 3-3 3z"),
   falls: icon("falls", "M2.5 0h2v4H7L3.5 8 0 4h2.5z"),
+  fire: icon("sets a fire: it burns who stands there at the round's end", "M3.5 0C5 2 7 3.5 7 5.5 7 7 5.5 8 3.5 8S0 7 0 5.5C0 4 1.5 3.5 2 2c.5 1 1 1.5 1.5 1.5C3.5 2.5 3 1 3.5 0z"),
 };
 
 function manhattan(w: number, p: number, q: number): number {

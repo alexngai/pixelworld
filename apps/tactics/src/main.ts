@@ -6,7 +6,7 @@ import { cityPlugin as sanFrancisco } from "@pixelworlds/city-sf";
 import { cityPlugin as tokyo } from "@pixelworlds/city-tokyo";
 import { STEEP_PROJECTION, cameraController, createWorldView, yawProjection, type WorldView } from "@pixelworlds/engine";
 import { Boards, boardBounds, dominantAngle, toWorld, type Board, type BoardSpec } from "@pixelworlds/engine/boards";
-import { FIGHTERS, FightRun, OVERRUN, SQUAD, SQUADS, arenaFromBoard, atStake, fallen, objectiveMet, objectiveText, trustCost, cloneCombat, rooftop, teamOf, toWire, fromWire, type Combat, type FighterKind, type Loadout, type Puzzle, type Squad, type Threat } from "@pixelworlds/tactics";
+import { FIGHTERS, FightRun, OVERRUN, SQUAD, type Grade, SQUADS, arenaFromBoard, atStake, fallen, objectiveMet, objectiveText, trustCost, cloneCombat, rooftop, teamOf, toWire, fromWire, type Combat, type FighterKind, type Loadout, type Puzzle, type Squad, type Threat } from "@pixelworlds/tactics";
 import { Brain } from "./brain";
 import { loadRoutes } from "@pixelworlds/sim";
 import { Ahead } from "./ahead";
@@ -270,7 +270,10 @@ const gradeClass = (o: FightOutcome): string => (o.grade === "held" ? "won" : o.
 
 /** A result screen's line: who was lost, invaders down, rounds held. */
 const resultLine = (o: FightOutcome): string =>
-  `${o.held ? "nobody lost" : `${Math.round(o.lost)} of ${Math.round(o.atStake)} people lost`} · ${o.invadersDown} invader${o.invadersDown === 1 ? "" : "s"} down · ${o.roundsHeld} of ${o.rounds} round${o.rounds === 1 ? "" : "s"} without loss`;
+  `${o.lost <= 0.5 ? "nobody lost" : `${Math.round(o.lost)} of ${Math.round(o.atStake)} people lost`}${o.rigsDown ? ` · ${o.rigsDown === 1 ? "a rig" : `${o.rigsDown} rigs`} down` : ""} · ${o.invadersDown} invader${o.invadersDown === 1 ? "" : "s"} down · ${o.roundsHeld} of ${o.rounds} round${o.rounds === 1 ? "" : "s"} without loss`;
+
+/** A block's losses after its grade: the people lost, or, held with losses and nobody lost, the rig that went down. */
+const lostWords = (g: Grade, lost: number): string => (lost > 0.5 ? `, ${Math.round(lost)} people lost` : g === "held" ? "" : ", nobody lost but a rig went down");
 
 /** What a block pays, said (D-208: a lost block, nothing). */
 const payLine = (pay: { reputation: number; cores: number }): string =>
@@ -820,7 +823,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
      ${f ? `<p>${f.wave} of ${f.waves} waves · trust ${f.trust} left · ${overrun.length ? `overrun: ${overrun.map((d) => d.name).join(", ")}` : "no district overrun"}</p>` : ""}
      ${f?.news.length ? `<ul class="news">${f.news.map((n) => `<li>${n}</li>`).join("")}</ul>` : ""}
      <h3>Your squad's blocks</h3>
-     <ul class="summary">${played.map((p) => `<li>${placeOf(p)}: ${!p.outcome ? "no fight" : playedGrade(p.outcome) === "held" ? "held" : `${GRADE_WORDS[playedGrade(p.outcome)]}, ${Math.round(p.outcome.lost)} people lost`}</li>`).join("")}</ul>
+     <ul class="summary">${played.map((p) => `<li>${placeOf(p)}: ${!p.outcome ? "no fight" : `${GRADE_WORDS[playedGrade(p.outcome)]}${lostWords(playedGrade(p.outcome), p.outcome.lost)}`}</li>`).join("")}</ul>
      <p>${Math.round(lost)} people lost in your fights. The ${squad.name} ends the run with ★ ${run.reputation} and ◆ ${run.cores} unspent.</p>
      ${fresh.map((s) => `<p class="unlock">New squad unlocked: <b>${s.name}</b>. ${s.about}</p>`).join("")}
      <button data-go="cities">Another city</button>`,
