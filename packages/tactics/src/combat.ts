@@ -82,6 +82,8 @@ export type FighterKind = "wrecker" | "pumper" | "crane" | "dozer" | "ladder" | 
 export interface Loadout {
   kind: FighterKind;
   arms: readonly Weapon[];
+  /** Its hit points, when not its kind's (a pilot's plating, D-211). */
+  hp?: number;
 }
 
 export const EVACUATE: Weapon = { name: "evacuate", kind: "evacuate", damage: 0, push: false };
@@ -375,7 +377,7 @@ type Log = CombatEvent[] | undefined;
 
 export function newCombat(
   arena: Arena,
-  units: readonly { kind: FighterKind; at: number; arms?: readonly Weapon[] }[],
+  units: readonly { kind: FighterKind; at: number; arms?: readonly Weapon[]; hp?: number }[],
   schedule: readonly (readonly Arrival[])[] = [],
 ): Combat {
   const n = arena.w * arena.h;
@@ -387,7 +389,7 @@ export function newCombat(
     schedule,
     round: 0,
     pos: Int16Array.from(units.map((u) => u.at)),
-    hp: Int8Array.from(units.map((u) => FIGHTERS[u.kind].hp)),
+    hp: Int8Array.from(units.map((u) => u.hp ?? FIGHTERS[u.kind].hp)),
     aim: new Int8Array(units.length).fill(-1),
     reach: new Int8Array(units.length).fill(1),
     occ: new Int8Array(n).fill(-1),

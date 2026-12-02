@@ -1,6 +1,7 @@
 import { BONUS_REPUTATION, FIGHTERS, MINOR_LOST, SQUADS, WEAPONS, WEAPON_IDS, armed, loadoutOf, type Armed, type FighterKind, type Loadout, type Squad, type WeaponId } from "@pixelworlds/tactics";
 import type { Action, Front, Grade } from "@pixelworlds/tactics";
 import { PAINTS, difficultyOpen, isPaint, noTally, paintsOpen, pressuresOpen, squadOpen, unlockedBy, type PaintId, type RunTally } from "./achievements";
+import { PERKS, perksOf, piloted, stars, type Pilot, type Seat } from "./pilots";
 import { PRESSURES, isPressure, pressureCap, pressureOf } from "./pressures";
 import { weaponShort, weaponWhat } from "./fight";
 import type { Block } from "./sites";
@@ -28,6 +29,10 @@ export interface Profile {
   /** The pressures last chosen (D-211), and the most a city was held under. */
   pressures?: string[];
   pressureHeld?: number;
+  /** The pilots (D-211): the roster, the veterans that have joined it, the names of those lost. */
+  pilots?: Pilot[];
+  joined?: string[];
+  fallen?: string[];
 }
 
 /**
@@ -96,6 +101,8 @@ export interface Run {
   tally: RunTally;
   /** The pressures it's played under (D-211), on Mastery. */
   pressures: string[];
+  /** Each rig's pilot (D-211), or none: one lost, or none to be had. */
+  crew: (Seat | null)[];
   rigs: RunRig[];
   reputation: number;
   cores: number;
@@ -108,15 +115,16 @@ export const CORE_COST = 3;
 
 export function newRun(squad: Squad, difficulty: Difficulty = "standard", pressures: string[] = []): Run {
   const arm = (id: WeaponId | null): Armed | null => (id ? { id, ups: [] } : null);
-  return { squad, difficulty, pressures, tally: noTally(), rigs: squad.rigs.map((r) => ({ kind: r.kind, slots: [arm(r.slots[0]), arm(r.slots[1])] })), reputation: 1, cores: 1, store: [] };
+  return { squad, difficulty, pressures, crew: [], tally: noTally(), rigs: squad.rigs.map((r) => ({ kind: r.kind, slots: [arm(r.slots[0]), arm(r.slots[1])] })), reputation: 1, cores: 1, store: [] };
 }
 
 /** The squad as the rules take it, a weapon's powered upgrades marked on its name (◆ each). */
 export function loadouts(run: Run): Loadout[] {
-  return run.rigs.map((r) => {
+  return run.rigs.map((r, n) => {
     const l = loadoutOf(r.kind, r.slots);
     const marks = r.slots.flatMap((s) => (s ? [s.ups.length] : []));
-    return { kind: l.kind, arms: l.arms.map((w, i) => (marks[i] ? { ...w, name: `${w.name} ${"◆".repeat(marks[i]!)}` } : w)) };
+    // and its pilot's perks (D-211)
+    return piloted({ kind: l.kind, arms: l.arms.map((w, i) => (marks[i] ? { ...w, name: `${w.name} ${"◆".repeat(marks[i]!)}` } : w)) }, run.crew?.[n]?.perks ?? []);
   });
 }
 
@@ -182,6 +190,14 @@ export function pickSquad(ui: HTMLElement, profile: Profile, back = false, solo 
         : ""
     }
     ${solo && pressuresOpen(profile) ? `<div class="pressures"></div>` : ""}
+    ${
+      profile.pilots?.length
+        ? `<p class="roster">Pilots: ${[...profile.pilots]
+            .sort((a, b) => b.xp - a.xp)
+            .map((p) => `<span title="${perksOf(p).map((k) => `${PERKS[k].name}: ${PERKS[k].about}`).join("; ") || "a recruit"}">${p.name} ${stars(p)}</span>`)
+            .join(" · ")}${profile.fallen?.length ? ` <span class="dim">· lost: ${profile.fallen.length}</span>` : ""}</p>`
+        : `<p class="roster dim">Pilots join your rigs when the run begins; one whose rig goes down is lost for good.</p>`
+    }
     ${paints.length > 1 ? `<div class="paints">Paint: ${paints.map((id) => `<button data-paint="${id}" class="${(profile.paint ?? "works") === id ? "on" : ""}">${PAINTS[id].name}</button>`).join("")}</div>` : ""}
     <div class="squad-foot">
       <div>
@@ -397,6 +413,7 @@ export interface SavedRun {
   difficulty?: Difficulty;
   tally?: RunTally;
   pressures?: string[];
+  crew?: (Seat | null)[];
   name: string;
   rigs: RunRig[];
   reputation: number;

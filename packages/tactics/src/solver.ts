@@ -563,7 +563,7 @@ function position(a: Arena, rand: () => number, squad: (FighterKind | Loadout)[]
     if (!near.length) return null;
     const at = pick(near);
     used.add(at);
-    units.push(typeof one === "string" ? { kind: one, at } : { kind: one.kind, at, arms: one.arms });
+    units.push(typeof one === "string" ? { kind: one, at } : { kind: one.kind, at, arms: one.arms, ...(one.hp ? { hp: one.hp } : {}) });
   }
   const roofs: number[] = [];
   for (let k = 0; k < a.w * a.h; k++) if (a.struct[k]! >= 0) roofs.push(k);

@@ -15,7 +15,8 @@ import { FIGHT_ROUNDS, coopCampaign, roomCode, soloCampaign, type JointOut } fro
 import { Fight, type FightOutcome, type FightSave } from "./fight";
 import "./game.css";
 import { chooseThreat, drawFront } from "./overworld";
-import { ACHIEVEMENTS, PAINTS, achievementList, announce, earn, noTally, pressuresOpen, tallyBlock, weaponOpen, type Moment } from "./achievements";
+import { ACHIEVEMENTS, PAINTS, achievementList, announce, earn, noTally, pressuresOpen, recruitsEarned, tallyBlock, weaponOpen, type Moment } from "./achievements";
+import { afterBlock, crewFor, fillRoster, pilotLines, rankOf, seatOf, stars } from "./pilots";
 import { isPressure, pressed, pressureCap, pressureOf, type Pressed } from "./pressures";
 import { DIFFICULTIES, GRADE_WORDS, depot, gradeTitle, isDifficulty, isUnlocked, type Difficulty, playedGrade, type PlayedOutcome, type SavedFight, loadProfile, loadRun, loadouts, newRun, pickSquad, reward, saveProfile, saveRun, poolKey, type Run, type SavedRun } from "./runs";
 import { CITIES, type Block, type City } from "./sites";
@@ -342,7 +343,12 @@ function armedNow<P extends Fightable>(p: P, run: Run): P {
   const c = cloneCombat(p.combat);
   const arms = loadouts(run);
   let i = 0;
-  for (let u = 0; u < c.roster.length; u++) if (teamOf(c, u) === SQUAD && arms[i]) c.arms[u] = arms[i++]!.arms;
+  for (let u = 0; u < c.roster.length; u++)
+    if (teamOf(c, u) === SQUAD && arms[i]) {
+      // its weapons and hit points as the squad has them now: the depot's, and its pilot's (D-211)
+      c.hp[u] = arms[i]!.hp ?? FIGHTERS[c.roster[u]!].hp;
+      c.arms[u] = arms[i++]!.arms;
+    }
   return { ...p, combat: c };
 }
 
@@ -366,8 +372,19 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
   const pr = pressed(DIFFICULTIES[difficulty], pressures);
   const level = pr.level;
   const run: Run = resume
-    ? { squad, difficulty, pressures, tally: resume.tally ?? noTally(), rigs: resume.rigs, reputation: resume.reputation, cores: resume.cores, store: resume.store }
+    ? { squad, difficulty, pressures, crew: resume.crew ?? [], tally: resume.tally ?? noTally(), rigs: resume.rigs, reputation: resume.reputation, cores: resume.cores, store: resume.store }
     : newRun(squad, difficulty, pressures);
+  // its pilots (D-211): a city's run seats the roster's best, filled back to three, the veterans earned joining it
+  if (!resume && !opts.board) {
+    fillRoster(profile, (Math.random() * 2 ** 30) >>> 0, recruitsEarned(profile));
+    run.crew = crewFor(profile, run.rigs.length);
+    saveProfile(profile);
+  }
+  const pilotNames = () =>
+    run.crew.map((s) => {
+      const pilot = s && profile.pilots?.find((p) => p.id === s.id);
+      return pilot ? `${pilot.name} ${stars(pilot)}` : null;
+    });
   /** Achievements a moment reaches (D-211), kept with the profile; said on the screen that follows. */
   const achieved = (m: Moment): string => {
     const got = earn(profile, m);
@@ -401,6 +418,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
       difficulty,
       tally: run.tally,
       pressures: run.pressures,
+      crew: run.crew,
       name: crew.name,
       rigs: run.rigs,
       reputation: run.reputation,
@@ -614,6 +632,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
       hints: level.hints,
       minorLost: level.minorLost,
       ...(profile.paint && profile.paint !== "works" ? { paint: PAINTS[profile.paint].role } : {}),
+      pilots: pilotNames(),
       ...(opt.resume ? { resume: opt.resume } : {}),
       ...(keep ? { save } : {}),
     });
@@ -641,7 +660,15 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
     run.tally = tallyBlock(run.tally, o);
     if (o.grade === "held") profile.blocksHeld++;
     saveProfile(profile);
-    const got = achieved({ at: "block", outcome: o, run: run.tally, difficulty, pressure });
+    // the pilots (D-211): lost with their rigs, for good; the rest ranked up, their perks in the run's loadouts from now
+    const crewed = afterBlock(profile, run.crew, o);
+    for (const { rig } of crewed.lost) run.crew[rig] = null;
+    for (const { pilot } of crewed.promoted) run.crew = run.crew.map((s) => (s?.id === pilot.id ? seatOf(pilot) : s));
+    saveProfile(profile);
+    const pilotsSaid = pilotLines(crewed, (rig) => FIGHTERS[run.rigs[rig]!.kind].name);
+    const got =
+      achieved({ at: "block", outcome: o, run: run.tally, difficulty, pressure }) +
+      crewed.promoted.map(({ pilot }) => achieved({ at: "pilot", rank: rankOf(pilot) })).join("");
     report?.(o, start);
     persist();
     const trust = campaign ? trustCost(o.grade) : 0;
@@ -650,7 +677,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
        <p>${site.name}: ${resultLine(o)}${o.razed.length ? ` · ${o.razed.length} building${o.razed.length === 1 ? "" : "s"} down` : ""}</p>
        ${bonusLine(o)}
        <p class="wallet">${payLine(pay)}${trust ? ` It costs the city <b>${trust}</b> trust.` : ""}</p>
-       ${got}
+       ${pilotsSaid}${got}
        <button data-go="next">${campaign ? "Back to the city" : "End the operation"}</button>`,
       gradeClass(o),
     );

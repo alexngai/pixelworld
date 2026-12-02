@@ -1096,3 +1096,15 @@ kbd {
   border-color: var(--enemy);
   color: var(--enemy);
 }
+/* the pilots (D-211): on the squad screen, on a rig's card, and one lost said in red */
+.roster {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+.fight .card small.pilot {
+  color: var(--dim);
+  font-size: 10px;
+}
+.lost-pilot {
+  color: var(--enemy);
+}
