@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { A_CHASM, act, climbBlocked, endRound, movesOf, riseAt, newCombat, rooftop, rooftopFloor, strike, strikeTarget, type Arena, type CombatEvent, type FighterKind } from "../src";
+import { A_CHASM, act, arriving, climbBlocked, endRound, movesOf, riseAt, newCombat, rooftop, rooftopFloor, strike, strikeTarget, type Arena, type CombatEvent, type FighterKind } from "../src";
 
 /**
  * Rooftop maps (D-180): towers in capitals (their roofs 10 steps, 30 m up), a
@@ -84,6 +84,8 @@ describe("rooftop maps", () => {
     const r = rooftop(city(ROWS), 10);
     const c = newCombat(r, [{ kind: "wrecker", at: at(0, 0) }], [[{ kind: "brute", at: at(4, 0) }, { kind: "crawler", at: at(2, 3) }, { kind: "flyer", at: at(4, 2) }]]);
     c.structHp[2] = 0; // C fell
+    // arriving() omits cells that cannot be landed on (chasm, collapsed tower)
+    expect(arriving(c)).toEqual([{ kind: "brute", at: at(4, 0) }]);
     endRound(c);
     expect(c.roster).toEqual(["wrecker", "brute"]);
     expect(c.pos[1]).toBe(at(4, 0));

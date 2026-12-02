@@ -1,5 +1,5 @@
 import { BONUS_REPUTATION, FIGHTERS, SQUADS, WEAPONS, WEAPON_IDS, armed, loadoutOf, type Armed, type FighterKind, type Loadout, type Squad, type WeaponId } from "@pixelworlds/tactics";
-import type { Front } from "@pixelworlds/tactics";
+import type { Action, Front, Grade } from "@pixelworlds/tactics";
 import { weaponShort, weaponWhat } from "./fight";
 import type { Block } from "./sites";
 
@@ -41,7 +41,13 @@ export function saveProfile(p: Profile): void {
 export const isUnlocked = (p: Profile, s: Squad) => !s.unlock || (p.blocksHeld >= (s.unlock.blocksHeld ?? 0) && p.operationsHeld >= (s.unlock.operationsHeld ?? 0));
 
 const unlockText = (s: Squad) =>
-  s.unlock?.operationsHeld ? `Hold a city to its last wave to unlock.` : s.unlock?.blocksHeld ? `Hold ${s.unlock.blocksHeld} blocks to unlock.` : "";
+  s.unlock?.operationsHeld
+    ? s.unlock.operationsHeld === 1
+      ? `Hold a city to its last wave to unlock.`
+      : `Hold ${s.unlock.operationsHeld} cities to their last wave to unlock.`
+    : s.unlock?.blocksHeld
+      ? `Hold ${s.unlock.blocksHeld} blocks to unlock.`
+      : "";
 
 export interface RunRig {
   kind: FighterKind;
@@ -62,7 +68,7 @@ export const CORE_COST = 3;
 
 export function newRun(squad: Squad): Run {
   const arm = (id: WeaponId | null): Armed | null => (id ? { id, ups: [] } : null);
-  return { squad, rigs: squad.rigs.map((r) => ({ kind: r.kind, slots: [arm(r.slots[0]), arm(r.slots[1])] })), reputation: 0, cores: 1, store: [] };
+  return { squad, rigs: squad.rigs.map((r) => ({ kind: r.kind, slots: [arm(r.slots[0]), arm(r.slots[1])] })), reputation: 1, cores: 1, store: [] };
 }
 
 /** The squad as the rules take it, a weapon's powered upgrades marked on its name (◆ each). */
@@ -74,14 +80,36 @@ export function loadouts(run: Run): Loadout[] {
   });
 }
 
-/** What a block pays: a point of reputation a round held without loss, two more for the block held; a core when every round was. */
-export function reward(o: { held: boolean; roundsHeld: number; rounds: number; bonuses?: readonly { met: boolean }[] }): { reputation: number; cores: number } {
-  const bonuses = o.held ? (o.bonuses ?? []).filter((b) => b.met).length : 0;
-  return { reputation: o.roundsHeld + (o.held ? 2 : 0) + BONUS_REPUTATION * bonuses, cores: o.held && o.roundsHeld === o.rounds ? 1 : 0 };
+/**
+ * What a block pays by its grade (D-208): nothing when lost; held with losses, a point of reputation a round held
+ * without loss (at least 1) and its bonus objectives met; held, two more and a core for every round held.
+ */
+export function reward(o: { grade: Grade; roundsHeld: number; rounds: number; bonuses?: readonly { met: boolean }[] }): { reputation: number; cores: number } {
+  if (o.grade === "lost") return { reputation: 0, cores: 0 };
+  const bonuses = (o.bonuses ?? []).filter((b) => b.met).length;
+  const held = o.grade === "held";
+  return { reputation: Math.max(1, o.roundsHeld) + (held ? 2 : 0) + BONUS_REPUTATION * bonuses, cores: held && o.roundsHeld === o.rounds ? 1 : 0 };
 }
 
-/** Pick a squad among those unlocked; the locked ones shown with what unlocks them. */
-export function pickSquad(ui: HTMLElement, profile: Profile): Promise<Squad> {
+/** A block's result as a kept run keeps it; one kept before grades (D-208) has none. */
+export interface PlayedOutcome {
+  held: boolean;
+  lost: number;
+  grade?: Grade;
+}
+
+/** A kept result's grade: one kept before grades, held or held with losses (as the front takes it). */
+export const playedGrade = (o: PlayedOutcome): Grade => o.grade ?? (o.held ? "held" : "losses");
+
+/** A grade in words. */
+export const GRADE_WORDS: Record<Grade, string> = { held: "held", losses: "held with losses", lost: "lost" };
+
+/** A fight's result as a title (D-208). */
+export const gradeTitle = (o: { grade: Grade; squadDown: boolean }, what = "Block", squads = "Squad"): string =>
+  o.grade === "held" ? `${what} held` : o.grade === "losses" ? `${what} held with losses` : o.squadDown ? `${squads} down` : `${what} lost`;
+
+/** Pick a squad among those unlocked; the locked ones shown with what unlocks them. Resolves null if Back is clicked. */
+export function pickSquad(ui: HTMLElement, profile: Profile, back = false): Promise<Squad | null> {
   const el = document.createElement("div");
   el.className = "screen";
   const rig = (r: Squad["rigs"][number]) =>
@@ -99,12 +127,23 @@ export function pickSquad(ui: HTMLElement, profile: Profile): Promise<Squad> {
         ${open ? "" : `<em>${unlockText(s)}</em>`}
       </button>`;
     }).join("")}</div>
-    <p class="dim">Blocks held: ${profile.blocksHeld} · operations held: ${profile.operationsHeld} · runs: ${profile.runs}</p>
+    <div class="squad-foot">
+      <div>
+        <p class="dim">■ damage · ↦ reach (cells, line, or charge) · lift ⤴ hoist · hover any weapon for full details</p>
+        <p class="dim">Blocks held: ${profile.blocksHeld} · operations held: ${profile.operationsHeld} · runs: ${profile.runs}</p>
+      </div>
+      ${back ? `<button data-back>Back</button>` : ""}
+    </div>
   </div>`;
   ui.append(el);
   return new Promise((done) =>
     el.addEventListener("click", (e) => {
-      const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-squad]");
+      const t = e.target as HTMLElement;
+      if (t.closest("[data-back]")) {
+        el.remove();
+        return done(null);
+      }
+      const b = t.closest<HTMLButtonElement>("[data-squad]");
       if (!b || b.disabled) return;
       el.remove();
       done(SQUADS[Number(b.dataset.squad)]!);
@@ -137,7 +176,7 @@ export function depot(ui: HTMLElement, run: Run, title: string, paid: string, se
     const ups = def.upgrades
       .map((u, i) =>
         a.ups.includes(i)
-          ? `<span class="up on">◆ ${u.name}</span>`
+          ? `<button class="up on" data-unup="${where}:${i}" title="Remove core (refunds ◆ 1)">◆ ${u.name}</button>`
           : `<button class="up" data-up="${where}:${i}" ${run.cores > 0 ? "" : "disabled"} title="Power with a core">◇ ${u.name}</button>`,
       )
       .join("");
@@ -168,7 +207,7 @@ export function depot(ui: HTMLElement, run: Run, title: string, paid: string, se
           return `<div class="weapon-card" title="${def.about}"><b>${def.weapon.name}</b><small>${weaponShort(def.weapon)}</small><button data-buy="${id}" ${run.reputation >= def.cost ? "" : "disabled"}>Buy ★ ${def.cost}</button></div>`;
         })
         .join("")}<div class="weapon-card"><b>Core</b><small>powers an upgrade</small><button data-core ${run.reputation >= CORE_COST ? "" : "disabled"}>Buy ★ ${CORE_COST}</button></div></div>
-      <p class="dim">Click a weapon to take it, then a slot to put it in (or the store). Every rig can evacuate besides.</p>
+      <p class="dim">Click a weapon to take it, then a slot to put it in (or the store). Click a ◆ upgrade to take its core back. Every rig can evacuate besides.</p>
       <button data-go>${go}</button>
     </div>`;
   };
@@ -185,6 +224,7 @@ export function depot(ui: HTMLElement, run: Run, title: string, paid: string, se
       const t = e.target as HTMLElement;
       const buy = t.closest<HTMLElement>("[data-buy]")?.dataset.buy as WeaponId | undefined;
       const up = t.closest<HTMLElement>("[data-up]")?.dataset.up;
+      const unup = t.closest<HTMLElement>("[data-unup]")?.dataset.unup;
       const hold = t.closest<HTMLElement>("[data-hold]")?.dataset.hold;
       if (t.closest("[data-go]")) {
         el.remove();
@@ -200,9 +240,17 @@ export function depot(ui: HTMLElement, run: Run, title: string, paid: string, se
       } else if (up) {
         const [where, i] = [up.slice(0, up.lastIndexOf(":")), Number(up.slice(up.lastIndexOf(":") + 1))];
         const a = slotAt(where).get();
-        if (a && run.cores > 0) {
+        if (a && run.cores > 0 && !a.ups.includes(i)) {
           a.ups.push(i);
           run.cores--;
+        }
+      } else if (unup) {
+        const [where, i] = [unup.slice(0, unup.lastIndexOf(":")), Number(unup.slice(unup.lastIndexOf(":") + 1))];
+        const a = slotAt(where).get();
+        const at = a ? a.ups.indexOf(i) : -1;
+        if (a && at >= 0) {
+          a.ups.splice(at, 1);
+          run.cores++;
         }
       } else if (hold) {
         if (!held) {
@@ -244,8 +292,11 @@ export function depot(ui: HTMLElement, run: Run, title: string, paid: string, se
  */
 export interface SavedRun {
   world: string;
-  /** Boards in the city's pool when it was saved: a front's sites are places in it, so another pool can't resume it. */
-  boards: number;
+  /**
+   * The city's pool when it was saved (`poolKey`): a front's sites are places in it, so another pool can't resume it,
+   * even one as long (a survey re-run that only reorders it).
+   */
+  pool: string;
   room: string | null;
   squad: string;
   name: string;
@@ -253,11 +304,32 @@ export interface SavedRun {
   reputation: number;
   cores: number;
   store: Armed[];
-  played: { site: Block; outcome: { held: boolean; lost: number } | null; where?: string }[];
+  played: { site: Block; outcome: PlayedOutcome | null; where?: string }[];
   front?: Front;
+  /** A fight under way (D-208, alone): picked up again after a reload, or counted as lost when it can't be. */
+  fight?: SavedFight;
+}
+
+/** A fight under way, as a kept run keeps it (D-208). */
+export interface SavedFight {
+  threat: number;
+  /** Its puzzle (start, solution line, objectives), as `toWire` writes it. */
+  puzzle: unknown;
+  /** The people at stake: what it costs when it can't be picked up. */
+  atStake: number;
+  turns: Action[][];
+  resets: number;
+  hints: number;
 }
 
 const SAVE = "pixelworld.tactics.run";
+
+/** A pool's fingerprint for a kept run: each board's place, floor and angle, in order. */
+export const poolKey = (pool: readonly Block[]): string => {
+  let h = 2166136261;
+  for (const b of pool) for (const ch of `${b.x0},${b.y0},${b.cell},${b.floor ?? ""},${b.angle ?? ""};`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return `${pool.length}:${(h >>> 0).toString(36)}`;
+};
 
 export function saveRun(s: SavedRun | null): void {
   try {

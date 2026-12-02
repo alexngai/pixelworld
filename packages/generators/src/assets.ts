@@ -212,6 +212,13 @@ export interface ObjectBuildOptions {
   variants?: number;
   /** Merge buildings' and landmarks' faces of several colours, the colours kept as texels (MeshData.texels). */
   texels?: boolean;
+  /**
+   * View yaw in degrees (`Projection.yaw`, D-205 Phase 2): when non-zero,
+   * footprint buildings are voxelised in the view's turned frame and rotated
+   * back to world space when meshed, so angled street grids render without
+   * staircased roof edges or facades.
+   */
+  yaw?: number;
 }
 
 export interface InstancedBatch {
@@ -332,8 +339,13 @@ export function buildObjects(instances: ObjectInstance[], opts: ObjectBuildOptio
   const merged = new MeshBuilder({ texels: opts.texels });
   const lines = new MeshBuilder();
   // a model's one-pixel lines (D-098), placed as its voxels are, owned by the object's cell
-  const addLines = (model: VoxelModel, origin: [number, number, number], cell: [number, number], into = lines) =>
-    meshLines(model, opts.voxel, origin, cell, into);
+  const addLines = (model: VoxelModel, origin: [number, number, number], cell: [number, number], into = lines, yaw = 0) =>
+    meshLines(model, opts.voxel, origin, cell, into, yaw);
+  const yawDeg = opts.yaw ?? 0;
+  const yawRad = (yawDeg * Math.PI) / 180;
+  const yCos = yawRad ? Math.cos(yawRad) : 1;
+  const ySin = yawRad ? Math.sin(yawRad) : 0;
+  const toFrame = ([x, y]: readonly [number, number]): [number, number] => [x * yCos - y * ySin, x * ySin + y * yCos];
   const variants = new Map<string, { mesh: MeshData; lines: MeshData | null; offsets: number[]; cells: number[] }>();
   const nVariants = opts.variants ?? 6;
   let skipped = 0;
@@ -374,14 +386,17 @@ export function buildObjects(instances: ObjectInstance[], opts: ObjectBuildOptio
       let origin: [number, number, number];
       let model: VoxelModel;
       if (inst.fp) {
-        const fpm = footprintMask(inst.fp, opts.voxel.h, inst.fh);
+        const fp = yawRad ? inst.fp.map(toFrame) : inst.fp;
+        const fh = yawRad && inst.fh ? inst.fh.map((ring) => ring.map(toFrame)) : inst.fh;
+        if (yawRad && ctx.hints?.front !== undefined) ctx.hints.front = ((Math.round(ctx.hints.front + yawDeg / 45) % 8) + 8) % 8;
+        const fpm = footprintMask(fp, opts.voxel.h, fh);
         ctx.mask = fpm.mask;
         ctx.frame = { x0: fpm.x0, y0: fpm.y0, voxel: opts.voxel.h };
         if (inst.ln && inst.lw !== undefined) {
           const rise = (x: number, y: number) => (opts.heightAt(x, y) - base) / opts.voxel.v;
           ctx.frame.line = {
-            a: [inst.ln[0], inst.ln[1]],
-            b: [inst.ln[2], inst.ln[3]],
+            a: yawRad ? toFrame([inst.ln[0], inst.ln[1]]) : [inst.ln[0], inst.ln[1]],
+            b: yawRad ? toFrame([inst.ln[2], inst.ln[3]]) : [inst.ln[2], inst.ln[3]],
             half: inst.lw,
             // where a bridge's approaches land, as the pipeline found it (its routes follow the same)
             rise: inst.az
@@ -393,11 +408,13 @@ export function buildObjects(instances: ObjectInstance[], opts: ObjectBuildOptio
         const [bx0, by0, bx1, by1] = footprintBounds(inst.fp);
         model = gen(ctx, { footprint: { cells: [bx1 - bx0, by1 - by0], voxels: [fpm.mask.sx, fpm.mask.sy] } });
         origin = [fpm.x0, fpm.y0, base];
-        addLines(model, origin, cell);
+        addLines(model, origin, cell, lines, yawRad);
         if (Math.max(bx1 - bx0, by1 - by0) > BIG_FOOTPRINT_CELLS) {
-          meshVoxels(model, opts.voxel, origin, "column", merged);
+          meshVoxels(model, opts.voxel, origin, "column", merged, yawRad);
           continue;
         }
+        meshVoxels(model, opts.voxel, origin, cell, merged, yawRad);
+        continue;
       } else {
         // landmarks may be turned (an observation wheel's plane)
         model = inst.r ? rotateModel(gen(ctx), inst.r) : gen(ctx);

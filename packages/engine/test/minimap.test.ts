@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { project, ROTATIONS } from "@pixelworlds/grid";
+import { project, ROTATIONS, STEEP_PROJECTION, yawProjection } from "@pixelworlds/grid";
 import { Minimap, viewOnGround } from "../src/minimap";
 
 /** The minimap's projection (D-146): no DOM is needed until it draws. */
@@ -72,6 +72,24 @@ describe("minimap", () => {
       const [cx, cy] = m.toMap(150, 60);
       expect((tl![0] + br![0]) / 2).toBeCloseTo(cx);
       expect((tl![1] + br![1]) / 2).toBeCloseTo(cy);
+    }
+  });
+
+  it("follows a turned view's yaw projection (D-205) and round-trips clicks", () => {
+    const m = map(true);
+    const projection = yawProjection(STEEP_PROJECTION, -29);
+    m.projection = projection;
+    for (const r of ROTATIONS) {
+      m.rotation = r;
+      const [x, y] = m.toCell(...m.toMap(120, 45));
+      expect(x).toBeCloseTo(120);
+      expect(y).toBeCloseTo(45);
+      // the ground on screen still maps to an upright rectangle with the view's aspect
+      const view = { camera: { x: 150, y: 60, rotation: r, projection, internalWidth: 640, internalHeight: 360 }, world: { renderScale: 2 } };
+      const [tl, tr, br, bl] = viewOnGround(view).map(([gx, gy]) => m.toMap(gx, gy));
+      expect(tl![1]).toBeCloseTo(tr![1], 3);
+      expect(tr![0]).toBeCloseTo(br![0], 3);
+      expect((tr![0] - tl![0]) / (bl![1] - tl![1])).toBeCloseTo(640 / 360, 3);
     }
   });
 });

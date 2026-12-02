@@ -4,18 +4,18 @@ import { cityPlugin as newYork } from "@pixelworlds/city-nyc";
 import { cityPlugin as paris } from "@pixelworlds/city-paris";
 import { cityPlugin as sanFrancisco } from "@pixelworlds/city-sf";
 import { cityPlugin as tokyo } from "@pixelworlds/city-tokyo";
-import { cameraController, createWorldView, type WorldView } from "@pixelworlds/engine";
-import { Boards, type Board } from "@pixelworlds/engine/boards";
-import { OVERRUN, SQUAD, SQUADS, arenaFromBoard, cloneCombat, rooftop, teamOf, toWire, fromWire, type Combat, type Loadout, type Puzzle, type Squad, type Threat } from "@pixelworlds/tactics";
+import { STEEP_PROJECTION, cameraController, createWorldView, yawProjection, type WorldView } from "@pixelworlds/engine";
+import { Boards, boardBounds, dominantAngle, toWorld, type Board, type BoardSpec } from "@pixelworlds/engine/boards";
+import { FIGHTERS, FightRun, OVERRUN, SQUAD, SQUADS, arenaFromBoard, atStake, fallen, objectiveMet, objectiveText, trustCost, cloneCombat, rooftop, teamOf, toWire, fromWire, type Combat, type FighterKind, type Loadout, type Puzzle, type Squad, type Threat } from "@pixelworlds/tactics";
 import { Brain } from "./brain";
 import { loadRoutes } from "@pixelworlds/sim";
 import { Ahead } from "./ahead";
 import { CityMap } from "./cityMap";
 import { FIGHT_ROUNDS, coopCampaign, roomCode, soloCampaign, type JointOut } from "./coop";
-import { Fight, type FightOutcome } from "./fight";
+import { Fight, type FightOutcome, type FightSave } from "./fight";
 import "./game.css";
 import { chooseThreat, drawFront } from "./overworld";
-import { depot, isUnlocked, loadProfile, loadRun, loadouts, newRun, pickSquad, reward, saveProfile, saveRun, type Run, type SavedRun } from "./runs";
+import { GRADE_WORDS, depot, gradeTitle, isUnlocked, playedGrade, type PlayedOutcome, type SavedFight, loadProfile, loadRun, loadouts, newRun, pickSquad, reward, saveProfile, saveRun, poolKey, type Run, type SavedRun } from "./runs";
 import { CITIES, type Block, type City } from "./sites";
 import { resolveTileSource, resolveWorldUrl } from "../../site/src/worlds";
 
@@ -40,6 +40,10 @@ const STYLES: Record<string, () => Promise<{ default: object }>> = {
   hongkong: () => import("../../../worlds/_styles/hongkong/style.json"),
 };
 const ROUNDS = FIGHT_ROUNDS;
+/** A player's first fight's rounds: a short one to learn in. */
+const FIRST_ROUNDS = 2;
+/** Invaders arriving at the end of rounds 1 and 2: more as the fight goes on (D-208). */
+const ARRIVALS = [1, 2];
 const RESETS = 1;
 const HINTS = 1;
 const SIZE = 8;
@@ -55,6 +59,70 @@ const RETRY_MAKE_MS = 15000;
 /** The surveyed boards by world (tools/survey-boards.mjs). */
 const POOLS = import("../survey/boards.json").then((m) => m.default as unknown as Record<string, Block[]>);
 const middle = (b: Block) => ({ x: b.x0 + (SIZE * b.cell) / 2, y: b.y0 + (SIZE * b.cell) / 2 });
+/**
+ * A board turned to its streets (D-205): its buildings' angle where they keep to one this well (`dominantAngle`'s coherence),
+ * and it's at least this far (degrees) from the world's grid; to the whole degree, so the boards of a district share their tiles.
+ */
+const COHERENT = 0.5;
+/** Below this the buildings are nearly square to the board anyway, and turning would only roughen the ground and kerbs (D-205). */
+const LEAST_TURN = 10;
+
+/**
+ * A block's board: turned to the angle its buildings keep to (D-205), the ground under it loaded. A surveyed block's angle is the
+ * pool's, so every page in a room turns it alike, whatever each has razed; one linked by hand has it worked out here.
+ */
+async function boardSpec(view: WorldView, b: Block): Promise<BoardSpec> {
+  const spec = { x0: b.x0, y0: b.y0, w: SIZE, h: SIZE, cell: b.cell };
+  const area = [b.x0, b.y0, b.x0 + SIZE * b.cell, b.y0 + SIZE * b.cell] as const;
+  await view.query.ensure(area[0] - 2, area[1] - 2, area[2] + 2, area[3] + 2);
+  if (b.angle !== undefined) return b.angle ? { ...spec, angle: b.angle } : spec;
+  const turn = dominantAngle(view.query, area);
+  const angle = Math.round(turn.deg);
+  return turn.coherence >= COHERENT && Math.abs(turn.deg) >= LEAST_TURN && angle ? { ...spec, angle } : spec;
+}
+
+/** Turned fights' views being baked ahead (D-207), by board: let go when the fight starts or its board is taken off. */
+const bakingAhead = new WeakMap<Board, AbortController>();
+
+/**
+ * The fight's view at its board's angle, turned so the board lies along the screen's diagonals; the city's (no board) as it was.
+ * Its view baked ahead is let go: the view bakes what it shows first.
+ */
+const turnTo = (view: WorldView, board: Board | null) => {
+  if (board) bakingAhead.get(board)?.abort();
+  view.setProjection(board?.angle ? yawProjection(STEEP_PROJECTION, -board.angle) : "steep");
+};
+
+/** A board made for a fight that isn't fought: taken off, its view no longer baked ahead. */
+const dropBoard = (boards: Boards, board: Board) => {
+  bakingAhead.get(board)?.abort();
+  boards.remove(board);
+};
+
+/**
+ * A turned board's fight view baked ahead while its fight is made (D-207): into the tile cache, so the turn at the fight's start
+ * finds its tiles there. Around the board's middle, at about the zoom `Fight.frameBoard` picks (its corners in the space the
+ * panels leave), in every quarter turn: the fight picks its side as it starts.
+ */
+function bakeAhead(view: WorldView, board: Board): void {
+  if (!board.angle) return;
+  const p = yawProjection(STEEP_PROJECTION, -board.angle);
+  const rs = view.world.renderScale;
+  const corners = [0, board.w].flatMap((i) => [0, board.h].map((j) => toWorld(board, { x: i, y: j })));
+  const span = (row: readonly number[]) => {
+    const s = corners.map((q) => (row[0]! * q.x + row[1]! * q.y + row[2]! * (view.query.heightAt(q.x, q.y) ?? 0)) * rs);
+    return Math.max(...s) - Math.min(...s);
+  };
+  // ponytail: the panels' space as Fight.freeSpace measured it at 1280×800 (78% × 75% of the canvas); a layout far from that bakes a ring too many or too few
+  const dpr = window.devicePixelRatio || 1;
+  const [w, h, fw, fh] = [span(p.x), span(p.y), view.canvas.clientWidth * 0.78 * dpr, view.canvas.clientHeight * 0.75 * dpr];
+  let zoom = 1;
+  for (let n = 6; n > 1 && zoom === 1; n--) if (w * n <= 1.1 * fw && h * n <= fh) zoom = n;
+  const stop = new AbortController();
+  bakingAhead.set(board, stop);
+  const mid = toWorld(board, { x: board.w / 2, y: board.h / 2 });
+  void view.prefetch(mid.x, mid.y, { projection: p, zoom, rotations: [0, 1, 2, 3], signal: stop.signal });
+}
 
 const ui = document.getElementById("ui")!;
 const labels = document.getElementById("labels")!;
@@ -85,21 +153,31 @@ function note(html: string): { set(html: string): void; close(): void } {
 }
 
 /** The title, and the city chosen; or the run kept from before a reload (D-188), continued. */
-async function title(pools: Record<string, Block[]>, kept: SavedRun | null): Promise<{ city: City; resume: SavedRun | null }> {
+async function title(pools: Record<string, Block[]>, kept: SavedRun | null, skipTitle = false): Promise<{ city: City; resume: SavedRun | null }> {
   const keptCity = kept && CITIES.find((c) => c.world === kept.world);
-  const go0 = await screen(
-    `<h1>Hold the Block</h1>
-     <p>Invaders are landing in the cities. Your squad of three rigs holds one block at a time while the front spreads through the city's districts; between blocks, the depot arms it with what the blocks held have earned. Defend a city alone, or with other squads.</p>
-     <p>Every invader shows where it will strike before you move. Push them, drown them, drop them off roofs, bring towers down on them: whatever keeps the people in the buildings alive.</p>
-     <button data-go="start">Start</button>${keptCity ? `<button data-go="continue">Continue in ${keptCity.name}: wave ${kept!.front?.wave ?? 1} of ${kept!.front?.waves ?? 4}</button>` : ""}`,
-    "title",
-  );
-  if (go0 === "continue" && keptCity) return { city: keptCity, resume: kept };
-  const go = await screen(
-    `<h2>Choose a city</h2>
-     <div class="cities">${CITIES.map((c, i) => `<button data-go="${i}"><b>${c.name}</b><span>${pools[c.world]?.length ?? 0} surveyed blocks to defend</span></button>`).join("")}</div>`,
-  );
-  return { city: CITIES[Number(go)]!, resume: null };
+  let showTitle = !skipTitle;
+  for (;;) {
+    if (showTitle) {
+      const go0 = await screen(
+        `<h1>Hold the Block</h1>
+         <p>Invaders are landing in the cities. Your squad of three rigs holds one block at a time while the front spreads through the city's districts; between blocks, the depot arms it with what the blocks held have earned. Defend a city alone, or with other squads.</p>
+         <p>Every invader shows where it will strike before you move. Push them, drown them, drop them off roofs, bring towers down on them: whatever keeps the people in the buildings alive.</p>
+         <button data-go="start">Start</button>${keptCity ? `<button data-go="continue">Continue in ${keptCity.name}: wave ${kept!.front?.wave ?? 1} of ${kept!.front?.waves ?? 4}</button>` : ""}`,
+        "title",
+      );
+      if (go0 === "continue" && keptCity) return { city: keptCity, resume: kept };
+    }
+    const go = await screen(
+      `<h2>Choose a city</h2>
+       <div class="cities">${CITIES.map((c, i) => `<button data-go="${i}"><b>${c.name}</b><span>${pools[c.world]?.length ?? 0} surveyed blocks to defend</span></button>`).join("")}</div>
+       <p><button data-go="back">Back</button></p>`,
+    );
+    if (go === "back") {
+      showTitle = true;
+      continue;
+    }
+    return { city: CITIES[Number(go)]!, resume: null };
+  }
 }
 
 async function openCity(city: City): Promise<WorldView> {
@@ -111,13 +189,32 @@ async function openCity(city: City): Promise<WorldView> {
     plugins: PACKS,
     // the higher camera (D-195): 4:3 tiles, more of the board between the buildings
     projection: "steep",
-    baking: { tiles: resolveTileSource() },
+    // cap worker contexts so reloads and multi-tab play never exhaust browser WebGL2 limits
+    baking: { workers: 2, tiles: resolveTileSource() },
     // a free camera: WASD and drags pan, Q/E rotate, 1–6 zoom
     controller: cameraController({ listen: { keys: window, pointer: canvas } }),
   });
+  window.addEventListener("pagehide", () => view.destroy(), { once: true });
   view.camera.zoom = 3;
   return view;
 }
+
+/**
+ * Wave-scaled invader pools and target puzzle depth: Wave 1 teaches the core trio; Wave 2+ brings in Mortar artillery; Wave 3–4
+ * scale up. Waves 3–4 also take fights a player taking each rig's best move alone loses more in (a share of the people at stake;
+ * over a fifth loses the block), so mistakes cost more late in a run; measured on the surveyed boards, it moves those waves and
+ * not the first two, where it only made fights slower to make.
+ */
+function waveSpec(wave: number): { invaderPool: readonly FighterKind[]; invaders?: number; target: number; greedyLoss?: readonly [number, number] } {
+  if (wave <= 1) return { invaderPool: ["crawler", "brute", "flyer"], target: 11 };
+  if (wave === 2) return { invaderPool: ["crawler", "brute", "flyer", "mortar"], target: 12 };
+  if (wave === 3) return { invaderPool: ["crawler", "brute", "flyer", "mortar"], invaders: 3, target: 13, greedyLoss: [0.08, 1] };
+  return { invaderPool: ["brute", "flyer", "mortar", "crawler"], invaders: 3, target: 14, greedyLoss: [0.12, 1] };
+}
+
+/** Wait briefly for visible tiles and unit sprites to bake so turned boards don't pop in under the HUD. */
+const waitDrawn = (view: WorldView, ms = 2200): Promise<void> =>
+  Promise.race([view.ready().catch(() => {}), new Promise<void>((r) => setTimeout(r, ms))]);
 
 /**
  * A fight on a surveyed board (D-178): the board added and a puzzle made on
@@ -133,20 +230,25 @@ async function fightOn(
   seed: number,
   timeMs: number,
   progress: (tried: number) => void,
+  wave = 1,
+  rounds = ROUNDS,
 ): Promise<{ board: Board; puzzle: Puzzle } | null> {
   const mpc = view.world.manifest.scale.metersPerCell;
-  const board = await boards.add({ x0: block.x0, y0: block.y0, w: SIZE, h: SIZE, cell: block.cell });
+  const board = await boards.add(await boardSpec(view, block));
+  bakeAhead(view, board);
   const flat = arenaFromBoard(board, view.query, view.world.manifest.surfaces, { metersPerCell: mpc });
   const arena = block.floor === undefined ? flat : rooftop(flat, block.floor);
-  const puzzle = await brain.generate(arena, { seed, timeMs, attempts: 400, rounds: ROUNDS, arrivals: 1, squad, objectives: 2 }, progress);
+  const w = waveSpec(wave);
+  // a shorter fight (the first a player fights) has one arrival, after its first round
+  const puzzle = await brain.generate(arena, { seed, timeMs, attempts: 400, rounds, arrivals: rounds < ROUNDS ? [1] : ARRIVALS, squad, objectives: 2, ...w }, progress);
   if (puzzle) return { board, puzzle };
-  boards.remove(board);
+  dropBoard(boards, board);
   return null;
 }
 
 interface Played {
   site: Block;
-  outcome: Pick<FightOutcome, "held" | "lost"> | null;
+  outcome: PlayedOutcome | null;
   /** Its district (D-190): boards share names ("Rowhouse blocks"), districts don't. */
   where?: string;
 }
@@ -155,15 +257,66 @@ interface Played {
 const placeOf = (p: Played) => (!p.where || p.site.name.includes(p.where) ? p.site.name : p.where.startsWith(p.site.name) ? p.where : `${p.site.name} (${p.where})`);
 
 /** A puzzle fought with the squad's weapons as they are now (the depot may have changed them since it was made). */
-/** The bonus objectives on a result screen (D-199): each met or missed, and what they paid (only for a block held). */
+/** The bonus objectives on a result screen (D-199): each met or missed, paid unless the block is lost (D-208). */
 function bonusLine(o: FightOutcome): string {
   if (!o.bonuses.length) return "";
   const items = o.bonuses.map((b) => `<span class="${b.met ? "good" : "bad"}">${b.met ? "✓" : "✗"} ${b.text}</span>`).join(" · ");
   const met = o.bonuses.filter((b) => b.met).length;
-  return `<p class="bonuses">Bonus: ${items}${met && !o.held ? " (paid only for a block held)" : ""}</p>`;
+  return `<p class="bonuses">Bonus: ${items}${met && o.grade === "lost" ? " (not paid: the block was lost)" : ""}</p>`;
 }
 
-function armedNow(p: Puzzle, run: Run): Puzzle {
+/** A result screen's style by its grade: a block held with losses neither won nor lost. */
+const gradeClass = (o: FightOutcome): string => (o.grade === "held" ? "won" : o.grade === "lost" ? "lost" : "");
+
+/** A result screen's line: who was lost, invaders down, rounds held. */
+const resultLine = (o: FightOutcome): string =>
+  `${o.held ? "nobody lost" : `${Math.round(o.lost)} of ${Math.round(o.atStake)} people lost`} · ${o.invadersDown} invader${o.invadersDown === 1 ? "" : "s"} down · ${o.roundsHeld} of ${o.rounds} round${o.rounds === 1 ? "" : "s"} without loss`;
+
+/** What a block pays, said (D-208: a lost block, nothing). */
+const payLine = (pay: { reputation: number; cores: number }): string =>
+  pay.reputation || pay.cores ? `It pays <b>★ ${pay.reputation}</b> reputation${pay.cores ? ` and <b>◆ ${pay.cores}</b> core` : ""}.` : "It pays nothing: the block was lost.";
+
+/** The depot's note after a block: its grade and its pay. */
+const depotLine = (o: FightOutcome): string => {
+  const pay = reward(o);
+  return `${gradeTitle(o)}: ${pay.reputation || pay.cores ? `★ ${pay.reputation} reputation${pay.cores ? `, ◆ ${pay.cores} core` : ""}` : "nothing paid"}. Back to the city next.`;
+};
+
+/**
+ * A fight a reload left (D-208): its puzzle, and its turns so far replayed by the rules, with the result when they end it
+ * (a reload as its last turn played out); null when they don't replay.
+ */
+function pickUp(k: SavedFight): { puzzle: Fightable; resume: { run: FightRun; resets: number; hints: number }; done: FightOutcome | null } | null {
+  try {
+    const puzzle = fromWire<Fightable>(k.puzzle);
+    const start = puzzle.combat;
+    const run = new FightRun(start, puzzle.fight?.rounds ?? ROUNDS);
+    for (const [i, turn] of k.turns.entries()) {
+      if (!turn.every((a) => run.act(a))) return null;
+      const r = run.endTurn();
+      if (r && i < k.turns.length - 1) return null;
+      if (!r) continue;
+      const c = run.c;
+      const done: FightOutcome = {
+        ...r,
+        bonuses: (puzzle.objectives ?? []).map((ob) => ({ text: objectiveText(ob, start), met: objectiveMet(ob, start, c) })),
+        atStake: atStake(start),
+        invadersDown: c.roster.filter((_, u) => teamOf(c, u) !== SQUAD && c.hp[u]! <= 0).length,
+        razed: fallen(start, c).flatMap((s) => (c.arena.structures[s]!.object >= 0 ? [c.arena.structures[s]!.object] : [])),
+        turns: k.turns,
+      };
+      return { puzzle, resume: { run, resets: k.resets, hints: k.hints }, done };
+    }
+    return { puzzle, resume: { run, resets: k.resets, hints: k.hints }, done: null };
+  } catch {
+    return null;
+  }
+}
+
+/** What a fight is played from: its start, its solution's line and its objectives. */
+type Fightable = Pick<Puzzle, "combat" | "fight" | "objectives">;
+
+function armedNow<P extends Fightable>(p: P, run: Run): P {
   const c = cloneCombat(p.combat);
   const arms = loadouts(run);
   let i = 0;
@@ -185,7 +338,8 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
   saveProfile(profile);
   // a run resumed after a reload (D-188): its rigs and wallet as they were
   const run: Run = resume ? { squad, rigs: resume.rigs, reputation: resume.reputation, cores: resume.cores, store: resume.store } : newRun(squad);
-  let seed = (Math.random() * 2 ** 31) >>> 0;
+  // a board's link may name its seed (D-203): the same fight again, where the search finds it in time
+  let seed = Number(params.get("seed")) >>> 0 || (Math.random() * 2 ** 31) >>> 0;
   const crew = { name: opts.name ?? "You", squad: squad.name };
   const campaign = opts.board ? null : opts.room ? await coopCampaign(opts.room, { world: city.world, ...crew }) : soloCampaign(cityPool, crew, seed, resume?.front);
   // the boards the front's sites are places in: a room's own (a newer survey may have changed this page's)
@@ -194,12 +348,18 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
   const boards = new Boards(view);
   const brain = new Brain();
   const played: Played[] = resume?.played ?? [];
+  // the fight under way, kept with the run so a reload picks it up (D-208, alone); the one a reload left, to pick up
+  let underway: SavedFight | null = null;
+  let left: SavedFight | null = campaign && !campaign.room ? (resume?.fight ?? null) : null;
   // the run kept as it goes (D-188), so a reload picks it up again
   const persist = () => {
-    if (!campaign || campaign.front.over) return;
+    if (!campaign) return;
+    // the operation over (a block's report can end it, before its result shows): nothing to pick up again
+    if (campaign.front.over) return saveRun(null);
+    const kept = underway ?? left;
     saveRun({
       world: city.world,
-      boards: cityPool.length,
+      pool: poolKey(cityPool),
       room: campaign.room,
       squad: squad.id,
       name: crew.name,
@@ -207,8 +367,8 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
       reputation: run.reputation,
       cores: run.cores,
       store: run.store,
-      played: played.map((p) => ({ site: p.site, outcome: p.outcome && { held: p.outcome.held, lost: p.outcome.lost }, ...(p.where ? { where: p.where } : {}) })),
-      ...(campaign.room ? {} : { front: campaign.front }),
+      played: played.map((p) => ({ site: p.site, outcome: p.outcome && { held: p.outcome.held, lost: p.outcome.lost, grade: playedGrade(p.outcome) }, ...(p.where ? { where: p.where } : {}) })),
+      ...(campaign.room ? {} : { front: campaign.front, ...(kept ? { fight: kept } : {}) }),
     });
   };
   campaign?.listen(persist);
@@ -219,9 +379,10 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
   // the city from above (D-158): the front on it (D-179), and the board being fought
   const cityMap = new CityMap(ui, view, opts.board ? [{ name: opts.board.name, ...middle(opts.board) }] : [], () => {
     if (!board) return null;
-    const x0 = board.origin[0];
-    const y0 = board.origin[1];
-    return { x0, y0, x1: x0 + board.w * board.cell, y1: y0 + board.h * board.cell };
+    const [x0, y0, x1, y1] = boardBounds(board);
+    const b = board;
+    // a board turned to its streets (D-205): its outline turned on the map, north up
+    return { x0, y0, x1, y1, corners: [[0, 0], [b.w, 0], [b.w, b.h], [0, b.h]].map(([x, y]) => toWorld(b, { x: x!, y: y! })) };
   });
   // the city's roads under its map, drawn at once while the tiles from above bake
   void loadRoutes(view.world.url, view.world.manifest).then((r) => cityMap.setRoads(r), () => {});
@@ -277,6 +438,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
     return pointer;
   };
   canvas.addEventListener("pointermove", pick);
+  canvas.addEventListener("pointerleave", () => fight?.leave());
   canvas.addEventListener("pointerdown", (e) => (down = { x: e.clientX, y: e.clientY }));
   canvas.addEventListener("pointerup", (e) => {
     const p = down && e.button === 0 && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 8 ? pick(e) : null;
@@ -308,7 +470,9 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
   const make = (site: Block, progress: (tried: number) => void, longer = false) => {
     const timeMs = longer ? RETRY_MAKE_MS : cold ? FIRST_MAKE_MS : MAKE_MS;
     cold = false;
-    return fightOn(view, boards, maker, site, loadouts(run), seed++, timeMs, progress);
+    // a player's first fight (nothing held yet, the first wave, alone) is a short one: two rounds to learn the rules in
+    const first = !!campaign && !campaign.room && campaign.front.wave === 1 && profile.blocksHeld === 0 && profile.operationsHeld === 0;
+    return fightOn(view, boards, maker, site, loadouts(run), seed++, timeMs, progress, campaign?.front.wave ?? 2, first ? FIRST_ROUNDS : ROUNDS);
   };
   // the wave's open blocks made ahead while the squad isn't fighting (D-185): looking over the city, or at the depot
   let fighting = false;
@@ -321,55 +485,131 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
             if (t) campaign.send({ k: "swap", threat: t.id, site: i });
             return f;
           }),
-        (f) => boards.remove(f.board),
+        (f) => dropBoard(boards, f.board),
       )
     : null;
   const lookAhead = () => {
     if (!campaign || !ahead || fighting || campaign.front.over) return;
-    ahead.want(campaign.front.threats.filter((t) => !t.result && (!t.by || t.by === campaign.me)).map((t) => t.site));
+    ahead.want(campaign.front.threats.filter((t) => !t.result && (!t.by || t.by === campaign.me) && t.id !== left?.threat).map((t) => t.site));
   };
   campaign?.listen(lookAhead);
   lookAhead();
+  /** What a block's fight holds, once made ahead (D-185): the people at stake, the invaders there, and how many more land. */
+  const scout = (site: number): string => {
+    const f = ahead?.peek(site);
+    if (f === undefined) return "scouting…";
+    if (!f) return "";
+    const c = f.puzzle.combat;
+    const kinds = new Map<FighterKind, number>();
+    c.roster.forEach((k, u) => teamOf(c, u) !== SQUAD && kinds.set(k, (kinds.get(k) ?? 0) + 1));
+    const people = atStake(c);
+    const landing = c.schedule.reduce((n, r) => n + r.length, 0);
+    return [
+      `${people >= 1000 ? `${(people / 1000).toFixed(1)}k` : people} people`,
+      [...kinds].map(([k, n]) => `${FIGHTERS[k].name}${n > 1 ? ` ×${n}` : ""}`).join(", "),
+      landing ? `▼${landing} more` : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  };
+  /**
+   * The depot after a block; the fights made ahead meanwhile made again when it changed the squad's weapons: a fight is made
+   * hard for the squad it's made with (`generatePuzzle` turns down those its greedy turn holds), and re-armed it'd be easier.
+   */
+  const toDepot = async (title: string, paid: string) => {
+    const was = JSON.stringify(run.rigs);
+    await depot(ui, run, title, paid, seed++, "Back to the city");
+    persist();
+    if (JSON.stringify(run.rigs) === was) return;
+    ahead?.clear();
+    lookAhead();
+  };
 
-  /** A block fought till the squad moves on (retried as often as asked), paid for; null when no fight could be made on it, even looking longer. */
-  const play = async (site: Block, making: (progress: (tried: number) => void) => Promise<{ board: Board; puzzle: Puzzle } | null>, where?: string): Promise<{ o: FightOutcome; start: Combat } | null> => {
+  /**
+   * A block fought once, its result standing (D-208): paid for and `report`ed before its result shows, so a reload there
+   * doesn't fight it again. Null when no fight could be made on it, even looking longer.
+   */
+  const play = async (
+    site: Block,
+    making: (progress: (tried: number) => void) => Promise<{ board: Board; puzzle: Fightable } | null>,
+    opt: {
+      where?: string;
+      report?: (o: FightOutcome, start: Combat) => void;
+      /** The front's threat, alone: the fight kept with the run as it goes (D-208). */
+      threat?: number;
+      /** A fight a reload left, picked up again: its puzzle is as it was armed. */
+      resume?: { run: FightRun; resets: number; hints: number };
+    } = {},
+  ): Promise<FightOutcome | null> => {
+    const { where, report } = opt;
     const n = note(`<h2>${site.name}</h2><p>Scouting the block…</p>`);
     const progress = (tried: number) => n.set(`<h2>${site.name}</h2><p>Working out the invaders' landing… ${tried} positions tried</p>`);
     const [first] = await Promise.all([making(progress), view.camera.lookAt(middle(site))]);
     const found = first ?? (await make(site, progress, true));
-    n.close();
-    if (!found) return null;
-    board = found.board;
-    const puzzle = armedNow(found.puzzle, run);
-    for (;;) {
-      fight = new Fight({ view, board, puzzle, brain, ui, labels, title: `${city.name} · ${site.name}`, rounds: ROUNDS, resets: RESETS, hints: HINTS });
-      const o = await fight.done;
-      fight.dispose();
-      fight = null;
-      const pay = reward(o);
-      const go = await screen(
-        `<h2>${o.held ? "Block held" : o.squadDown ? "Squad down" : "Block lost"}</h2>
-         <p>${site.name}: ${o.held ? "nobody lost" : `${Math.round(o.lost)} of ${Math.round(o.atStake)} people lost`} · ${o.invadersDown} invader${o.invadersDown === 1 ? "" : "s"} down · ${o.roundsHeld} of ${o.rounds} round${o.rounds === 1 ? "" : "s"} without loss${o.razed.length ? ` · ${o.razed.length} building${o.razed.length === 1 ? "" : "s"} down` : ""}</p>
-         ${bonusLine(o)}
-         <p class="wallet">Moving on pays <b>★ ${pay.reputation}</b> reputation${pay.cores ? ` and <b>◆ ${pay.cores}</b> core` : ""}.</p>
-         <button data-go="retry">Retry this block</button>
-         <button data-go="next">${campaign ? "Back to the city" : "End the operation"}</button>`,
-        o.held ? "won" : "lost",
-      );
-      if (go === "next") {
-        boards.remove(board);
-        board = null;
-        played.push({ site, outcome: o, ...(where ? { where } : {}) });
-        run.reputation += pay.reputation;
-        run.cores += pay.cores;
-        if (o.held) profile.blocksHeld++;
-        saveProfile(profile);
-        persist();
-        return { o, start: puzzle.combat };
-      }
-      // the block as it was: its fallen buildings stand again
-      if (o.razed.length) view.edits.restore(o.razed);
+    if (!found) {
+      n.close();
+      return null;
     }
+    board = found.board;
+    turnTo(view, board);
+    const puzzle = opt.resume ? found.puzzle : armedNow(found.puzzle, run);
+    // alone, the fight kept with the run as it goes, so a reload picks it up (D-208)
+    const threat = opt.threat;
+    const keep = threat !== undefined && campaign !== null && !campaign.room;
+    const save = (s: FightSave) => {
+      underway = { threat: threat!, puzzle: toWire({ combat: puzzle.combat, fight: puzzle.fight, objectives: puzzle.objectives }), atStake: atStake(puzzle.combat), ...s };
+      // a fight a reload left is this one now
+      left = null;
+      persist();
+    };
+    fight = new Fight({
+      view,
+      board,
+      puzzle,
+      brain,
+      ui,
+      labels,
+      title: `${city.name} · ${site.name}`,
+      rounds: puzzle.fight?.rounds ?? ROUNDS,
+      resets: RESETS,
+      hints: HINTS,
+      ...(opt.resume ? { resume: opt.resume } : {}),
+      ...(keep ? { save } : {}),
+    });
+    if (keep) save({ turns: opt.resume?.run.turns.slice(0, -1) ?? [], resets: opt.resume?.resets ?? RESETS, hints: opt.resume?.hints ?? HINTS });
+    n.set(`<h2>${site.name}</h2><p>Preparing the block…</p>`);
+    await waitDrawn(view);
+    n.close();
+    const o = await fight.done;
+    underway = null;
+    fight.dispose();
+    fight = null;
+    await settle(site, o, puzzle.combat, where, report);
+    boards.remove(board);
+    board = null;
+    turnTo(view, null);
+    return o;
+  };
+
+  /** A block's result: paid for, `report`ed and kept before it shows (D-208), so a reload there doesn't fight it again. */
+  const settle = async (site: Block, o: FightOutcome, start: Combat, where?: string, report?: (o: FightOutcome, start: Combat) => void, note = ""): Promise<void> => {
+    const pay = reward(o);
+    played.push({ site, outcome: o, ...(where ? { where } : {}) });
+    run.reputation += pay.reputation;
+    run.cores += pay.cores;
+    if (o.grade !== "lost") profile.blocksHeld++;
+    saveProfile(profile);
+    report?.(o, start);
+    persist();
+    const trust = campaign ? trustCost(o.grade) : 0;
+    await screen(
+      `<h2>${gradeTitle(o)}</h2>${note}
+       <p>${site.name}: ${resultLine(o)}${o.razed.length ? ` · ${o.razed.length} building${o.razed.length === 1 ? "" : "s"} down` : ""}</p>
+       ${bonusLine(o)}
+       <p class="wallet">${payLine(pay)}${trust ? ` It costs the city <b>${trust}</b> trust.` : ""}</p>
+       <button data-go="next">${campaign ? "Back to the city" : "End the operation"}</button>`,
+      gradeClass(o),
+    );
   };
 
   /**
@@ -414,12 +654,13 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
       c.joint({ k: "j-squad", threat: t.id, rigs: run.rigs.map((r) => ({ kind: r.kind, slots: r.slots })) });
     }
     const [b] = await Promise.all([begun, view.camera.lookAt(middle(site))]);
-    n.close();
     if (!b) {
-      if (found) boards.remove(found.board);
+      n.close();
+      if (found) dropBoard(boards, found.board);
       return null;
     }
-    board = found?.board ?? (await boards.add({ x0: site.x0, y0: site.y0, w: SIZE, h: SIZE, cell: site.cell }));
+    board = found?.board ?? (await boards.add(await boardSpec(view, site)));
+    turnTo(view, board);
     fight = new Fight({
       view,
       board,
@@ -440,6 +681,9 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
         end: () => c.joint({ k: "j-end", threat: t.id }),
       },
     });
+    n.set(`<h2>${site.name}: the finale</h2><p>Preparing the block…</p>`);
+    await waitDrawn(view);
+    n.close();
     const off = c.onJoint((m) => {
       if (m.threat !== t.id || !fight) return;
       if (m.k === "j-baton") fight.jointBaton(m.by === null ? null : m.by === c.me);
@@ -452,33 +696,41 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
     fight = null;
     boards.remove(board);
     board = null;
+    turnTo(view, null);
     const pay = reward(o);
-    await screen(
-      `<h2>${o.held ? "Finale held" : o.squadDown ? "Squads down" : "Finale lost"}</h2>
-       <p>${site.name}, with ${partner}: ${o.held ? "nobody lost" : `${Math.round(o.lost)} of ${Math.round(o.atStake)} people lost`} · ${o.invadersDown} invader${o.invadersDown === 1 ? "" : "s"} down · ${o.roundsHeld} of ${o.rounds} round${o.rounds === 1 ? "" : "s"} without loss</p>
-       ${bonusLine(o)}
-       <p class="wallet">It pays <b>★ ${pay.reputation}</b> reputation${pay.cores ? ` and <b>◆ ${pay.cores}</b> core` : ""}.</p>
-       <button data-go="next">Back to the city</button>`,
-      o.held ? "won" : "lost",
-    );
     played.push({ site, outcome: o, where: c.front.districts[t.district]?.name ?? "" });
     run.reputation += pay.reputation;
     run.cores += pay.cores;
-    if (o.held) profile.blocksHeld++;
+    if (o.grade !== "lost") profile.blocksHeld++;
     saveProfile(profile);
     persist();
+    const trust = trustCost(o.grade);
+    await screen(
+      `<h2>${gradeTitle(o, "Finale", "Squads")}</h2>
+       <p>${site.name}, with ${partner}: ${resultLine(o)}</p>
+       ${bonusLine(o)}
+       <p class="wallet">${payLine(pay)}${trust ? ` It costs the city <b>${trust}</b> trust.` : ""}</p>
+       <button data-go="next">Back to the city</button>`,
+      gradeClass(o),
+    );
     return o;
   };
 
   if (!campaign) {
-    const r = await play(opts.board!, (progress) => make(opts.board!, progress));
-    if (!r) await screen(`<h2>${opts.board!.name}</h2><p>No fight could be made on this block.</p><button data-go="next">Move on</button>`);
-    played.push({ site: opts.board!, outcome: r?.o ?? null });
+    // the link names the seed, so a reload or a link shared makes this fight again
+    const q = new URLSearchParams(location.search);
+    q.set("seed", String(seed));
+    history.replaceState(null, "", `?${q}`);
+    const o = await play(opts.board!, (progress) => make(opts.board!, progress));
+    if (!o) {
+      await screen(`<h2>${opts.board!.name}</h2><p>No fight could be made on this block.</p><button data-go="next">Move on</button>`);
+      played.push({ site: opts.board!, outcome: null });
+    }
   } else {
     // the front: a block taken on the overworld each wave, fought, reported, then the depot
     for (;;) {
       choosing = true;
-      const id = await chooseThreat(ui, cityMap, campaign, pool, city.name);
+      const id = await chooseThreat(ui, cityMap, campaign, pool, city.name, scout);
       choosing = false;
       cityMap.close();
       if (id === null) break;
@@ -490,24 +742,54 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
         fighting = true;
         const o = await playJoint(t);
         fighting = false;
+        lookAhead();
         if (!o) continue;
         if (campaign.front.over) break;
-        const pay = reward(o);
-        await depot(ui, run, site.name, `${o.held ? "Block held" : "Block lost"}: ★ ${pay.reputation} reputation${pay.cores ? `, ◆ ${pay.cores} core` : ""}. Back to the city next.`, seed++, "Back to the city");
+        await toDepot(site.name, depotLine(o));
+        continue;
+      }
+      const where = campaign.front.districts[t.district]?.name;
+      // a fight a reload left (D-208): picked up again where its last turn left it, or, when it can't be, lost
+      // (kept with the run till the fight takes it over, so a reload before then leaves it as it was)
+      const kept = left?.threat === id ? left : null;
+      if (!kept) left = null;
+      const back = kept && pickUp(kept);
+      if (kept && !back) {
+        left = null;
+        const lost = Number.isFinite(kept.atStake) ? kept.atStake : 0;
+        campaign.fought(id, null, { held: false, lost, grade: "lost", razed: [], turns: [] });
+        played.push({ site, outcome: { held: false, lost, grade: "lost" }, ...(where ? { where } : {}) });
         persist();
+        await screen(
+          `<h2>Block lost</h2><p>The fight at ${site.name} couldn't be picked up after the reload: it counts as lost. It costs the city <b>${trustCost("lost")}</b> trust.</p><button data-go="next">Back to the city</button>`,
+          "lost",
+        );
+        if (campaign.front.over) break;
+        continue;
+      }
+      if (back?.done) {
+        // its last turn kept as the reload came: the fight's over, its result as the rules have it
+        left = null;
+        await settle(site, back.done, back.puzzle.combat, where, (o, start) => campaign.fought(id, start, o), "<p>The fight was over when the page reloaded.</p>");
+        if (campaign.front.over) break;
+        await toDepot(site.name, depotLine(back.done));
         continue;
       }
       fighting = true;
-      const r = await play(
+      const o = await play(
         site,
-        (progress) => {
-          ahead!.onProgress = (s, tried) => s === t.site && progress(tried);
-          return ahead!.take(t.site);
-        },
-        campaign.front.districts[t.district]?.name,
+        back
+          ? async () => ({ board: await boards.add(await boardSpec(view, site)), puzzle: back.puzzle })
+          : (progress) => {
+              ahead!.onProgress = (s, tried) => s === t.site && progress(tried);
+              return ahead!.take(t.site);
+            },
+        { where, report: (o, start) => campaign.fought(id, start, o), threat: id, ...(back ? { resume: back.resume } : {}) },
       );
       fighting = false;
-      if (!r) {
+      // the next wave's blocks made ahead (its threats may have opened with this one's report, while the squad fought)
+      lookAhead();
+      if (!o) {
         // the invaders turn to another block of the district, the squad's this wave
         campaign.send({ k: "swap", threat: id, site: pool.indexOf(site) });
         // (alone the front is changed at once; in a room, once the room says so)
@@ -518,16 +800,14 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
         );
         continue;
       }
-      const o = r.o;
-      campaign.fought(id, r.start, o);
       if (campaign.front.over) break;
-      const pay = reward(o);
-      await depot(ui, run, site.name, `${o.held ? "Block held" : "Block lost"}: ★ ${pay.reputation} reputation${pay.cores ? `, ◆ ${pay.cores} core` : ""}. Back to the city next.`, seed++, "Back to the city");
-      persist();
+      await toDepot(site.name, depotLine(o));
     }
   }
 
-  // the run's end: a city held counts, and squads may unlock; the kept run is done with
+  // the run's end: fights made ahead let go (and their views baked ahead, D-207); a city held counts, and squads may unlock;
+  // the kept run is done with
+  ahead?.clear();
   saveRun(null);
   const f = campaign?.front;
   if (f?.over === "held") profile.operationsHeld++;
@@ -536,11 +816,11 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
   const lost = played.reduce((n, p) => n + (p.outcome?.lost ?? 0), 0);
   const overrun = f ? f.districts.filter((_, j) => f.pressure[j] === OVERRUN) : [];
   await screen(
-    `<h2>${city.name}: ${!f ? (played[0]?.outcome?.held ? "block held" : "block fought") : f.over === "held" ? "the city held" : f.over === "lost" ? "the city lost" : "the room is gone"}</h2>
+    `<h2>${city.name}: ${!f ? (played[0]?.outcome ? `block ${GRADE_WORDS[playedGrade(played[0].outcome)]}` : "block fought") : f.over === "held" ? "the city held" : f.over === "lost" ? "the city lost" : "the room is gone"}</h2>
      ${f ? `<p>${f.wave} of ${f.waves} waves · trust ${f.trust} left · ${overrun.length ? `overrun: ${overrun.map((d) => d.name).join(", ")}` : "no district overrun"}</p>` : ""}
      ${f?.news.length ? `<ul class="news">${f.news.map((n) => `<li>${n}</li>`).join("")}</ul>` : ""}
      <h3>Your squad's blocks</h3>
-     <ul class="summary">${played.map((p) => `<li>${placeOf(p)}: ${!p.outcome ? "no fight" : p.outcome.held ? "held" : `${Math.round(p.outcome.lost)} people lost`}</li>`).join("")}</ul>
+     <ul class="summary">${played.map((p) => `<li>${placeOf(p)}: ${!p.outcome ? "no fight" : playedGrade(p.outcome) === "held" ? "held" : `${GRADE_WORDS[playedGrade(p.outcome)]}, ${Math.round(p.outcome.lost)} people lost`}</li>`).join("")}</ul>
      <p>${Math.round(lost)} people lost in your fights. The ${squad.name} ends the run with ★ ${run.reputation} and ◆ ${run.cores} unspent.</p>
      ${fresh.map((s) => `<p class="unlock">New squad unlocked: <b>${s.name}</b>. ${s.about}</p>`).join("")}
      <button data-go="cities">Another city</button>`,
@@ -549,7 +829,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
 }
 
 /** Playing with other squads: a name, and a room opened (its code) or the one in the link joined. */
-function together(room: string | null): Promise<{ room: string; name: string } | null> {
+function together(room: string | null, back = false): Promise<{ room: string; name: string } | "back" | null> {
   const KEY = "pixelworld.tactics.name";
   let name = "";
   try {
@@ -565,12 +845,17 @@ function together(room: string | null): Promise<{ room: string; name: string } |
     <p><label>Your name <input name="crew" maxlength="20" value="${name.replace(/"/g, "")}" placeholder="Your name"></label></p>
     <button data-go="go">${room ? "Join" : "Open a room"}</button>
     ${room ? "" : `<button data-go="alone">Play alone instead</button>`}
+    ${back ? `<button data-go="back">Back</button>` : ""}
   </div>`;
   ui.append(el);
   return new Promise((done) =>
     el.addEventListener("click", (e) => {
       const go = (e.target as HTMLElement).closest<HTMLElement>("[data-go]")?.dataset.go;
       if (!go) return;
+      if (go === "back") {
+        el.remove();
+        return done("back");
+      }
       const typed = el.querySelector<HTMLInputElement>("input")!.value.trim() || "A squad";
       try {
         localStorage.setItem(KEY, typed);
@@ -587,38 +872,87 @@ async function main() {
   const pools = await POOLS;
   // a run kept from before a reload (D-188), if its city's pool is the one it was kept with
   const saved = loadRun();
-  const kept = saved && pools[saved.world]?.length === saved.boards ? saved : null;
+  const kept = saved && pools[saved.world] && poolKey(pools[saved.world]!) === saved.pool ? saved : null;
   const i = params.get("city");
   const linked = params.get("room");
-  // a link to the room the kept run is in: rejoined as it was; alone, the title offers to continue it
-  const start = i !== null && CITIES[Number(i)] ? { city: CITIES[Number(i)]!, resume: kept && linked && kept.room === linked ? kept : null } : await title(pools, kept && !kept.room ? kept : null);
-  const city = start.city;
-  const resume = start.resume?.world === city.world ? start.resume : null;
-  const pool = pools[city.world] ?? [];
-  // one board given in the address (the gallery's link), else the city's front: alone, or in the room the link names
-  const at = params.get("board")?.split(",").map(Number);
-  const given = at && pool.find((b) => b.x0 === at[0] && b.y0 === at[1] && b.cell === at[2]);
-  const board = at ? given || { name: "The surveyed board", zone: -1, x0: at[0]!, y0: at[1]!, cell: at[2] ?? 2, score: 0 } : undefined;
-  const coop = board
-    ? null
-    : resume
-      ? resume.room && { room: resume.room, name: resume.name }
-      : linked
-        ? await together(linked)
-        : i === null && (await screen(`<h2>${city.name}</h2><p>Defend the city alone, or with other squads, each fighting its own blocks while the city's front is everyone's.</p><button data-go="alone">Alone</button><button data-go="together">With other squads</button>`)) === "together"
-          ? await together(null)
-          : null;
-  if (coop) history.replaceState(null, "", `?${new URLSearchParams({ city: String(CITIES.indexOf(city)), room: coop.room })}`);
-  // a squad given in the address (`squad=1`) skips the choosing, as `city=` does; a resumed run keeps its own
   const sq = params.get("squad");
   const profile = loadProfile();
-  const squad = resume
-    ? (SQUADS.find((s) => s.id === resume.squad) ?? SQUADS[0]!)
-    : sq !== null && SQUADS[Number(sq)] && isUnlocked(profile, SQUADS[Number(sq)]!)
-      ? SQUADS[Number(sq)]!
-      : sq !== null
-        ? SQUADS[0]!
-        : await pickSquad(ui, profile);
+  const at = params.get("board")?.split(",").map(Number);
+
+  // deep-linked city (`?city=`) skips title/city/mode; interactive flow allows stepping Back between City -> Mode -> Squad
+  const hasCity = i !== null && !!CITIES[Number(i)];
+  let city: City;
+  let resume: SavedRun | null = null;
+  let coop: { room: string; name: string } | null;
+  let squad: Squad;
+  let board: Block | undefined;
+
+  if (hasCity) {
+    city = CITIES[Number(i)]!;
+    resume = kept && linked && kept.room === linked && kept.world === city.world ? kept : null;
+    const pool = pools[city.world] ?? [];
+    const given = at && pool.find((b) => b.x0 === at[0] && b.y0 === at[1] && b.cell === at[2]);
+    board = at ? given || { name: "The surveyed board", zone: -1, x0: at[0]!, y0: at[1]!, cell: at[2] ?? 2, score: 0 } : undefined;
+    const joined = board ? null : resume ? (resume.room ? { room: resume.room, name: resume.name } : null) : linked ? await together(linked) : null;
+    coop = joined === "back" ? null : joined;
+    squad = resume
+      ? (SQUADS.find((s) => s.id === resume!.squad) ?? SQUADS[0]!)
+      : sq !== null && SQUADS[Number(sq)] && isUnlocked(profile, SQUADS[Number(sq)]!)
+        ? SQUADS[Number(sq)]!
+        : sq !== null
+          ? SQUADS[0]!
+          : (await pickSquad(ui, profile, false))!;
+  } else {
+    let skipTitle = false;
+    setup: for (;;) {
+      const start = await title(pools, kept && !kept.room ? kept : null, skipTitle);
+      skipTitle = true;
+      city = start.city;
+      resume = start.resume?.world === city.world ? start.resume : null;
+      const pool = pools[city.world] ?? [];
+      const given = at && pool.find((b) => b.x0 === at[0] && b.y0 === at[1] && b.cell === at[2]);
+      board = at ? given || { name: "The surveyed board", zone: -1, x0: at[0]!, y0: at[1]!, cell: at[2] ?? 2, score: 0 } : undefined;
+      if (resume) {
+        coop = resume.room ? { room: resume.room, name: resume.name } : null;
+        squad = SQUADS.find((s) => s.id === resume!.squad) ?? SQUADS[0]!;
+        break;
+      }
+      for (;;) {
+        if (board) coop = null;
+        else if (linked) {
+          const joined = await together(linked, true);
+          if (joined === "back") continue setup;
+          coop = joined;
+        } else {
+          const mode = await screen(
+            `<h2>${city.name}</h2>
+             <p>Defend the city alone, or with other squads, each fighting its own blocks while the city's front is everyone's.</p>
+             <button data-go="alone">Alone</button><button data-go="together">With other squads</button><button data-go="back">Back</button>`,
+          );
+          if (mode === "back") continue setup;
+          if (mode === "together") {
+            const joined = await together(null, true);
+            if (joined === "back") continue;
+            coop = joined;
+          } else coop = null;
+        }
+        const picked =
+          sq !== null && SQUADS[Number(sq)] && isUnlocked(profile, SQUADS[Number(sq)]!)
+            ? SQUADS[Number(sq)]!
+            : sq !== null
+              ? SQUADS[0]!
+              : await pickSquad(ui, profile, true);
+        if (!picked) {
+          if (board) continue setup;
+          continue;
+        }
+        squad = picked;
+        break setup;
+      }
+    }
+  }
+  const pool = pools[city.world] ?? [];
+  if (coop) history.replaceState(null, "", `?${new URLSearchParams({ city: String(CITIES.indexOf(city)), room: coop.room })}`);
   await operation(city, squad, pool, { board, ...(coop || {}), ...(resume ? { resume } : {}) });
 }
 

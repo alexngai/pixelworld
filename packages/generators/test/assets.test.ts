@@ -258,4 +258,57 @@ describe("assets", () => {
     expect(fine.h * 0.125).toBeCloseTo(1 / 16);
     expect(fine.v * 0.125).toBeCloseTo(1 / 8);
   });
+
+  it("voxelises turned buildings in the view's frame without staircasing (D-205 Phase 2)", () => {
+    // a solid-box generator so vertex count directly proves whether walls staircased
+    registerGenerators({
+      testSolid: (ctx) => {
+        const mask = ctx.mask!;
+        const m = new VoxelModel(mask.sx, mask.sy, 2);
+        const w = m.material(ctx.ramp("wall"));
+        for (let y = 0; y < mask.sy; y++) for (let x = 0; x < mask.sx; x++) if (mask.on[y * mask.sx + x]) m.fill(x, y, 0, x + 1, y + 1, 2, w);
+        return m;
+      },
+    });
+    try {
+      const cat: AssetCatalog = { ...catalog, "building.test": { generator: "testSolid", ramps: { wall: "bark" } } };
+      // a 2×1 rectangle turned +29° around (10, 10) in world space (like Midtown Manhattan)
+      const deg = 29;
+      const rad = (deg * Math.PI) / 180;
+      const c = Math.cos(rad);
+      const s = Math.sin(rad);
+      const fp: [number, number][] = [
+        [-1, -0.5],
+        [1, -0.5],
+        [1, 0.5],
+        [-1, 0.5],
+      ].map(([x, y]) => [10 + x! * c - y! * s, 10 + x! * s + y! * c]);
+      const baseOpts = { catalog: cat, rampIds, voxel: { h: 0.125, v: 0.25 }, voxelMeters: 2, heightStretch: 1, heightAt: () => 4 };
+      const jagged = buildObjects([{ g: "building.test", x: 10, y: 10, s: 1, hm: 4, fp }], baseOpts);
+      const clean = buildObjects([{ g: "building.test", x: 10, y: 10, s: 1, hm: 4, fp }], { ...baseOpts, yaw: -deg });
+      // unturned: staircased edges create hundreds of triangles; turned by -29°: one clean 6-face box (36 vertices)!
+      expect(jagged.merged.vertexCount).toBeGreaterThan(200);
+      expect(clean.merged.vertexCount).toBe(36);
+      // normals rotate back into world space along (±cos 29°, ±sin 29°) and (0, 0, ±1)
+      const horiz = new Set<string>();
+      for (let v = 0; v < clean.merged.vertexCount; v++) {
+        const [nx, ny, nz] = [clean.merged.normal[v * 3]!, clean.merged.normal[v * 3 + 1]!, clean.merged.normal[v * 3 + 2]!];
+        expect(Math.hypot(nx, ny, nz)).toBeCloseTo(1, 5);
+        if (Math.abs(nz) < 0.5) horiz.add(`${nx.toFixed(3)},${ny.toFixed(3)}`);
+      }
+      expect(horiz.has(`${c.toFixed(3)},${s.toFixed(3)}`)).toBe(true);
+      expect(horiz.has(`${(-s).toFixed(3)},${c.toFixed(3)}`)).toBe(true);
+      // vertices land back around (10, 10) in world space
+      let mx = 0;
+      let my = 0;
+      for (let v = 0; v < clean.merged.vertexCount; v++) {
+        mx += clean.merged.position[v * 3]!;
+        my += clean.merged.position[v * 3 + 1]!;
+      }
+      expect(mx / clean.merged.vertexCount).toBeCloseTo(10, 0);
+      expect(my / clean.merged.vertexCount).toBeCloseTo(10, 0);
+    } finally {
+      unregisterGenerators("app");
+    }
+  });
 });

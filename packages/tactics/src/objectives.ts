@@ -1,4 +1,4 @@
-import { A_BURNS, FIGHTERS, SQUAD, structureAt, teamOf, type Combat } from "./combat";
+import { A_BURNS, FIGHTERS, SQUAD, canLand, structureAt, teamOf, type Combat } from "./combat";
 
 /**
  * Bonus objectives (D-199, after Into the Breach): on top of holding the
@@ -49,7 +49,7 @@ export function objectiveText(o: Objective, c: Combat): string {
 
 const burning = (c: Combat) => c.fire.some((f) => f > 0);
 const squadHurt = (start: Combat, now: Combat) => now.roster.some((_, u) => teamOf(now, u) === SQUAD && now.hp[u]! < start.hp[u]!);
-const invadersLeft = (c: Combat) => c.roster.some((_, u) => teamOf(c, u) !== SQUAD && c.hp[u]! > 0) || c.schedule.slice(c.round).some((r) => r.length > 0);
+const invadersLeft = (c: Combat) => c.roster.some((_, u) => teamOf(c, u) !== SQUAD && c.hp[u]! > 0) || c.schedule.slice(c.round).some((r) => r.some((x) => canLand(c, x.at)));
 
 /**
  * Where an objective stands from the fight's start to now; `over` once the

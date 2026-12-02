@@ -11,7 +11,10 @@ import type { ObjectHit, WorldEdits, WorldInfo, WorldQuery } from "./types";
  * (board cell (i, j) is the point (i + ½, j + ½)), so `findPath`,
  * `lineOfSight`, `viewshed` and the rest work on it as they do on
  * `readCells`'s world cells. `Boards` keeps several on one map, overlapping
- * or apart, each sampled again where an edit changes the world under it.
+ * or apart, each sampled again where an edit changes the world under it. A
+ * board may be turned about its middle (D-205), to lie along streets that run
+ * at an angle (`dominantAngle`): `toWorld`, `toBoard`, `boardCellAt` and its
+ * cells' sampling follow the turn.
  */
 
 export interface BoardSpec {
@@ -25,12 +28,20 @@ export interface BoardSpec {
   cell?: number;
   /** Points sampled along each edge of a board cell (default two a world cell, 1–8). */
   samples?: number;
+  /**
+   * Turned this many degrees about its middle (x toward y, so clockwise on a
+   * north-up map; default 0, D-205): its cells lie along streets at that
+   * angle. `x0`, `y0` are its corner before the turn.
+   */
+  angle?: number;
 }
 
 /** A board: `Cells` in board coordinates (`x0`, `y0` 0), with where it lies in the world and more of what each cell holds. */
 export interface Board extends Cells {
-  /** Board cell (0, 0)'s corner in the world (cells). */
+  /** Board cell (0, 0)'s corner in the world (cells), before the board's turn. */
   readonly origin: [number, number];
+  /** Degrees the board is turned about its middle (x toward y, D-205); 0 or absent for one along the world's grid. */
+  readonly angle?: number;
   /** World cells across a board cell. */
   readonly cell: number;
   readonly samples: number;
@@ -44,7 +55,21 @@ export interface Board extends Cells {
   readonly metersPerStep: number;
 }
 
-/** A board cell's world rectangle (cells, half-open). */
+/**
+ * A point of the board's frame before its turn (world cells) where the turn
+ * puts it in the world, about the board's middle (D-205); `back` undoes it.
+ * Every point as it is on a board that isn't turned.
+ */
+export function turnOnBoard(b: Pick<Board, "origin" | "w" | "h" | "cell" | "angle">, x: number, y: number, back = false): CellPoint {
+  if (!b.angle) return { x, y };
+  const t = ((back ? -b.angle : b.angle) * Math.PI) / 180;
+  const [c, s] = [Math.cos(t), Math.sin(t)];
+  const cx = b.origin[0] + (b.w * b.cell) / 2;
+  const cy = b.origin[1] + (b.h * b.cell) / 2;
+  return { x: cx + (x - cx) * c - (y - cy) * s, y: cy + (x - cx) * s + (y - cy) * c };
+}
+
+/** A board cell's rectangle in the board's frame before its turn (world cells, half-open): its world rectangle on a board that isn't turned. */
 export function boardRect(b: Board, i: number): [number, number, number, number] {
   const x = b.origin[0] + (i % b.w) * b.cell;
   const y = b.origin[1] + Math.floor(i / b.w) * b.cell;
@@ -53,32 +78,78 @@ export function boardRect(b: Board, i: number): [number, number, number, number]
 
 /** A world point (cells) in the board's coordinates (board cells), and back. */
 export function toBoard(b: Board, x: number, y: number): CellPoint {
-  return { x: (x - b.origin[0]) / b.cell, y: (y - b.origin[1]) / b.cell };
+  const p = turnOnBoard(b, x, y, true);
+  return { x: (p.x - b.origin[0]) / b.cell, y: (p.y - b.origin[1]) / b.cell };
 }
 
 export function toWorld(b: Board, p: CellPoint): CellPoint {
-  return { x: b.origin[0] + p.x * b.cell, y: b.origin[1] + p.y * b.cell };
+  return turnOnBoard(b, b.origin[0] + p.x * b.cell, b.origin[1] + p.y * b.cell);
 }
 
 /** The board cell over a world point (its index), or −1 off the board. */
 export function boardCellAt(b: Board, x: number, y: number): number {
-  const i = Math.floor((x - b.origin[0]) / b.cell);
-  const j = Math.floor((y - b.origin[1]) / b.cell);
+  const p = toBoard(b, x, y);
+  const i = Math.floor(p.x);
+  const j = Math.floor(p.y);
   return i < 0 || j < 0 || i >= b.w || j >= b.h ? -1 : j * b.w + i;
 }
 
-/** The board cells overlapping a world rectangle (cells, half-open). */
+/** The board cells overlapping a world rectangle (cells, half-open); on a turned board, those its turned outline's box reaches. */
 export function boardCellsUnder(b: Board, [x0, y0, x1, y1]: readonly [number, number, number, number]): number[] {
   const c = b.cell;
+  if (b.angle) {
+    const ps = [x0, x1].flatMap((x) => [y0, y1].map((y) => turnOnBoard(b, x, y, true)));
+    [x0, y0, x1, y1] = [Math.min(...ps.map((p) => p.x)), Math.min(...ps.map((p) => p.y)), Math.max(...ps.map((p) => p.x)), Math.max(...ps.map((p) => p.y))];
+  }
   const out: number[] = [];
   for (let j = Math.max(0, Math.floor((y0 - b.origin[1]) / c)); j < Math.min(b.h, Math.ceil((y1 - b.origin[1]) / c)); j++)
     for (let i = Math.max(0, Math.floor((x0 - b.origin[0]) / c)); i < Math.min(b.w, Math.ceil((x1 - b.origin[0]) / c)); i++) out.push(j * b.w + i);
   return out;
 }
 
-/** The board's world rectangle (cells, half-open). */
-export function boardBounds(b: Board): [number, number, number, number] {
-  return [b.origin[0], b.origin[1], b.origin[0] + b.w * b.cell, b.origin[1] + b.h * b.cell];
+/** The board's world rectangle (cells, half-open); a turned board's, the box round its corners. */
+export function boardBounds(b: Pick<Board, "origin" | "w" | "h" | "cell" | "angle">): [number, number, number, number] {
+  const x1 = b.origin[0] + b.w * b.cell;
+  const y1 = b.origin[1] + b.h * b.cell;
+  if (!b.angle) return [b.origin[0], b.origin[1], x1, y1];
+  const ps = [b.origin[0], x1].flatMap((x) => [b.origin[1], y1].map((y) => turnOnBoard(b, x, y)));
+  return [Math.min(...ps.map((p) => p.x)), Math.min(...ps.map((p) => p.y)), Math.max(...ps.map((p) => p.x)), Math.max(...ps.map((p) => p.y))];
+}
+
+/**
+ * The way the buildings in a rectangle of the world run (D-205): the angle
+ * (degrees, x toward y, in (−45, 45]) their footprints' edges keep to, each
+ * edge weighed by its length, a quarter turn the same as none: θ =
+ * arg(Σ L·e^{4iφ}) / 4. `coherence` is how well they keep to it, from 0
+ * (every way) to 1 (all square to it). The buildings are those on the
+ * objects' grid of points `step` apart (default half a cell) with footprints;
+ * the ground there loaded (`query.ensure`).
+ */
+export function dominantAngle(
+  query: Pick<WorldQuery, "objectsAt" | "object">,
+  [x0, y0, x1, y1]: readonly [number, number, number, number],
+  step = 0.5,
+): { deg: number; coherence: number } {
+  const seen = new Set<number>();
+  for (let y = y0 + step / 2; y < y1; y += step) for (let x = x0 + step / 2; x < x1; x += step) for (const o of query.objectsAt(x, y)) if (o.footprint) seen.add(o.index);
+  let [re, im, total] = [0, 0, 0];
+  for (const i of seen) {
+    const fp = query.object(i)?.fp;
+    if (!fp || fp.length < 2) continue;
+    for (let k = 0; k < fp.length; k++) {
+      const [ax, ay] = fp[k]!;
+      const [bx, by] = fp[(k + 1) % fp.length]!;
+      const len = Math.hypot(bx - ax, by - ay);
+      if (!len) continue;
+      const phi = 4 * Math.atan2(by - ay, bx - ax);
+      re += len * Math.cos(phi);
+      im += len * Math.sin(phi);
+      total += len;
+    }
+  }
+  if (!total) return { deg: 0, coherence: 0 };
+  const deg = (Math.atan2(im, re) * 45) / Math.PI;
+  return { deg: deg <= -45 ? deg + 90 : deg, coherence: Math.hypot(re, im) / total };
 }
 
 /** Cells round a board whose ground `Boards.add` loads too: as far as the object index files a landmark from its anchor. */
@@ -118,6 +189,7 @@ export function cutBoard(
     cover: new Float32Array(n),
     metersPerCell: query.metersPerCellAt(spec.x0 + (spec.w * cell) / 2, spec.y0 + (spec.h * cell) / 2) * cell,
     metersPerStep: world.manifest.scale.metersPerStep,
+    ...(spec.angle ? { angle: spec.angle } : {}),
   };
   for (let i = 0; i < n; i++) sampleCell(b, query, i, opts);
   return b;
@@ -160,8 +232,8 @@ export function sampleCell(
   let level = -Infinity;
   for (let v = 0; v < n; v++)
     for (let u = 0; u < n; u++) {
-      const x = x0 + ((u + 0.5) / n) * b.cell;
-      const y = y0 + ((v + 0.5) / n) * b.cell;
+      // where the board's turn puts the point (D-205)
+      const { x, y } = turnOnBoard(b, x0 + ((u + 0.5) / n) * b.cell, y0 + ((v + 0.5) / n) * b.cell);
       const g = query.heightAt(x, y);
       if (g !== null) {
         ground += g;
@@ -277,7 +349,9 @@ export class Boards {
   async add(spec: BoardSpec): Promise<Board> {
     const cell = spec.cell ?? 1;
     const r = REACH;
-    await this.source.query.ensure(spec.x0 - r, spec.y0 - r, spec.x0 + spec.w * cell + r, spec.y0 + spec.h * cell + r);
+    // a turned board's ground: the box round its corners (D-205)
+    const [x0, y0, x1, y1] = boardBounds({ origin: [spec.x0, spec.y0], w: spec.w, h: spec.h, cell, angle: spec.angle });
+    await this.source.query.ensure(x0 - r, y0 - r, x1 + r, y1 + r);
     const where = new Map<number, Set<number>>();
     const b = cutBoard(this.source.query, this.source.world, spec, this.read(where));
     this.where.set(b, where);

@@ -76,8 +76,9 @@ export interface VoxelScale {
 
 /**
  * A model's one-pixel lines (VoxelModel.lines, D-098) as line segments in
- * `mb`, placed as meshVoxels places its voxels (origin, scale), owned by
- * `cell`; build() it and mark it `primitive: "lines"`.
+ * `mb`, placed as meshVoxels places its voxels (origin, scale, optional yaw in
+ * radians turning from the view's frame back into world space, D-205 Phase 2),
+ * owned by `cell`; build() it and mark it `primitive: "lines"`.
  */
 export function meshLines(
   model: VoxelModel,
@@ -85,11 +86,16 @@ export function meshLines(
   origin: readonly [number, number, number],
   cell: readonly [number, number],
   mb: MeshBuilder = new MeshBuilder(),
+  yaw = 0,
 ): MeshBuilder {
+  const cos = yaw ? Math.cos(yaw) : 1;
+  const sin = yaw ? Math.sin(yaw) : 0;
   for (const l of model.lines)
-    for (const p of [l.a, l.b])
+    for (const p of [l.a, l.b]) {
+      const fx = origin[0] + p[0] * scale.h;
+      const fy = origin[1] + p[1] * scale.h;
       mb.vertex(
-        [origin[0] + p[0] * scale.h, origin[1] + p[1] * scale.h, origin[2] + p[2] * scale.v],
+        yaw ? [fx * cos + fy * sin, -fx * sin + fy * cos, origin[2] + p[2] * scale.v] : [fx, fy, origin[2] + p[2] * scale.v],
         [0, 0, 1],
         DIRECT_RAMP_BASE + model.materials[l.m]!,
         FACE_LINE,
@@ -97,14 +103,16 @@ export function meshLines(
         cell[0],
         cell[1],
       );
+    }
   return mb;
 }
 
 /**
  * Mesh the visible faces of a voxel model, merging coplanar faces of the
  * same material into rectangles (greedy meshing). The model's (0, 0, 0)
- * corner sits at `origin` (world units); `cell` is the owning cell, or
- * "column" to give every voxel column the cell under it (objects bigger than
+ * corner sits at `origin` (world units, or in the view's turned frame when
+ * `yaw` is non-zero, D-205 Phase 2); `cell` is the owning cell, or "column"
+ * to give every voxel column the world cell under it (objects bigger than
  * a bake tile's margin: each tile then bakes its own part, and faces are not
  * merged across cell lines). A builder with texels merges coplanar faces of
  * any material, keeping each voxel face's colour as a texel: a facade of
@@ -116,15 +124,19 @@ export function meshVoxels(
   origin: readonly [number, number, number],
   cell: readonly [number, number] | "column",
   mb: MeshBuilder = new MeshBuilder(),
+  yaw = 0,
 ): MeshBuilder {
   const dims = [model.sx, model.sy, model.sz];
   const data = model.data;
   const perColumn = cell === "column";
   const texels = mb.texels;
-  const cellOf = (x: number, y: number): [number, number] => [
-    Math.floor(origin[0] + (x + 0.5) * scale.h),
-    Math.floor(origin[1] + (y + 0.5) * scale.h),
-  ];
+  const cos = yaw ? Math.cos(yaw) : 1;
+  const sin = yaw ? Math.sin(yaw) : 0;
+  const cellOf = (x: number, y: number): [number, number] => {
+    const fx = origin[0] + (x + 0.5) * scale.h;
+    const fy = origin[1] + (y + 0.5) * scale.h;
+    return yaw ? [Math.floor(fx * cos + fy * sin), Math.floor(-fx * sin + fy * cos)] : [Math.floor(fx), Math.floor(fy)];
+  };
   // per-column ownership: an id per voxel column's cell, so faces only merge within a cell
   const colKey = perColumn ? new Int32Array(model.sx * model.sy) : null;
   if (colKey)
@@ -297,7 +309,7 @@ export function meshVoxels(
               at[v] = j;
               own = cellOf(at[0]!, at[1]!);
             } else own = cell as readonly [number, number];
-            emitFace(mb, d, u, v, dir, slice, i, j, w, h, model.materials[m]!, scale, origin, own, tex);
+            emitFace(mb, d, u, v, dir, slice, i, j, w, h, model.materials[m]!, scale, origin, own, tex, yaw, cos, sin);
             i += w;
           }
       }
@@ -322,6 +334,9 @@ function emitFace(
   origin: readonly [number, number, number],
   cell: readonly [number, number],
   texels: readonly [number, number, number] | null = null,
+  yaw = 0,
+  cos = 1,
+  sin = 0,
 ): void {
   const plane = dir > 0 ? slice + 1 : slice;
   const corner = (a: number, b: number): [number, number, number] => {
@@ -329,10 +344,14 @@ function emitFace(
     c[d] = plane;
     c[u] = a;
     c[v] = b;
-    return [origin[0] + c[0]! * scale.h, origin[1] + c[1]! * scale.h, origin[2] + c[2]! * scale.v];
+    const fx = origin[0] + c[0]! * scale.h;
+    const fy = origin[1] + c[1]! * scale.h;
+    const fz = origin[2] + c[2]! * scale.v;
+    return yaw ? [fx * cos + fy * sin, -fx * sin + fy * cos, fz] : [fx, fy, fz];
   };
-  const n: [number, number, number] = [0, 0, 0];
-  n[d] = dir;
+  const raw: [number, number, number] = [0, 0, 0];
+  raw[d] = dir;
+  const n: [number, number, number] = yaw ? [raw[0] * cos + raw[1] * sin, -raw[0] * sin + raw[1] * cos, raw[2]] : raw;
   const a = corner(i, j);
   const b = corner(i + w, j);
   const c = corner(i + w, j + h);

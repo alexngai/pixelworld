@@ -2,10 +2,12 @@
 /**
  * Can a fight be made on each surveyed board (D-178, docs/tactics/map-survey.md)?
  * A puzzle made on each board in the pools as the game makes one (the first
- * squad, three rounds, six seconds), and the fight played by the
+ * squad, three rounds, one invader then two arriving, six seconds and, when
+ * that comes to nothing, fifteen more on another seed), and the fight played by the
  * simulation's bots and measured (apps/tactics/src/sim.ts, D-181); the
  * outcome kept by board in apps/tactics/survey/play.json, boards already
- * tried not tried again. tools/survey-boards.mjs leaves out the boards no
+ * tried not tried again. A board is cut turned to its pool's angle, as the
+ * game plays it (D-205). tools/survey-boards.mjs leaves out the boards no
  * fight came of and reranks the rest with the simulation.
  *
  *   node tools/survey-play.mjs                    # every city, 10 processes
@@ -30,13 +32,13 @@ const jobs = Number(opt("jobs", "10"));
 const part = opt("part", null);
 const again = args.includes("--again");
 const worlds = args.filter((a) => !a.startsWith("--"));
-/** A board's key: its position, and a rooftop map's floor (D-180), which plays another fight there. */
-const keyOf = (world, s) => `${world}:${s.x0},${s.y0},${s.cell}${s.floor === undefined ? "" : `^${s.floor}`}`;
+/** A board's key: its position, a rooftop map's floor (D-180) and a turned board's angle (D-205), each of which plays another fight there. */
+const keyOf = (world, s) => `${world}:${s.x0},${s.y0},${s.cell}${s.floor === undefined ? "" : `^${s.floor}`}${s.angle ? `@${s.angle}` : ""}`;
 const done = existsSync(FILE) ? JSON.parse(readFileSync(FILE, "utf8")) : {};
 const todo = (worlds.length ? worlds : WORLDS).flatMap((world) => {
   if (!existsSync(`${DIR}${world}.json`)) return [];
   const pool = JSON.parse(readFileSync(`${DIR}${world}.json`, "utf8"));
-  return pool.sites.concat(pool.samples).flatMap((s) => (again || !done[keyOf(world, s)] ? [{ world, x0: s.x0, y0: s.y0, cell: s.cell, floor: s.floor }] : []));
+  return pool.sites.concat(pool.samples).flatMap((s) => (again || !done[keyOf(world, s)] ? [{ world, x0: s.x0, y0: s.y0, cell: s.cell, floor: s.floor, angle: s.angle }] : []));
 });
 
 if (part === null) {
@@ -89,7 +91,8 @@ const server = await createServer({
 });
 const out = {};
 try {
-  const { openWorld, Boards } = await server.ssrLoadModule("/packages/engine/src/index.ts");
+  const { openWorld } = await server.ssrLoadModule("/packages/engine/src/index.ts");
+  const { Boards } = await server.ssrLoadModule("/packages/engine/src/boardsIndex.ts");
   const { arenaFromBoard, generatePuzzle, rooftop, SQUADS } = await server.ssrLoadModule("/packages/tactics/src/index.ts");
   const { newRun, loadouts } = await server.ssrLoadModule("/apps/tactics/src/runs.ts");
   const { simulate } = await server.ssrLoadModule("/apps/tactics/src/sim.ts");
@@ -102,15 +105,16 @@ try {
       opened.set(b.world, { w, boards: new Boards(w) });
     }
     const { w, boards } = opened.get(b.world);
-    const board = await boards.add({ x0: b.x0, y0: b.y0, w: 8, h: 8, cell: b.cell });
+    const board = await boards.add({ x0: b.x0, y0: b.y0, w: 8, h: 8, cell: b.cell, angle: b.angle });
     const flat = arenaFromBoard(board, w.query, w.world.manifest.surfaces, { metersPerCell: w.world.manifest.scale.metersPerCell });
     // a rooftop map's (D-180)
     const arena = b.floor === undefined ? flat : rooftop(flat, b.floor);
     boards.remove(board);
     const t0 = performance.now();
     let tried = 0;
-    // as the game makes its first block's (apps/tactics/src/main.ts)
-    const puzzle = await generatePuzzle(arena, { seed: 1, timeMs: 6000, attempts: 400, rounds: 3, arrivals: 1, squad, onProgress: (t) => (tried = t) });
+    // as the game makes a block's (apps/tactics/src/main.ts): MAKE_MS, then RETRY_MAKE_MS when that comes to nothing
+    const make = (seed, timeMs) => generatePuzzle(arena, { seed, timeMs, attempts: 400, rounds: 3, arrivals: [1, 2], squad, onProgress: (t) => (tried = t) });
+    const puzzle = (await make(1, 6000)) ?? (await make(2, 15000));
     const ms = Math.round(performance.now() - t0);
     if (!puzzle) {
       out[keyOf(b.world, b)] = { ok: false, tried, ms };

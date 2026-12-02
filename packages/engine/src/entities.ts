@@ -1,6 +1,6 @@
 import type { Box } from "@pixelworlds/generators";
 import { SHADES, paletteIndex } from "@pixelworlds/style";
-import type { Rotation } from "@pixelworlds/grid";
+import { projectionYaw, type Projection, type Rotation } from "@pixelworlds/grid";
 import type { Entity, EntityList, EntityModel, EntityReveal, EntitySpec, Sprite, SpriteDraw } from "./types";
 
 /**
@@ -40,6 +40,20 @@ function withRevealDefaults(r: EntitySpec["reveal"] | null | undefined): EntityR
   return r ? { margin: Math.max(0, r.margin ?? 24), density: Math.min(1, Math.max(0, r.density ?? 0.75)) } : null;
 }
 
+/** A view's yaw as a heading (radians, x toward y): how far a view turned by a yaw (D-205) is turned from east; 0 unturned. */
+export const viewTurn = (p: Projection): number => (-projectionYaw(p) * Math.PI) / 180;
+
+/**
+ * Where n headings are counted from in a view turned by `turn` (radians, `viewTurn`): the turn less whole steps of 2π/n, so a
+ * thing facing along the turned streets faces along the view's axes (D-205). 0 for one heading, or a view not turned.
+ */
+export function headingOffset(turn: number, n: number): number {
+  if (n <= 1 || !turn) return 0;
+  const step = (2 * Math.PI) / n;
+  const off = ((turn % step) + step) % step;
+  return off < 1e-9 || step - off < 1e-9 ? 0 : off;
+}
+
 /** The heading index nearest an angle, of n around the circle. */
 export function headingIndex(heading: number, n: number): number {
   const k = Math.round((heading / (2 * Math.PI)) * n) % n;
@@ -47,13 +61,14 @@ export function headingIndex(heading: number, n: number): number {
 }
 
 /**
- * Boxes turned to heading index k of n, and tilted (radians: nose up, right
- * wing down) about their middle height; heading 0 untilted is the model as given.
+ * Boxes turned to heading index k of n (and `offset` radians more), and
+ * tilted (radians: nose up, right wing down) about their middle height;
+ * heading 0 untilted is the model as given.
  */
-export function turnBoxes(boxes: Box[], k: number, n: number, tilt?: { pitch: number; roll: number }): Box[] {
+export function turnBoxes(boxes: Box[], k: number, n: number, tilt?: { pitch: number; roll: number }, offset = 0): Box[] {
   const tilted = !!tilt && (tilt.pitch !== 0 || tilt.roll !== 0);
-  if (k === 0 && !tilted) return boxes;
-  const angle = (k * 2 * Math.PI) / n;
+  if (k === 0 && !tilted && !offset) return boxes;
+  const angle = (k * 2 * Math.PI) / n + offset;
   let pivot = 0;
   if (tilted) {
     let lo = Infinity;
@@ -197,13 +212,17 @@ class EntityImpl implements Entity {
   shown: Sprite | null = null;
   shownRotation: Rotation | null = null;
 
-  /** The sprite key for a rotation: model, headings, rotation, heading index and pitch and roll steps. */
-  spriteKey(rotation: Rotation): { key: string; k: number; pitch: number; roll: number; posed: boolean } {
-    const k = headingIndex(this._heading, this.headings);
+  /**
+   * The sprite key for a rotation: model, headings, rotation, heading index and pitch and roll steps; its headings counted from
+   * the view's turn (`headingOffset`), and where from (`offset`, radians).
+   */
+  spriteKey(rotation: Rotation, turn = 0): { key: string; k: number; pitch: number; roll: number; posed: boolean; offset: number } {
+    const offset = headingOffset(turn, this.headings);
+    const k = headingIndex(this._heading - offset, this.headings);
     const p = Math.round(this._pitch / ATTITUDE_STEP);
     const r = Math.round(this._roll / ATTITUDE_STEP);
     const pose = p || r ? `|${p}|${r}` : "";
-    return { key: `${this.key}|${this.headings}|${rotation}|${k}${pose}`, k, pitch: p * ATTITUDE_STEP, roll: r * ATTITUDE_STEP, posed: pose !== "" };
+    return { key: `${this.key}|${this.headings}|${rotation}|${k}${pose}`, k, pitch: p * ATTITUDE_STEP, roll: r * ATTITUDE_STEP, posed: pose !== "", offset };
   }
 }
 
@@ -218,8 +237,22 @@ export class Entities implements EntityList {
   private readonly posedUse = new Map<string, number>();
   private frame = 0;
   private unwaited = 0;
+  /**
+   * The view's yaw as a heading (radians, `viewTurn`, D-205): each entity's
+   * headings are baked to the nearest of its count from it, less whole steps
+   * (`headingOffset`), so a unit facing along the streets of a city drawn
+   * turned faces along the view's axes. Changed by `reproject`.
+   */
+  private turn: number;
+  /** Counts `reproject`s: a sprite baked before one is let go when it arrives. */
+  private epoch = 0;
 
-  constructor(private readonly deps: EntityDeps) {}
+  constructor(
+    private readonly deps: EntityDeps,
+    turn = 0,
+  ) {
+    this.turn = turn;
+  }
 
   add(spec: EntitySpec): Entity {
     const id = this.nextId++;
@@ -266,17 +299,18 @@ export class Entities implements EntityList {
 
   /** Ask for every entity's sprite in a rotation (hidden ones too, so showing them is instant). */
   request(rotation: Rotation): void {
+    const epoch = this.epoch;
     for (const e of this.items) {
-      const { key, k, pitch, roll, posed } = e.spriteKey(rotation);
+      const { key, k, pitch, roll, posed, offset } = e.spriteKey(rotation, this.turn);
       if (posed) this.posedUse.set(key, this.frame);
       if (this.sprites.has(key)) continue;
       this.sprites.set(key, null);
-      const boxes = turnBoxes(this.boxes.get(e.key)!, k, e.headings, { pitch, roll });
+      const boxes = turnBoxes(this.boxes.get(e.key)!, k, e.headings, { pitch, roll }, offset);
       const waited = e.wait;
       if (!waited) this.unwaited++;
       void this.deps.bake(rotation, boxes).then((img) => {
         if (!waited) this.unwaited--;
-        if (!this.sprites.has(key)) {
+        if (epoch !== this.epoch || !this.sprites.has(key)) {
           if (img) this.deps.release(img); // the model went away meanwhile
           return;
         }
@@ -303,7 +337,7 @@ export class Entities implements EntityList {
     if (++this.frame % 120 === 0) this.letGoOfPoses();
     for (const e of this.items) {
       if (!e.visible) continue;
-      const { key, posed } = e.spriteKey(rotation);
+      const { key, posed } = e.spriteKey(rotation, this.turn);
       if (posed) this.posedUse.set(key, this.frame);
       let sprite = this.sprites.get(key);
       if (sprite === false || !isDrawn(e.x, e.y)) continue;
@@ -343,6 +377,21 @@ export class Entities implements EntityList {
   /** Sprites baked or baking. */
   get spriteCount(): number {
     return this.sprites.size;
+  }
+
+  /**
+   * The view's projection changed (D-205): every sprite is let go, to bake
+   * again in the new one, headings counted from its `turn` (radians,
+   * `viewTurn`); those still baking are dropped when they arrive.
+   */
+  reproject(turn: number): void {
+    this.epoch++;
+    this.turn = turn;
+    for (const s of this.sprites.values()) if (s) this.deps.release(s);
+    this.sprites.clear();
+    this.posedUse.clear();
+    for (const e of this.items) [e.shown, e.shownRotation] = [null, null];
+    this.deps.invalidate();
   }
 
   /** Let go of every sprite (the view is going away); sprites still baking are dropped when they arrive. */
