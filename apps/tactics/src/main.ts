@@ -6,7 +6,7 @@ import { cityPlugin as sanFrancisco } from "@pixelworlds/city-sf";
 import { cityPlugin as tokyo } from "@pixelworlds/city-tokyo";
 import { STEEP_PROJECTION, cameraController, createWorldView, yawProjection, type WorldView } from "@pixelworlds/engine";
 import { Boards, boardBounds, dominantAngle, toWorld, type Board, type BoardSpec } from "@pixelworlds/engine/boards";
-import { FightRun, OVERRUN, SQUAD, SQUADS, arenaFromBoard, atStake, fallen, objectiveMet, objectiveText, trustCost, cloneCombat, rooftop, teamOf, toWire, fromWire, type Combat, type FighterKind, type Loadout, type Puzzle, type Squad, type Threat } from "@pixelworlds/tactics";
+import { FIGHTERS, FightRun, OVERRUN, SQUAD, SQUADS, arenaFromBoard, atStake, fallen, objectiveMet, objectiveText, trustCost, cloneCombat, rooftop, teamOf, toWire, fromWire, type Combat, type FighterKind, type Loadout, type Puzzle, type Squad, type Threat } from "@pixelworlds/tactics";
 import { Brain } from "./brain";
 import { loadRoutes } from "@pixelworlds/sim";
 import { Ahead } from "./ahead";
@@ -39,6 +39,8 @@ const STYLES: Record<string, () => Promise<{ default: object }>> = {
   hongkong: () => import("../../../worlds/_styles/hongkong/style.json"),
 };
 const ROUNDS = FIGHT_ROUNDS;
+/** A player's first fight's rounds: a short one to learn in. */
+const FIRST_ROUNDS = 2;
 /** Invaders arriving at the end of rounds 1 and 2: more as the fight goes on (D-208). */
 const ARRIVALS = [1, 2];
 const RESETS = 1;
@@ -228,6 +230,7 @@ async function fightOn(
   timeMs: number,
   progress: (tried: number) => void,
   wave = 1,
+  rounds = ROUNDS,
 ): Promise<{ board: Board; puzzle: Puzzle } | null> {
   const mpc = view.world.manifest.scale.metersPerCell;
   const board = await boards.add(await boardSpec(view, block));
@@ -235,7 +238,8 @@ async function fightOn(
   const flat = arenaFromBoard(board, view.query, view.world.manifest.surfaces, { metersPerCell: mpc });
   const arena = block.floor === undefined ? flat : rooftop(flat, block.floor);
   const w = waveSpec(wave);
-  const puzzle = await brain.generate(arena, { seed, timeMs, attempts: 400, rounds: ROUNDS, arrivals: ARRIVALS, squad, objectives: 2, ...w }, progress);
+  // a shorter fight (the first a player fights) has one arrival, after its first round
+  const puzzle = await brain.generate(arena, { seed, timeMs, attempts: 400, rounds, arrivals: rounds < ROUNDS ? [1] : ARRIVALS, squad, objectives: 2, ...w }, progress);
   if (puzzle) return { board, puzzle };
   dropBoard(boards, board);
   return null;
@@ -285,7 +289,7 @@ function pickUp(k: SavedFight): { puzzle: Fightable; resume: { run: FightRun; re
   try {
     const puzzle = fromWire<Fightable>(k.puzzle);
     const start = puzzle.combat;
-    const run = new FightRun(start, ROUNDS);
+    const run = new FightRun(start, puzzle.fight?.rounds ?? ROUNDS);
     for (const [i, turn] of k.turns.entries()) {
       if (!turn.every((a) => run.act(a))) return null;
       const r = run.endTurn();
@@ -465,7 +469,9 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
   const make = (site: Block, progress: (tried: number) => void, longer = false) => {
     const timeMs = longer ? RETRY_MAKE_MS : cold ? FIRST_MAKE_MS : MAKE_MS;
     cold = false;
-    return fightOn(view, boards, maker, site, loadouts(run), seed++, timeMs, progress, campaign?.front.wave ?? 2);
+    // a player's first fight (nothing held yet, the first wave, alone) is a short one: two rounds to learn the rules in
+    const first = !!campaign && !campaign.room && campaign.front.wave === 1 && profile.blocksHeld === 0 && profile.operationsHeld === 0;
+    return fightOn(view, boards, maker, site, loadouts(run), seed++, timeMs, progress, campaign?.front.wave ?? 2, first ? FIRST_ROUNDS : ROUNDS);
   };
   // the wave's open blocks made ahead while the squad isn't fighting (D-185): looking over the city, or at the depot
   let fighting = false;
@@ -487,6 +493,24 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
   };
   campaign?.listen(lookAhead);
   lookAhead();
+  /** What a block's fight holds, once made ahead (D-185): the people at stake, the invaders there, and how many more land. */
+  const scout = (site: number): string => {
+    const f = ahead?.peek(site);
+    if (f === undefined) return "scouting…";
+    if (!f) return "";
+    const c = f.puzzle.combat;
+    const kinds = new Map<FighterKind, number>();
+    c.roster.forEach((k, u) => teamOf(c, u) !== SQUAD && kinds.set(k, (kinds.get(k) ?? 0) + 1));
+    const people = atStake(c);
+    const landing = c.schedule.reduce((n, r) => n + r.length, 0);
+    return [
+      `${people >= 1000 ? `${(people / 1000).toFixed(1)}k` : people} people`,
+      [...kinds].map(([k, n]) => `${FIGHTERS[k].name}${n > 1 ? ` ×${n}` : ""}`).join(", "),
+      landing ? `▼${landing} more` : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  };
   /**
    * The depot after a block; the fights made ahead meanwhile made again when it changed the squad's weapons: a fight is made
    * hard for the squad it's made with (`generatePuzzle` turns down those its greedy turn holds), and re-armed it'd be easier.
@@ -545,7 +569,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
       ui,
       labels,
       title: `${city.name} · ${site.name}`,
-      rounds: ROUNDS,
+      rounds: puzzle.fight?.rounds ?? ROUNDS,
       resets: RESETS,
       hints: HINTS,
       ...(opt.resume ? { resume: opt.resume } : {}),
@@ -705,7 +729,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
     // the front: a block taken on the overworld each wave, fought, reported, then the depot
     for (;;) {
       choosing = true;
-      const id = await chooseThreat(ui, cityMap, campaign, pool, city.name);
+      const id = await chooseThreat(ui, cityMap, campaign, pool, city.name, scout);
       choosing = false;
       cityMap.close();
       if (id === null) break;

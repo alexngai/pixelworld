@@ -758,6 +758,13 @@ kbd {
   display: block;
   color: var(--dim);
 }
+/* what scouting found there: the people at stake and the invaders */
+.front-panel .threats small.scout {
+  color: var(--ink);
+}
+.front-panel .threats small.scout:empty {
+  display: none;
+}
 .front-panel em {
   font-style: normal;
   font-size: 12px;

@@ -167,7 +167,7 @@ function panel(f: Front, c: Campaign, pool: readonly Block[], city: string): str
         const dist = siteName === distName ? "" : `${distName} · `;
         return `<li data-at="${t.site}" class="${t.by === c.me || t.with === c.me ? "mine" : ""}${t.joint ? " joint" : ""}">
           <span class="pin" style="background:${t.result ? "#3a3650" : TINT[f.pressure[t.district]!]}">${n + 1}</span>
-          <div><b>${siteName}</b><small>${t.joint ? "The finale, for two squads · " : ""}${dist}${PRESSURE[f.pressure[t.district]!]}</small></div>
+          <div><b>${siteName}</b><small>${t.joint ? "The finale, for two squads · " : ""}${dist}${PRESSURE[f.pressure[t.district]!]}</small>${t.result || t.by ? "" : `<small class="scout" data-scout="${t.site}"></small>`}</div>
           ${status(t)}
         </li>`;
       })
@@ -186,7 +186,7 @@ function panel(f: Front, c: Campaign, pool: readonly Block[], city: string): str
  * over the city, the panel beside it; resolves with the threat taken once the
  * front says it's this squad's, or null when the operation is over.
  */
-export function chooseThreat(ui: HTMLElement, map: CityMap, c: Campaign, pool: readonly Block[], city: string): Promise<number | null> {
+export function chooseThreat(ui: HTMLElement, map: CityMap, c: Campaign, pool: readonly Block[], city: string, scout?: (site: number) => string): Promise<number | null> {
   const el = document.createElement("div");
   el.className = "front-panel";
   ui.append(el);
@@ -221,11 +221,20 @@ export function chooseThreat(ui: HTMLElement, map: CityMap, c: Campaign, pool: r
       // a finale waits for a second squad while any squad could still join it (D-187)
       if (mine && (!mine.joint || mine.with || !choosing(f, Object.keys(c.crews)).length)) return finish(mine.id);
       el.innerHTML = panel(f, c, pool, city);
+      scouted();
       map.redraw();
     };
     const off = c.listen(render);
     // the choosing clock, counted down in place (D-182)
+    // each open block's scouting (its fight, once made ahead), filled in as the fights are made
+    const scouted = () => {
+      for (const s of el.querySelectorAll<HTMLElement>("[data-scout]")) {
+        const v = scout?.(Number(s.dataset.scout)) ?? "";
+        if (s.dataset.v !== v) s.innerHTML = s.dataset.v = v;
+      }
+    };
     const tick = setInterval(() => {
+      scouted();
       const left = el.querySelector<HTMLElement>("[data-left]");
       if (!left || !c.chooseBy) return;
       const s = Math.max(0, Math.ceil((c.chooseBy - Date.now()) / 1000));

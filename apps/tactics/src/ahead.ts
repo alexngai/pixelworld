@@ -12,6 +12,8 @@
  */
 export class Ahead<T> {
   private readonly made = new Map<number, Promise<T | null>>();
+  /** The fights made so far (null: none could be made there), for `peek`. */
+  private readonly ready = new Map<number, T | null>();
   private queue: number[] = [];
   private busy = false;
   private last: Promise<unknown> = Promise.resolve();
@@ -31,6 +33,7 @@ export class Ahead<T> {
     for (const [site, p] of this.made)
       if (!sites.includes(site)) {
         this.made.delete(site);
+        this.ready.delete(site);
         void p.then((f) => f && this.drop(f));
       }
     this.queue = sites.filter((s) => !this.made.has(s));
@@ -45,9 +48,15 @@ export class Ahead<T> {
     return mine;
   }
 
+  /** A site's fight if it's made (null: none could be), undefined while it's still to make. */
+  peek(site: number): T | null | undefined {
+    return this.ready.get(site);
+  }
+
   /** Every fight made or being made let go, and nothing more made till wanted. */
   clear(): void {
     this.queue = [];
+    this.ready.clear();
     for (const p of this.made.values()) void p.then((f) => f && this.drop(f));
     this.made.clear();
   }
@@ -57,6 +66,10 @@ export class Ahead<T> {
     const p = this.last.then(() => this.make(site, (n) => this.onProgress?.(site, n)));
     this.last = p.catch(() => null);
     this.made.set(site, p);
+    void p.then(
+      (f) => this.made.get(site) === p && this.ready.set(site, f),
+      () => {},
+    );
     return p;
   }
 
