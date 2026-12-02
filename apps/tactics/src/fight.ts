@@ -252,8 +252,9 @@ export class Fight {
   private assist = true;
   /** Active hint steps for this turn: kept until each rig acts (or reset / turn end) so steps 2–3 stay readable. */
   private hintSteps: { unit: number; arrows: Arrow[]; word: string }[] = [];
+  /** The hint's next step's arrows (one rig's at a time: all at once crowd the board), the next once it's taken. */
   private hintArrows(): Arrow[] {
-    return this.hintSteps.filter((s) => !this.acted.has(s.unit)).flatMap((s) => s.arrows);
+    return this.hintSteps.find((s) => !this.acted.has(s.unit))?.arrows ?? [];
   }
   /** The board's cells over the city view (D-156), and the cell under the pointer. */
   private readonly glass: BoardGlass;
@@ -654,34 +655,41 @@ export class Fight {
     const free = this.freeSpace(canvas.clientWidth, canvas.clientHeight);
     // on screen: its corners, and each unit at its head (one on a tower's roof stands far above the board's plane); roofs
     // aren't fitted, or a block of tall buildings would be framed small (the bars over them let the pointer through)
-    const box = () => {
-      const corners = [0, a.w].flatMap((i) => [0, a.h].map((j) => toWorld(this.board, { x: i, y: j }))).map((p) => camera.project(p.x, p.y, at(p.x, p.y)));
+    const box = (corners = true) => {
+      const ends = !corners ? [] : [0, a.w].flatMap((i) => [0, a.h].map((j) => toWorld(this.board, { x: i, y: j }))).map((p) => camera.project(p.x, p.y, at(p.x, p.y)));
       const heads = this.c.roster.flatMap((_, u) => {
         const k = this.c.pos[u]!;
         if (this.c.hp[u]! <= 0) return [];
         const p = toWorld(this.board, { x: (k % a.w) + 0.5, y: Math.floor(k / a.w) + 0.5 });
         return [camera.project(p.x, p.y, planeAt(this.c, k) + 2)];
       });
-      const xs = [...corners, ...heads].map((p) => p.x);
-      const ys = [...corners, ...heads].map((p) => p.y);
+      const xs = [...ends, ...heads].map((p) => p.x);
+      const ys = [...ends, ...heads].map((p) => p.y);
       return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
     };
     if (fit) {
       // the board's size on screen grows with the zoom: the largest whole zoom it fits at
       const b = box();
+      const u = box(false);
       const [w, h, z0] = [b.x1 - b.x0, b.y1 - b.y0, camera.zoom];
+      const [fw, fh] = [free.right - free.left, free.bottom - free.top];
       let z = 1;
+      // the board's corners may reach a little under the side panels; its units may not
       for (let n = 6; n > 1; n--)
-        if ((w * n) / z0 <= 1.1 * (free.right - free.left) && (h * n) / z0 <= free.bottom - free.top) {
+        if ((w * n) / z0 <= 1.1 * fw && (h * n) / z0 <= fh && ((u.x1 - u.x0) * n) / z0 <= fw && ((u.y1 - u.y0) * n) / z0 <= fh) {
           z = n;
           break;
         }
       camera.zoom = z;
     }
-    // its middle to the middle of the space (panning moves the view the other way, in art pixels)
+    // its middle to the middle of the space (panning moves the view the other way, in art pixels), then nudged so every unit is in it
     const b = box();
+    const u = box(false);
+    const clamp = (d: number, lo: number, hi: number) => (lo <= hi ? Math.min(hi, Math.max(lo, d)) : d);
+    const dx = clamp((b.x0 + b.x1) / 2 - (free.left + free.right) / 2, u.x1 - free.right, u.x0 - free.left);
+    const dy = clamp((b.y0 + b.y1) / 2 - (free.top + free.bottom) / 2, u.y1 - free.bottom, u.y0 - free.top);
     const k = (window.devicePixelRatio || 1) / camera.zoom;
-    camera.pan(((b.x0 + b.x1) / 2 - (free.left + free.right) / 2) * k, ((b.y0 + b.y1) / 2 - (free.top + free.bottom) / 2) * k);
+    camera.pan(dx * k, dy * k);
   }
 
   /**
@@ -2187,7 +2195,7 @@ export class Fight {
           if (x.strike) strike(d, x.unit, x.strike);
         });
         const holds = { fight: "keeps the whole fight winnable", round: "holds this round (no turn keeps every later round safe)", best: "loses the fewest (no turn loses nobody)" }[h.holds];
-        this.say(`Hint, a turn that ${holds}: ${words.join(" · ")} (blue arrows: moves; yellow: strikes).`);
+        this.say(`Hint, a turn that ${holds}: ${words.join(" · ")}. The arrows show step 1 (blue: move; yellow: strike), then each next.`);
         this.paint();
       });
       return true;
@@ -2402,11 +2410,22 @@ export function strikeWords(c: Combat, log: readonly CombatEvent[]): string {
       hit.set(e.id, { dmg: b.dmg + e.amount, people: b.people + e.people, down: b.down || e.destroyed });
     }
   }
+  // in marks, their words on hover: a building is its silhouette (named on hover), a knock its chevrons, a unit or building lost a cross
+  const end = (x: string) => (x === "falls" ? ICON.falls : icon(x, CROSS));
   return [
-    ...[...units].map(([u, x]) => [FIGHTERS[c.roster[u]!].name, x.moved ? "knocked" : "", x.end || (x.dmg ? `−${x.dmg}` : "")].filter(Boolean).join(" ")),
-    ...[...hit].map(([id, b]) => `${c.arena.structures[id]!.name.replace(/^building\./, "").replace(/\./g, " ")} ${b.people >= 0.5 ? peopleMark(b.people, "−") : `−${b.dmg} hp`}${b.down ? ", comes down" : ""}`),
+    ...[...units].map(([u, x]) => `${FIGHTERS[c.roster[u]!].name} ${x.moved ? ICON.knocked : ""}${x.end ? end(x.end) : x.dmg ? `−${x.dmg}` : ""}`),
+    ...[...hit].map(([id, b]) => `<span class="ppl">${icon(c.arena.structures[id]!.name.replace(/^building\./, "").replace(/\./g, " "), BUILDING)}${b.people >= 0.5 ? peopleMark(b.people, "−") : `−${b.dmg}`}${b.down ? icon("comes down", CROSS) : ""}</span>`),
   ].join(" · ");
 }
+
+/** A mark in the text's colour, its meaning on hover. */
+const icon = (title: string, d: string) => `<svg class="ico" viewBox="0 0 7 8"><title>${title.replace(/[<>&"]/g, "")}</title><path d="${d}"/></svg>`;
+const BUILDING = "M0 8V3h3V0h4v8z";
+const CROSS = "M0 1.5L1 .5l2.5 2.5L6 .5l1 1L4.5 4 7 6.5l-1 1L3.5 5 1 7.5l-1-1L2.5 4z";
+const ICON = {
+  knocked: icon("knocked", "M0 1l3 3-3 3zm4 0l3 3-3 3z"),
+  falls: icon("falls", "M2.5 0h2v4H7L3.5 8 0 4h2.5z"),
+};
 
 function manhattan(w: number, p: number, q: number): number {
   return Math.abs((p % w) - (q % w)) + Math.abs(Math.floor(p / w) - Math.floor(q / w));

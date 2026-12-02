@@ -364,6 +364,14 @@ kbd {
 .hpbar i.off {
   background: #3d394d;
 }
+/* a mark in the text's colour (a building, a knock, a loss), its meaning on hover */
+.ico {
+  width: 7px;
+  height: 8px;
+  margin: 0 1px;
+  vertical-align: -1px;
+  fill: currentColor;
+}
 /* people: a figure before a count, kept on one line */
 .ppl {
   white-space: nowrap;
