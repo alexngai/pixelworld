@@ -1074,3 +1074,25 @@ kbd {
   border-color: var(--warn);
   color: var(--warn);
 }
+/* the pressures on Mastery (D-211): toggled, each with its points */
+.pressures {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pressures p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.pressures button {
+  margin: 0 !important;
+  font-size: 12px;
+}
+.pressures button small {
+  color: var(--dim);
+}
+.pressures button.on {
+  border-color: var(--enemy);
+  color: var(--enemy);
+}

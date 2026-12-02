@@ -1,6 +1,7 @@
 import { BONUS_REPUTATION, FIGHTERS, MINOR_LOST, SQUADS, WEAPONS, WEAPON_IDS, armed, loadoutOf, type Armed, type FighterKind, type Loadout, type Squad, type WeaponId } from "@pixelworlds/tactics";
 import type { Action, Front, Grade } from "@pixelworlds/tactics";
-import { PAINTS, difficultyOpen, isPaint, noTally, paintsOpen, squadOpen, unlockedBy, type PaintId, type RunTally } from "./achievements";
+import { PAINTS, difficultyOpen, isPaint, noTally, paintsOpen, pressuresOpen, squadOpen, unlockedBy, type PaintId, type RunTally } from "./achievements";
+import { PRESSURES, isPressure, pressureCap, pressureOf } from "./pressures";
 import { weaponShort, weaponWhat } from "./fight";
 import type { Block } from "./sites";
 
@@ -24,6 +25,9 @@ export interface Profile {
   achievements?: Record<string, number>;
   /** The rigs' paint last chosen. */
   paint?: PaintId;
+  /** The pressures last chosen (D-211), and the most a city was held under. */
+  pressures?: string[];
+  pressureHeld?: number;
 }
 
 /**
@@ -90,6 +94,8 @@ export interface Run {
   difficulty: Difficulty;
   /** What its blocks have done so far, for achievements (D-211). */
   tally: RunTally;
+  /** The pressures it's played under (D-211), on Mastery. */
+  pressures: string[];
   rigs: RunRig[];
   reputation: number;
   cores: number;
@@ -100,9 +106,9 @@ export interface Run {
 /** A core's price in a depot (reputation). */
 export const CORE_COST = 3;
 
-export function newRun(squad: Squad, difficulty: Difficulty = "standard"): Run {
+export function newRun(squad: Squad, difficulty: Difficulty = "standard", pressures: string[] = []): Run {
   const arm = (id: WeaponId | null): Armed | null => (id ? { id, ups: [] } : null);
-  return { squad, difficulty, tally: noTally(), rigs: squad.rigs.map((r) => ({ kind: r.kind, slots: [arm(r.slots[0]), arm(r.slots[1])] })), reputation: 1, cores: 1, store: [] };
+  return { squad, difficulty, pressures, tally: noTally(), rigs: squad.rigs.map((r) => ({ kind: r.kind, slots: [arm(r.slots[0]), arm(r.slots[1])] })), reputation: 1, cores: 1, store: [] };
 }
 
 /** The squad as the rules take it, a weapon's powered upgrades marked on its name (◆ each). */
@@ -175,6 +181,7 @@ export function pickSquad(ui: HTMLElement, profile: Profile, back = false, solo 
           }).join("")}</div>`
         : ""
     }
+    ${solo && pressuresOpen(profile) ? `<div class="pressures"></div>` : ""}
     ${paints.length > 1 ? `<div class="paints">Paint: ${paints.map((id) => `<button data-paint="${id}" class="${(profile.paint ?? "works") === id ? "on" : ""}">${PAINTS[id].name}</button>`).join("")}</div>` : ""}
     <div class="squad-foot">
       <div>
@@ -185,6 +192,21 @@ export function pickSquad(ui: HTMLElement, profile: Profile, back = false, solo 
     </div>
   </div>`;
   ui.append(el);
+  // the pressures (D-211): on Mastery only, each toggled while the run's sum stays within the cap
+  const drawPressures = () => {
+    const box = el.querySelector<HTMLElement>(".pressures");
+    if (!box) return;
+    const cap = pressureCap(profile.pressureHeld ?? 0);
+    const on = profile.difficulty === "mastery";
+    const chosen = (profile.pressures ?? []).filter(isPressure);
+    const sum = pressureOf(chosen);
+    box.innerHTML = `<p class="dim">Pressure on Mastery: <b>${on ? sum : 0}</b> of ${cap} (holding a city under more raises it)</p>${PRESSURES.map((p) => {
+      const has = chosen.includes(p.id);
+      const fits = has || sum + p.points <= cap;
+      return `<button data-pressure="${p.id}" class="${on && has ? "on" : ""}" ${on && fits ? "" : "disabled"} title="${p.about}"><b>${p.name}</b> <small>+${p.points} · ${p.about}</small></button>`;
+    }).join("")}`;
+  };
+  drawPressures();
   return new Promise((done) =>
     el.addEventListener("click", (e) => {
       const t = e.target as HTMLElement;
@@ -200,7 +222,15 @@ export function pickSquad(ui: HTMLElement, profile: Profile, back = false, solo 
         profile.difficulty = d;
         saveProfile(profile);
         for (const b of el.querySelectorAll<HTMLElement>("[data-difficulty]")) b.classList.toggle("on", b.dataset.difficulty === d);
-        return;
+        return drawPressures();
+      }
+      const pr = t.closest<HTMLButtonElement>("[data-pressure]");
+      if (pr && !pr.disabled) {
+        const id = pr.dataset.pressure!;
+        const now = profile.pressures ?? [];
+        profile.pressures = now.includes(id) ? now.filter((x) => x !== id) : [...now, id];
+        saveProfile(profile);
+        return drawPressures();
       }
       if (t.closest("[data-back]")) {
         el.remove();
@@ -220,7 +250,7 @@ export function pickSquad(ui: HTMLElement, profile: Profile, back = false, solo 
  * the store or a slot) goes, swapping with what's there; and each weapon's
  * upgrades, a core each. Resolves when the squad moves on.
  */
-export function depot(ui: HTMLElement, run: Run, title: string, paid: string, seed: number, go = "On to the next block", weaponOpen: (id: WeaponId) => boolean = () => true): Promise<void> {
+export function depot(ui: HTMLElement, run: Run, title: string, paid: string, seed: number, go = "On to the next block", weaponOpen: (id: WeaponId) => boolean = () => true, markup = 0): Promise<void> {
   const owned = new Set([...run.rigs.flatMap((r) => r.slots.flatMap((s) => (s ? [s.id] : []))), ...run.store.map((s) => s.id)]);
   let r = seed >>> 0 || 1;
   const rand = () => ((r = (r * 1664525 + 1013904223) >>> 0) / 4294967296);
@@ -268,9 +298,9 @@ export function depot(ui: HTMLElement, run: Run, title: string, paid: string, se
       <div class="sale">${offers
         .map((id) => {
           const def = WEAPONS[id];
-          return `<div class="weapon-card" title="${def.about}"><b>${def.weapon.name}</b><small>${weaponShort(def.weapon)}</small><button data-buy="${id}" ${run.reputation >= def.cost ? "" : "disabled"}>Buy ★ ${def.cost}</button></div>`;
+          return `<div class="weapon-card" title="${def.about}"><b>${def.weapon.name}</b><small>${weaponShort(def.weapon)}</small><button data-buy="${id}" ${run.reputation >= def.cost + markup ? "" : "disabled"}>Buy ★ ${def.cost + markup}</button></div>`;
         })
-        .join("")}<div class="weapon-card"><b>Core</b><small>powers an upgrade</small><button data-core ${run.reputation >= CORE_COST ? "" : "disabled"}>Buy ★ ${CORE_COST}</button></div></div>
+        .join("")}<div class="weapon-card"><b>Core</b><small>powers an upgrade</small><button data-core ${run.reputation >= CORE_COST + markup ? "" : "disabled"}>Buy ★ ${CORE_COST + markup}</button></div></div>
       <p class="dim">Click a weapon to take it, then a slot to put it in (or the store). Click a ◆ upgrade to take its core back. Every rig can evacuate besides.</p>
       <button data-go>${go}</button>
     </div>`;
@@ -295,11 +325,11 @@ export function depot(ui: HTMLElement, run: Run, title: string, paid: string, se
         return done();
       }
       if (buy) {
-        run.reputation -= WEAPONS[buy].cost;
+        run.reputation -= WEAPONS[buy].cost + markup;
         run.store.push({ id: buy, ups: [] });
         offers.splice(offers.indexOf(buy), 1);
       } else if (t.closest("[data-core]")) {
-        run.reputation -= CORE_COST;
+        run.reputation -= CORE_COST + markup;
         run.cores++;
       } else if (up) {
         const [where, i] = [up.slice(0, up.lastIndexOf(":")), Number(up.slice(up.lastIndexOf(":") + 1))];
@@ -366,6 +396,7 @@ export interface SavedRun {
   /** Its difficulty (none: a run kept before there were any, Standard). */
   difficulty?: Difficulty;
   tally?: RunTally;
+  pressures?: string[];
   name: string;
   rigs: RunRig[];
   reputation: number;

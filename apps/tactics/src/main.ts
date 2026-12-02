@@ -15,8 +15,9 @@ import { FIGHT_ROUNDS, coopCampaign, roomCode, soloCampaign, type JointOut } fro
 import { Fight, type FightOutcome, type FightSave } from "./fight";
 import "./game.css";
 import { chooseThreat, drawFront } from "./overworld";
-import { ACHIEVEMENTS, PAINTS, achievementList, announce, earn, noTally, tallyBlock, weaponOpen, type Moment } from "./achievements";
-import { DIFFICULTIES, GRADE_WORDS, depot, gradeTitle, isDifficulty, isUnlocked, type Difficulty, type DifficultySpec, playedGrade, type PlayedOutcome, type SavedFight, loadProfile, loadRun, loadouts, newRun, pickSquad, reward, saveProfile, saveRun, poolKey, type Run, type SavedRun } from "./runs";
+import { ACHIEVEMENTS, PAINTS, achievementList, announce, earn, noTally, pressuresOpen, tallyBlock, weaponOpen, type Moment } from "./achievements";
+import { isPressure, pressed, pressureCap, pressureOf, type Pressed } from "./pressures";
+import { DIFFICULTIES, GRADE_WORDS, depot, gradeTitle, isDifficulty, isUnlocked, type Difficulty, playedGrade, type PlayedOutcome, type SavedFight, loadProfile, loadRun, loadouts, newRun, pickSquad, reward, saveProfile, saveRun, poolKey, type Run, type SavedRun } from "./runs";
 import { CITIES, type Block, type City } from "./sites";
 import { resolveTileSource, resolveWorldUrl } from "../../site/src/worlds";
 
@@ -211,13 +212,15 @@ async function openCity(city: City): Promise<WorldView> {
  * over a fifth loses the block), so mistakes cost more late in a run; measured on the surveyed boards, it moves those waves and
  * not the first two, where it only made fights slower to make.
  */
-function waveSpec(wave: number, difficulty: DifficultySpec = DIFFICULTIES.standard): { invaderPool: readonly FighterKind[]; invaders?: number; target: number; greedyLoss?: readonly [number, number] } {
-  const ramp = difficulty.ramp[wave];
+function waveSpec(wave: number, p: Pressed = pressed(DIFFICULTIES.standard, [])): { invaderPool: readonly FighterKind[]; invaders?: number; target: number; greedyLoss?: readonly [number, number] } {
+  const ramp = p.level.ramp[wave];
   const loss = ramp ? { greedyLoss: ramp } : {};
-  if (wave <= 1) return { invaderPool: ["crawler", "brute", "flyer"], target: 11, ...loss };
-  if (wave === 2) return { invaderPool: ["crawler", "brute", "flyer", "mortar"], target: 12, ...loss };
-  if (wave === 3) return { invaderPool: ["crawler", "brute", "flyer", "mortar"], invaders: 3, target: 13, ...loss };
-  return { invaderPool: ["brute", "flyer", "mortar", "crawler"], invaders: 3, target: 14, ...loss };
+  // pressures (D-211): an invader more (on the generator's 2–3, three), mortars from the first wave
+  const more = (n?: number) => (p.invaders ? { invaders: (n ?? 3) + p.invaders } : n ? { invaders: n } : {});
+  if (wave <= 1) return { invaderPool: p.earlyMortars ? ["crawler", "brute", "flyer", "mortar"] : ["crawler", "brute", "flyer"], target: 11, ...more(), ...loss };
+  if (wave === 2) return { invaderPool: ["crawler", "brute", "flyer", "mortar"], target: 12, ...more(), ...loss };
+  if (wave === 3) return { invaderPool: ["crawler", "brute", "flyer", "mortar"], target: 13, ...more(3), ...loss };
+  return { invaderPool: ["brute", "flyer", "mortar", "crawler"], target: 14, ...more(3), ...loss };
 }
 
 /**
@@ -243,7 +246,7 @@ async function fightOn(
   progress: (tried: number) => void,
   wave = 1,
   rounds = ROUNDS,
-  difficulty: DifficultySpec = DIFFICULTIES.standard,
+  p: Pressed = pressed(DIFFICULTIES.standard, []),
 ): Promise<{ board: Board; puzzle: Puzzle } | null> {
   const mpc = view.world.manifest.scale.metersPerCell;
   const board = await boards.add(await boardSpec(view, block));
@@ -251,9 +254,9 @@ async function fightOn(
   const flat = arenaFromBoard(board, view.query, view.world.manifest.surfaces, { metersPerCell: mpc });
   const arena = block.floor === undefined ? flat : rooftop(flat, block.floor);
   // a player's first fight (shorter) is gentler too: two invaders, no flyers (their fires downed rigs unwarned), a lower target
-  const w = rounds < ROUNDS ? { ...waveSpec(wave, difficulty), invaderPool: ["crawler", "brute"] as FighterKind[], invaders: 2, target: 9 } : waveSpec(wave, difficulty);
+  const w = rounds < ROUNDS ? { ...waveSpec(wave, p), invaderPool: ["crawler", "brute"] as FighterKind[], invaders: 2, target: 9 } : waveSpec(wave, p);
   // a shorter fight (the first a player fights) has one arrival, after its first round
-  const puzzle = await brain.generate(arena, { seed, timeMs, attempts: 400, rounds, arrivals: rounds < ROUNDS ? [1] : ARRIVALS, squad, objectives: 2, ...w }, progress);
+  const puzzle = await brain.generate(arena, { seed, timeMs, attempts: 400, rounds, arrivals: rounds < ROUNDS ? [1] : ARRIVALS.map((n) => n + p.arrivals), squad, objectives: 2, ...w }, progress);
   if (puzzle) return { board, puzzle };
   dropBoard(boards, board);
   return null;
@@ -356,10 +359,15 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
   // a run resumed after a reload (D-188): its rigs and wallet as they were
   // the run's difficulty (a co-op room's front is the room's: Standard)
   const difficulty: Difficulty = opts.room ? "standard" : (resume?.difficulty ?? opts.difficulty ?? "standard");
-  const level = DIFFICULTIES[difficulty];
+  // its pressures (D-211): on Mastery, once open, as chosen (within the cap), or as a run kept had them
+  const chosen = (profile.pressures ?? []).filter(isPressure);
+  const pressures = resume ? (resume.pressures ?? []) : difficulty === "mastery" && pressuresOpen(profile) && pressureOf(chosen) <= pressureCap(profile.pressureHeld ?? 0) ? chosen : [];
+  const pressure = pressureOf(pressures);
+  const pr = pressed(DIFFICULTIES[difficulty], pressures);
+  const level = pr.level;
   const run: Run = resume
-    ? { squad, difficulty, tally: resume.tally ?? noTally(), rigs: resume.rigs, reputation: resume.reputation, cores: resume.cores, store: resume.store }
-    : newRun(squad, difficulty);
+    ? { squad, difficulty, pressures, tally: resume.tally ?? noTally(), rigs: resume.rigs, reputation: resume.reputation, cores: resume.cores, store: resume.store }
+    : newRun(squad, difficulty, pressures);
   /** Achievements a moment reaches (D-211), kept with the profile; said on the screen that follows. */
   const achieved = (m: Moment): string => {
     const got = earn(profile, m);
@@ -392,6 +400,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
       squad: squad.id,
       difficulty,
       tally: run.tally,
+      pressures: run.pressures,
       name: crew.name,
       rigs: run.rigs,
       reputation: run.reputation,
@@ -502,7 +511,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
     cold = false;
     // a player's first fight (nothing held yet, the first wave, alone) is a short one: two rounds to learn the rules in
     const first = !!campaign && !campaign.room && campaign.front.wave === 1 && profile.blocksHeld === 0 && profile.operationsHeld === 0;
-    return fightOn(view, boards, maker, site, loadouts(run), seed++, timeMs, progress, campaign?.front.wave ?? 2, first ? FIRST_ROUNDS : ROUNDS, level);
+    return fightOn(view, boards, maker, site, loadouts(run), seed++, timeMs, progress, campaign?.front.wave ?? 2, first ? FIRST_ROUNDS : ROUNDS, pr);
   };
   // the wave's open blocks made ahead while the squad isn't fighting (D-185): looking over the city, or at the depot
   let fighting = false;
@@ -548,7 +557,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
    */
   const toDepot = async (title: string, paid: string) => {
     const was = JSON.stringify(run.rigs);
-    await depot(ui, run, title, paid, seed++, "Back to the city", (id) => weaponOpen(profile, id));
+    await depot(ui, run, title, paid, seed++, "Back to the city", (id) => weaponOpen(profile, id), pr.markup);
     persist();
     if (JSON.stringify(run.rigs) === was) return;
     ahead?.clear();
@@ -632,7 +641,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
     run.tally = tallyBlock(run.tally, o);
     if (o.grade === "held") profile.blocksHeld++;
     saveProfile(profile);
-    const got = achieved({ at: "block", outcome: o, run: run.tally, difficulty, pressure: 0 });
+    const got = achieved({ at: "block", outcome: o, run: run.tally, difficulty, pressure });
     report?.(o, start);
     persist();
     const trust = campaign ? trustCost(o.grade) : 0;
@@ -765,7 +774,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
     // the front: a block taken on the overworld each wave, fought, reported, then the depot
     for (;;) {
       choosing = true;
-      const id = await chooseThreat(ui, cityMap, campaign, pool, difficulty === "standard" ? city.name : `${city.name} · ${level.name}`, scout);
+      const id = await chooseThreat(ui, cityMap, campaign, pool, difficulty === "standard" ? city.name : `${city.name} · ${level.name}${pressure ? ` · pressure ${pressure}` : ""}`, scout);
       choosing = false;
       cityMap.close();
       if (id === null) break;
@@ -847,7 +856,13 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
   const f = campaign?.front;
   if (f?.over === "held") profile.operationsHeld++;
   saveProfile(profile);
-  const got = f ? achieved({ at: "run", held: f.over === "held", run: run.tally, difficulty, pressure: 0 }) : "";
+  const got = f ? achieved({ at: "run", held: f.over === "held", run: run.tally, difficulty, pressure }) : "";
+  // a city held under more pressure than before raises the cap (D-211)
+  const raised = f?.over === "held" && pressure > (profile.pressureHeld ?? 0);
+  if (raised) {
+    profile.pressureHeld = pressure;
+    saveProfile(profile);
+  }
   const lost = played.reduce((n, p) => n + (p.outcome?.lost ?? 0), 0);
   const overrun = f ? f.districts.filter((_, j) => f.pressure[j] === OVERRUN) : [];
   await screen(
@@ -858,6 +873,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
      <ul class="summary">${played.map((p) => `<li>${placeOf(p)}: ${!p.outcome ? "no fight" : `${GRADE_WORDS[playedGrade(p.outcome)]}${lostWords(playedGrade(p.outcome), p.outcome.lost)}`}</li>`).join("")}</ul>
      <p>${Math.round(lost)} people lost in your fights. The ${squad.name} ends the run with ★ ${run.reputation} and ◆ ${run.cores} unspent.</p>
      ${got}
+     ${raised ? `<p class="unlock">Held under pressure ${pressure}: runs may now take up to <b>${pressureCap(pressure)}</b>.</p>` : ""}
      <button data-go="cities">Another city</button>`,
   );
   location.search = "";
