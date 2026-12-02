@@ -4,6 +4,7 @@ import { carParams } from "../src/car";
 import { CarController } from "../src/carController";
 import { Bob, Follow } from "../src/follow";
 import { geoToPose, levelLabel, levelUrl, poseToGeo, startFor } from "../src/levels";
+import { resolveWorldUrl } from "../../site/src/worlds";
 import { distanceKm, landmarkName, landmarkPlaces, nearestPlace } from "../src/places";
 import { PlaneController } from "../src/planeController";
 import { PLANE, TAKEOFF, pace } from "../src/tuning";
@@ -197,6 +198,7 @@ describe("moving between levels", () => {
   it("finds a level's package beside this one", () => {
     expect(levelUrl("/southwest/", manifest, "fly")).toBe("/southwest-fly/");
     expect(levelUrl("/worlds/southwest", manifest, "fly")).toBe("/worlds/southwest-fly/");
+    expect(levelUrl(resolveWorldUrl("/southwest/", { remote: true }), manifest, "fly")).toBe(resolveWorldUrl("/southwest-fly/", { remote: true }));
     expect(levelUrl("/southwest/", manifest, "walk")).toBeNull();
     expect(levelLabel(manifest)).toBe("Driving");
   });

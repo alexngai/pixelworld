@@ -110,6 +110,8 @@ export function attachDogfight(
     chunkBudgetMB?: number;
     /** The directory holding the world packages, read from disk (D-123); without it, over HTTP from the server itself. */
     worlds?: string;
+    /** Resolve a world path (e.g. `"/southwest-fly/"`) to an external URL such as R2. */
+    worldUrl?: (world: string) => string;
   } & Pick<RelayOptions, "version" | "sameOrigin"> = {},
 ): Relay {
   let opened: Promise<DogfightWorld> | null = null;
@@ -117,7 +119,8 @@ export function attachDogfight(
     if (!opened) {
       const { port } = server.address() as AddressInfo;
       const disk = opts.worlds ? fileFetch(opts.worlds) : undefined;
-      opened = openDogfightWorld(`http://${disk ? "worlds" : `localhost:${port}`}${DOGFIGHT_WORLD}`, { chunkBudgetMB: opts.chunkBudgetMB, fetch: disk });
+      const url = disk ? `http://worlds${DOGFIGHT_WORLD}` : (opts.worldUrl?.(DOGFIGHT_WORLD) ?? `http://localhost:${port}${DOGFIGHT_WORLD}`);
+      opened = openDogfightWorld(url, { chunkBudgetMB: opts.chunkBudgetMB, fetch: disk });
       opened.catch((e: unknown) => {
         console.error("dogfight: the world didn't open:", e);
         opened = null;

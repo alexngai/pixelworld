@@ -22,13 +22,14 @@ __pycache__/
 
 .DS_Store
 
-# Scratch world packages for trying pipeline parameters
-fixtures/_try/
-fixtures/_variants/
+# Local Cloudflare R2 publish credentials (never committed)
+.env.r2
 
-# Start tiles (tools/prebake.mjs): stale after any change to the bake code, plugins,
-# style or package, so built where they are served rather than committed
-fixtures/*/start-tiles.bin
+# World packages live on Cloudflare R2 (worlds.pixelworld.site), pinned by
+# worlds.lock.json. Run `pnpm fixtures:sync` to populate fixtures/ locally.
+fixtures/*
+!fixtures/README.md
+!fixtures/LICENSE.md
 
 # Agent worktrees (local, never committed)
 .claude/worktrees/

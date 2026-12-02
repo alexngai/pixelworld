@@ -1,0 +1,155 @@
+name: Publish World
+
+# Rebuild one world package from its YAML spec, upload it to Cloudflare R2
+# (worlds.pixelworld.site), and open a PR updating worlds.lock.json so CI checks
+# tests and goldens before the new build goes live.
+#
+# Requires repository secrets:
+#   R2_ACCESS_KEY_ID      Account API token (Object Read & Write on pixelworld-worlds)
+#   R2_SECRET_ACCESS_KEY
+#
+# Run from GitHub Actions UI or CLI:
+#   gh workflow run publish-world.yml -f spec=worlds/sf/walk.yaml
+
+on:
+  workflow_dispatch:
+    inputs:
+      spec:
+        description: Region spec path (e.g. worlds/sf/walk.yaml)
+        required: true
+        type: string
+      allow_problems:
+        description: Publish even if the road report exits 1 (minor OSM issues)
+        required: false
+        default: true
+        type: boolean
+      open_pr:
+        description: Open a pull request updating worlds.lock.json
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: publish-world-${{ inputs.spec }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Build & publish ${{ inputs.spec }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - uses: astral-sh/setup-uv@v6
+      - name: Install pipeline dependencies
+        working-directory: pipeline
+        run: uv sync
+
+      - name: Resolve world ID from spec
+        id: spec
+        working-directory: pipeline
+        env:
+          SPEC: ${{ inputs.spec }}
+        run: |
+          test -f "../$SPEC" || { echo "::error::Spec not found: $SPEC"; exit 1; }
+          WORLD_ID=$(uv run python -c "import os; from pathlib import Path; from pixelworld_pipeline.region import Region; print(Region.load(Path('..') / os.environ['SPEC']).id)")
+          echo "world_id=$WORLD_ID" >> "$GITHUB_OUTPUT"
+          echo "Resolved $SPEC -> $WORLD_ID"
+
+      - name: Cache pipeline downloads
+        uses: actions/cache@v4
+        with:
+          path: pipeline/.cache
+          key: pipeline-cache-${{ steps.spec.outputs.world_id }}-${{ hashFiles(inputs.spec) }}
+          restore-keys: |
+            pipeline-cache-${{ steps.spec.outputs.world_id }}-
+            pipeline-cache-
+
+      - name: Build world package
+        id: build
+        working-directory: pipeline
+        env:
+          SPEC: ${{ inputs.spec }}
+          ALLOW_PROBLEMS: ${{ inputs.allow_problems }}
+        run: |
+          set +e
+          uv run pixelworld build "../$SPEC"
+          rc=$?
+          set -e
+          echo "exit_code=$rc" >> "$GITHUB_OUTPUT"
+          if [ "$rc" -eq 0 ]; then
+            exit 0
+          elif [ "$rc" -eq 1 ] && [ "$ALLOW_PROBLEMS" = "true" ]; then
+            echo "::warning::pixelworld build exited 1 (road report found problems); continuing because allow_problems=true"
+            exit 0
+          else
+            echo "::error::pixelworld build failed with exit code $rc"
+            exit "$rc"
+          fi
+
+      - name: Publish world to Cloudflare R2
+        id: publish
+        env:
+          WORLD_ID: ${{ steps.spec.outputs.world_id }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          pnpm fixtures:publish "$WORLD_ID"
+          HASH=$(node -e "const l=JSON.parse(require('fs').readFileSync('worlds.lock.json','utf8')); console.log(l.worlds[process.env.WORLD_ID].hash)")
+          ORIGIN=$(node -e "const l=JSON.parse(require('fs').readFileSync('worlds.lock.json','utf8')); console.log(l.origin)")
+          echo "hash=$HASH" >> "$GITHUB_OUTPUT"
+          echo "url=$ORIGIN/$WORLD_ID/$HASH/" >> "$GITHUB_OUTPUT"
+
+      - name: Check if worlds.lock.json changed
+        id: diff
+        run: |
+          if git diff --quiet worlds.lock.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No changes to worlds.lock.json (already at ${{ steps.publish.outputs.hash }})."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git diff worlds.lock.json
+          fi
+
+      - name: Open PR updating worlds.lock.json
+        if: ${{ inputs.open_pr && steps.diff.outputs.changed == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORLD_ID: ${{ steps.spec.outputs.world_id }}
+          HASH: ${{ steps.publish.outputs.hash }}
+          WORLD_URL: ${{ steps.publish.outputs.url }}
+          SPEC: ${{ inputs.spec }}
+          BUILD_RC: ${{ steps.build.outputs.exit_code }}
+        run: |
+          BRANCH="worlds/publish-${WORLD_ID}-${HASH}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add worlds.lock.json
+          git commit -m "worlds: publish ${WORLD_ID}@${HASH}"
+          git push -u origin "$BRANCH"
+          gh pr create \
+            --title "worlds: publish ${WORLD_ID}@${HASH}" \
+            --body "$(cat <<EOF
+          Rebuilt \`${WORLD_ID}\` from \`${SPEC}\` and uploaded to Cloudflare R2.
+
+          - **World:** \`${WORLD_ID}\`
+          - **Hash:** \`${HASH}\`
+          - **R2 URL:** ${WORLD_URL}manifest.json
+          - **Build exit code:** \`${BUILD_RC}\`
+
+          Merging updates \`worlds.lock.json\` so CI, \`pixelworld.site\`, and \`play.pixelworld.site\` switch to this immutable build.
+          EOF
+          )"

@@ -103,6 +103,7 @@ jobs:
           for d in start-tiles/start-tiles-*/; do
             [ -f "$d/start-tiles.bin" ] || continue
             world=$(basename "$d"); world=${world#start-tiles-}
+            mkdir -p "_site/$world"
             cp "$d/start-tiles.bin" "_site/$world/"
           done
           ls -l _site/*/start-tiles.bin || echo "::warning::no start tiles: every first view bakes in the browser"

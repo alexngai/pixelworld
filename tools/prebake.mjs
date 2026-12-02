@@ -27,7 +27,7 @@
  *   node tools/prebake.mjs --world sf-walk --url http://localhost:4190/view
  */
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
@@ -117,7 +117,12 @@ async function main() {
   const opt = args(process.argv.slice(2));
   const sizes = opt.sizes.split(",").map((s) => s.split("x").map(Number));
   const out = join(REPO, "fixtures", opt.world, "start-tiles.bin");
-  if (!existsSync(join(REPO, "fixtures", opt.world, "manifest.json"))) throw new Error(`no world package fixtures/${opt.world}`);
+  const localManifest = join(REPO, "fixtures", opt.world, "manifest.json");
+  const lockPath = join(REPO, "worlds.lock.json");
+  const lock = existsSync(lockPath) ? JSON.parse(readFileSync(lockPath, "utf8")) : null;
+  if (!existsSync(localManifest) && !lock?.worlds?.[opt.world]) {
+    throw new Error(`no world package fixtures/${opt.world} and not in worlds.lock.json`);
+  }
   const server = await devServer(opt.url);
   // the platform's GPU (headless Chromium would use SwiftShader, many times slower at baking)
   // elsewhere SwiftShader, as the e2e tests and the other tools run on CI's runners (no GPU)
@@ -146,7 +151,7 @@ async function main() {
     if (opt.check) return;
     const seconds = ((Date.now() - t0) / 1000).toFixed(1);
     if (stats.modelsFailed) throw new Error(`${stats.modelsFailed} models failed to generate: not packing tiles with missing-model markers`);
-    const id = JSON.parse(readFileSync(join(REPO, "fixtures", opt.world, "manifest.json"), "utf8")).id;
+    const id = existsSync(localManifest) ? JSON.parse(readFileSync(localManifest, "utf8")).id : opt.world;
     const tiles = await page.evaluate(async (prefix) => {
       const db = await new Promise((res, rej) => {
         const r = indexedDB.open("pixelworld-tiles", 1);
@@ -173,6 +178,7 @@ async function main() {
     }, `${id}|`);
     if (!tiles.length) throw new Error("no tiles in the tile cache: nothing to pack");
     const pack = encodePack(tiles.sort((a, b) => (a.key < b.key ? -1 : 1)).map((t) => ({ ...t, pixels: Buffer.from(t.pixels, "base64") })));
+    mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, pack);
     console.log(`${opt.world}: ${tiles.length} tiles baked in ${seconds} s, ${(pack.length / 2 ** 20).toFixed(2)} MB → fixtures/${opt.world}/start-tiles.bin`);
   } finally {
