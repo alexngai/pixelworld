@@ -70,6 +70,8 @@ export interface Fighter {
   flying?: boolean;
   /** Leaps from a roof across a street one cell wide to a roof about as high (two moves, D-157). */
   leaps?: boolean;
+  /** A boss (D-211): a city's finale's invader, too heavy to lift, and not drowned or hurt by a fall (it can be pushed). */
+  boss?: boolean;
   /** Its weapons; an invader aims its first. */
   weapons: Weapon[];
 }

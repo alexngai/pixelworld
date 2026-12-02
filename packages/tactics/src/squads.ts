@@ -60,8 +60,6 @@ export interface Squad {
   name: string;
   about: string;
   rigs: readonly SquadRig[];
-  /** What unlocks it: blocks held over every run, or cities held to their last wave. None: open from the start. */
-  unlock?: { blocksHeld?: number; operationsHeld?: number };
 }
 
 export const SQUADS: readonly Squad[] = [
@@ -84,8 +82,6 @@ export const SQUADS: readonly Squad[] = [
       { kind: "ladder", slots: ["deluge", null] },
       { kind: "dozer", slots: ["blade", null] },
     ],
-    // a run's worth of blocks: the first run, held well, or most of two
-    unlock: { blocksHeld: 4 },
   },
   {
     id: "heavy",
@@ -96,8 +92,6 @@ export const SQUADS: readonly Squad[] = [
       { kind: "crane", slots: ["wreckingBall", "hoist"] },
       { kind: "dozer", slots: ["blade", null] },
     ],
-    // a second city held: one run doesn't open every squad
-    unlock: { operationsHeld: 2 },
   },
 ];
 

@@ -14,3 +14,4 @@ export * from "./front";
 export * from "./replay";
 export * from "./joint";
 export * from "./objectives";
+export * from "./feats";

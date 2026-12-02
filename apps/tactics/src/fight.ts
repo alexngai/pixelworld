@@ -27,6 +27,9 @@ import {
   atStake,
   gradeOf,
   MINOR_LOST,
+  noFeats,
+  tallyFeats,
+  type Feats,
   planInvaders,
   rampsFor,
   resolveInvaders,
@@ -115,6 +118,8 @@ export interface FightSetup {
   hints: number;
   /** The share of the people at stake the block may lose and still be held (`gradeOf`, the run's difficulty). */
   minorLost?: number;
+  /** The rigs' paint (D-211): their bodies in this colour role, not yellow. */
+  paint?: keyof ReturnType<typeof rampsFor>;
 }
 
 export interface FightOutcome {
@@ -130,6 +135,12 @@ export interface FightOutcome {
   squadDown: boolean;
   /** The squad's rigs down at the end: what costs a block a clean hold though nobody's lost. */
   rigsDown: number;
+  /** Which (their places in the roster: the squad's first, in the run's order): their pilots are lost with them (D-211). */
+  rigsLost: number[];
+  /** What its turns did that achievements count (D-211); none for a fight a reload replayed. */
+  feats: Feats;
+  /** Every invader that landed down at the end. */
+  routed: boolean;
   roundsHeld: number;
   rounds: number;
   invadersDown: number;
@@ -236,6 +247,7 @@ export class Fight {
   private readonly rounds: number;
   private readonly title: string;
   private readonly ramps: ReturnType<typeof rampsFor>;
+  private readonly rigRamps: ReturnType<typeof rampsFor>;
   private c: Combat;
   private readonly start: Combat;
   private turnStart: Combat;
@@ -253,6 +265,8 @@ export class Fight {
   private resets: number;
   private hints: number;
   private readonly minorLost: number;
+  /** What the fight's turns did that achievements count (D-211). */
+  private readonly feats: Feats = noFeats();
   private outlook: Outlook | "checking" = "checking";
   private outlookToken = 0;
   private assist = true;
@@ -352,6 +366,8 @@ export class Fight {
     this.hints = s.hints;
     this.minorLost = s.minorLost ?? MINOR_LOST;
     this.ramps = rampsFor(s.view.world.palette.rampIds);
+    // the squad's rigs in their paint: their yellow in another of the city's colours
+    this.rigRamps = s.paint ? { ...this.ramps, yellow: this.ramps[s.paint] } : this.ramps;
     this.save = s.save ?? null;
     this.c = cloneCombat(s.puzzle.combat);
     this.start = cloneCombat(this.c);
@@ -445,7 +461,7 @@ export class Fight {
     const rs = this.view.world.renderScale;
     const px = (TacticalMap.SMALL * (window.devicePixelRatio || 1)) / (this.board.cell * rs);
     for (const kind of Object.keys(FIGHTERS) as (keyof typeof FIGHTERS)[]) {
-      const model = entityModel(kind, this.ramps, { scale: this.board.cell, renderScale: rs });
+      const model = entityModel(kind, FIGHTERS[kind].team === SQUAD ? this.rigRamps : this.ramps, { scale: this.board.cell, renderScale: rs });
       if (!("boxes" in model)) continue;
       void this.view.bakeSpriteTopDown(model.boxes, { px, sun: TOP_SUN }).then((img) => {
         if (img && this.phase !== "over") this.map.setUnitArt(kind, img.rgba, img.width, img.height, img.left, img.top);
@@ -766,7 +782,7 @@ export class Fight {
     const k = this.c.pos[u]!;
     const p = this.centre(k);
     this.entities[u] = this.view.entities.add({
-      model: entityModel(this.c.roster[u]!, this.ramps, { scale: this.board.cell, renderScale: this.view.world.renderScale }),
+      model: entityModel(this.c.roster[u]!, teamOf(this.c, u) === SQUAD ? this.rigRamps : this.ramps, { scale: this.board.cell, renderScale: this.view.world.renderScale }),
       x: p.x,
       y: p.y,
       h: h ?? standAt(this.c, k),
@@ -2082,6 +2098,7 @@ export class Fight {
     this.turns[this.turns.length - 1]!.push(a);
     this.joint?.act(a);
     if (s) strike(this.c, u, s, log);
+    tallyFeats(this.feats, this.c, log, false);
     this.acted.add(u);
     this.selected = -1;
     this.preview = null;
@@ -2297,6 +2314,7 @@ export class Fight {
     const log: CombatEvent[] = [];
     if (a.dest !== this.c.pos[a.unit]) moveUnit(this.c, a.unit, a.dest, log);
     if (a.strike) strike(this.c, a.unit, a.strike, log);
+    tallyFeats(this.feats, this.c, log, false);
     this.acted.add(a.unit);
     this.turns[this.turns.length - 1]!.push(a);
     void this.steps(this.animate(log)).then(() => {
@@ -2334,6 +2352,7 @@ export class Fight {
       await this.steps([{ ms: 380 }]);
       const log: CombatEvent[] = [];
       strike(this.c, u, aimOf(this.c, u), log);
+      tallyFeats(this.feats, this.c, log, true);
       await this.steps([...this.animate(log), { ms: 250 }]);
       this.striking = -1;
       this.struck.add(u);
@@ -2342,6 +2361,7 @@ export class Fight {
     }
     const log: CombatEvent[] = [];
     endRound(this.c, log);
+    tallyFeats(this.feats, this.c, log, false);
     await this.steps(this.animate(log));
     this.sync();
     // a round held: nobody lost from the turn's start, the squad's own blows counted too (as the room's replay counts it, D-186)
@@ -2382,6 +2402,9 @@ export class Fight {
       held,
       grade: gradeOf({ held, squadDown: !squad, lost: o.lost, rigsDown: o.rigsDown }, people, this.minorLost),
       rigsDown: o.rigsDown,
+      rigsLost: this.c.roster.flatMap((_, u) => (teamOf(this.c, u) === SQUAD && this.start.hp[u]! > 0 && this.c.hp[u]! <= 0 ? [u] : [])),
+      feats: { ...this.feats },
+      routed: !this.c.roster.some((_, u) => teamOf(this.c, u) === INVADERS && this.c.hp[u]! > 0),
       bonuses: (this.puzzle.objectives ?? []).map((ob) => ({ text: objectiveText(ob, this.start), met: objectiveMet(ob, this.start, this.c) })),
       lost: o.lost,
       atStake: people,

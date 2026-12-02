@@ -6,7 +6,7 @@ import { cityPlugin as sanFrancisco } from "@pixelworlds/city-sf";
 import { cityPlugin as tokyo } from "@pixelworlds/city-tokyo";
 import { STEEP_PROJECTION, cameraController, createWorldView, yawProjection, type WorldView } from "@pixelworlds/engine";
 import { Boards, boardBounds, dominantAngle, toWorld, type Board, type BoardSpec } from "@pixelworlds/engine/boards";
-import { FIGHTERS, FightRun, OVERRUN, SQUAD, type Grade, SQUADS, arenaFromBoard, atStake, fallen, objectiveMet, objectiveText, trustCost, cloneCombat, rooftop, teamOf, toWire, fromWire, type Combat, type FighterKind, type Loadout, type Puzzle, type Squad, type Threat } from "@pixelworlds/tactics";
+import { FIGHTERS, FightRun, OVERRUN, SQUAD, noFeats, type Grade, SQUADS, arenaFromBoard, atStake, fallen, objectiveMet, objectiveText, trustCost, cloneCombat, rooftop, teamOf, toWire, fromWire, type Combat, type FighterKind, type Loadout, type Puzzle, type Squad, type Threat } from "@pixelworlds/tactics";
 import { Brain } from "./brain";
 import { loadRoutes } from "@pixelworlds/sim";
 import { Ahead } from "./ahead";
@@ -15,6 +15,7 @@ import { FIGHT_ROUNDS, coopCampaign, roomCode, soloCampaign, type JointOut } fro
 import { Fight, type FightOutcome, type FightSave } from "./fight";
 import "./game.css";
 import { chooseThreat, drawFront } from "./overworld";
+import { ACHIEVEMENTS, PAINTS, achievementList, announce, earn, noTally, tallyBlock, weaponOpen, type Moment } from "./achievements";
 import { DIFFICULTIES, GRADE_WORDS, depot, gradeTitle, isDifficulty, isUnlocked, type Difficulty, type DifficultySpec, playedGrade, type PlayedOutcome, type SavedFight, loadProfile, loadRun, loadouts, newRun, pickSquad, reward, saveProfile, saveRun, poolKey, type Run, type SavedRun } from "./runs";
 import { CITIES, type Block, type City } from "./sites";
 import { resolveTileSource, resolveWorldUrl } from "../../site/src/worlds";
@@ -160,10 +161,17 @@ async function title(pools: Record<string, Block[]>, kept: SavedRun | null, skip
         `<h1>Hold the Block</h1>
          <p>Invaders are landing in the cities. Your squad of three rigs holds one block at a time while the front spreads through the city's districts; between blocks, the depot arms it with what the blocks held have earned. Defend a city alone, or with other squads.</p>
          <p>Every invader shows where it will strike before you move. Push them, drown them, drop them off roofs, bring towers down on them: whatever keeps the people in the buildings alive.</p>
-         <button data-go="start">Start</button>${keptCity ? `<button data-go="continue">Continue in ${keptCity.name}: wave ${kept!.front?.wave ?? 1} of ${kept!.front?.waves ?? 4}</button>` : ""}`,
+         <button data-go="start">Start</button>${keptCity ? `<button data-go="continue">Continue in ${keptCity.name}: wave ${kept!.front?.wave ?? 1} of ${kept!.front?.waves ?? 4}</button>` : ""}<button data-go="achievements">Achievements</button>`,
         "title",
       );
       if (go0 === "continue" && keptCity) return { city: keptCity, resume: kept };
+      // the achievements (D-211): each earned or not, and what it unlocks
+      if (go0 === "achievements") {
+        const p = loadProfile();
+        const got = Object.keys(p.achievements ?? {}).length;
+        await screen(`<h2>Achievements</h2><p class="dim">${got} of ${ACHIEVEMENTS.length} earned. Each unlocks what it names.</p>${achievementList(p)}<button data-go="back">Back</button>`, "wide");
+        continue;
+      }
     }
     const go = await screen(
       `<h2>Choose a city</h2>
@@ -310,6 +318,9 @@ function pickUp(k: SavedFight, minor: number): { puzzle: Fightable; resume: { ru
         bonuses: (puzzle.objectives ?? []).map((ob) => ({ text: objectiveText(ob, start), met: objectiveMet(ob, start, c) })),
         atStake: atStake(start),
         invadersDown: c.roster.filter((_, u) => teamOf(c, u) !== SQUAD && c.hp[u]! <= 0).length,
+        rigsLost: c.roster.flatMap((_, u) => (teamOf(c, u) === SQUAD && start.hp[u]! > 0 && c.hp[u]! <= 0 ? [u] : [])),
+        feats: noFeats(),
+        routed: !c.roster.some((_, u) => teamOf(c, u) !== SQUAD && c.hp[u]! > 0),
         razed: fallen(start, c).flatMap((s) => (c.arena.structures[s]!.object >= 0 ? [c.arena.structures[s]!.object] : [])),
         turns: k.turns,
       };
@@ -339,8 +350,6 @@ function armedNow<P extends Fightable>(p: P, run: Run): P {
  */
 async function operation(city: City, squad: Squad, cityPool: readonly Block[], opts: { board?: Block; room?: string; name?: string; resume?: SavedRun; difficulty?: Difficulty }): Promise<void> {
   const profile = loadProfile();
-  // the squads open before this run: blocks held during it unlock some as it goes, announced at its end
-  const before = SQUADS.filter((s) => isUnlocked(profile, s));
   const resume = opts.resume;
   if (!resume) profile.runs++;
   saveProfile(profile);
@@ -348,7 +357,15 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
   // the run's difficulty (a co-op room's front is the room's: Standard)
   const difficulty: Difficulty = opts.room ? "standard" : (resume?.difficulty ?? opts.difficulty ?? "standard");
   const level = DIFFICULTIES[difficulty];
-  const run: Run = resume ? { squad, difficulty, rigs: resume.rigs, reputation: resume.reputation, cores: resume.cores, store: resume.store } : newRun(squad, difficulty);
+  const run: Run = resume
+    ? { squad, difficulty, tally: resume.tally ?? noTally(), rigs: resume.rigs, reputation: resume.reputation, cores: resume.cores, store: resume.store }
+    : newRun(squad, difficulty);
+  /** Achievements a moment reaches (D-211), kept with the profile; said on the screen that follows. */
+  const achieved = (m: Moment): string => {
+    const got = earn(profile, m);
+    if (got.length) saveProfile(profile);
+    return announce(got);
+  };
   // a board's link may name its seed (D-203): the same fight again, where the search finds it in time
   let seed = Number(params.get("seed")) >>> 0 || (Math.random() * 2 ** 31) >>> 0;
   const crew = { name: opts.name ?? "You", squad: squad.name };
@@ -374,6 +391,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
       room: campaign.room,
       squad: squad.id,
       difficulty,
+      tally: run.tally,
       name: crew.name,
       rigs: run.rigs,
       reputation: run.reputation,
@@ -530,7 +548,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
    */
   const toDepot = async (title: string, paid: string) => {
     const was = JSON.stringify(run.rigs);
-    await depot(ui, run, title, paid, seed++, "Back to the city");
+    await depot(ui, run, title, paid, seed++, "Back to the city", (id) => weaponOpen(profile, id));
     persist();
     if (JSON.stringify(run.rigs) === was) return;
     ahead?.clear();
@@ -586,6 +604,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
       resets: level.resets,
       hints: level.hints,
       minorLost: level.minorLost,
+      ...(profile.paint && profile.paint !== "works" ? { paint: PAINTS[profile.paint].role } : {}),
       ...(opt.resume ? { resume: opt.resume } : {}),
       ...(keep ? { save } : {}),
     });
@@ -610,9 +629,10 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
     played.push({ site, outcome: o, ...(where ? { where } : {}) });
     run.reputation += pay.reputation;
     run.cores += pay.cores;
-    // a squad unlocks on blocks held clean (or nearly), not held with losses
+    run.tally = tallyBlock(run.tally, o);
     if (o.grade === "held") profile.blocksHeld++;
     saveProfile(profile);
+    const got = achieved({ at: "block", outcome: o, run: run.tally, difficulty, pressure: 0 });
     report?.(o, start);
     persist();
     const trust = campaign ? trustCost(o.grade) : 0;
@@ -621,6 +641,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
        <p>${site.name}: ${resultLine(o)}${o.razed.length ? ` · ${o.razed.length} building${o.razed.length === 1 ? "" : "s"} down` : ""}</p>
        ${bonusLine(o)}
        <p class="wallet">${payLine(pay)}${trust ? ` It costs the city <b>${trust}</b> trust.` : ""}</p>
+       ${got}
        <button data-go="next">${campaign ? "Back to the city" : "End the operation"}</button>`,
       gradeClass(o),
     );
@@ -826,7 +847,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
   const f = campaign?.front;
   if (f?.over === "held") profile.operationsHeld++;
   saveProfile(profile);
-  const fresh = SQUADS.filter((s) => isUnlocked(profile, s) && !before.includes(s));
+  const got = f ? achieved({ at: "run", held: f.over === "held", run: run.tally, difficulty, pressure: 0 }) : "";
   const lost = played.reduce((n, p) => n + (p.outcome?.lost ?? 0), 0);
   const overrun = f ? f.districts.filter((_, j) => f.pressure[j] === OVERRUN) : [];
   await screen(
@@ -836,7 +857,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
      <h3>Your squad's blocks</h3>
      <ul class="summary">${played.map((p) => `<li>${placeOf(p)}: ${!p.outcome ? "no fight" : `${GRADE_WORDS[playedGrade(p.outcome)]}${lostWords(playedGrade(p.outcome), p.outcome.lost)}`}</li>`).join("")}</ul>
      <p>${Math.round(lost)} people lost in your fights. The ${squad.name} ends the run with ★ ${run.reputation} and ◆ ${run.cores} unspent.</p>
-     ${fresh.map((s) => `<p class="unlock">New squad unlocked: <b>${s.name}</b>. ${s.about}</p>`).join("")}
+     ${got}
      <button data-go="cities">Another city</button>`,
   );
   location.search = "";

@@ -1,5 +1,6 @@
 import { BONUS_REPUTATION, FIGHTERS, MINOR_LOST, SQUADS, WEAPONS, WEAPON_IDS, armed, loadoutOf, type Armed, type FighterKind, type Loadout, type Squad, type WeaponId } from "@pixelworlds/tactics";
 import type { Action, Front, Grade } from "@pixelworlds/tactics";
+import { PAINTS, difficultyOpen, isPaint, noTally, paintsOpen, squadOpen, unlockedBy, type PaintId, type RunTally } from "./achievements";
 import { weaponShort, weaponWhat } from "./fight";
 import type { Block } from "./sites";
 
@@ -19,6 +20,10 @@ export interface Profile {
   runs: number;
   /** The difficulty last chosen, chosen again by default. */
   difficulty?: Difficulty;
+  /** Achievements earned (D-211), by id: when. */
+  achievements?: Record<string, number>;
+  /** The rigs' paint last chosen. */
+  paint?: PaintId;
 }
 
 /**
@@ -66,16 +71,14 @@ export function saveProfile(p: Profile): void {
   }
 }
 
-export const isUnlocked = (p: Profile, s: Squad) => !s.unlock || (p.blocksHeld >= (s.unlock.blocksHeld ?? 0) && p.operationsHeld >= (s.unlock.operationsHeld ?? 0));
+/** A squad open to the profile (D-211): from the start, or once the achievement that unlocks it is earned. */
+export const isUnlocked = (p: Profile, s: Squad) => squadOpen(p, s.id);
 
-const unlockText = (s: Squad) =>
-  s.unlock?.operationsHeld
-    ? s.unlock.operationsHeld === 1
-      ? `Hold a city to its last wave to unlock.`
-      : `Hold ${s.unlock.operationsHeld} cities to their last wave to unlock.`
-    : s.unlock?.blocksHeld
-      ? `Hold ${s.unlock.blocksHeld} blocks without losses to unlock.`
-      : "";
+/** What unlocks a squad, said: the achievement. */
+const unlockText = (s: Squad) => {
+  const a = unlockedBy((r) => "squad" in r && r.squad === s.id);
+  return a ? `Earn “${a.name}” to unlock: ${a.about[0]!.toLowerCase()}${a.about.slice(1)}` : "";
+};
 
 export interface RunRig {
   kind: FighterKind;
@@ -85,6 +88,8 @@ export interface RunRig {
 export interface Run {
   squad: Squad;
   difficulty: Difficulty;
+  /** What its blocks have done so far, for achievements (D-211). */
+  tally: RunTally;
   rigs: RunRig[];
   reputation: number;
   cores: number;
@@ -97,7 +102,7 @@ export const CORE_COST = 3;
 
 export function newRun(squad: Squad, difficulty: Difficulty = "standard"): Run {
   const arm = (id: WeaponId | null): Armed | null => (id ? { id, ups: [] } : null);
-  return { squad, difficulty, rigs: squad.rigs.map((r) => ({ kind: r.kind, slots: [arm(r.slots[0]), arm(r.slots[1])] })), reputation: 1, cores: 1, store: [] };
+  return { squad, difficulty, tally: noTally(), rigs: squad.rigs.map((r) => ({ kind: r.kind, slots: [arm(r.slots[0]), arm(r.slots[1])] })), reputation: 1, cores: 1, store: [] };
 }
 
 /** The squad as the rules take it, a weapon's powered upgrades marked on its name (◆ each). */
@@ -139,6 +144,12 @@ export const gradeTitle = (o: { grade: Grade; squadDown: boolean }, what = "Bloc
 
 /** Pick a squad among those unlocked; the locked ones shown with what unlocks them. Resolves null if Back is clicked. */
 export function pickSquad(ui: HTMLElement, profile: Profile, back = false, solo = true): Promise<Squad | null> {
+  if (profile.difficulty && !difficultyOpen(profile, profile.difficulty)) profile.difficulty = "standard";
+  const lockedWhy = (d: Difficulty) => {
+    const a = unlockedBy((r) => "difficulty" in r && r.difficulty === d);
+    return a ? `Earn “${a.name}” to unlock: ${a.about[0]!.toLowerCase()}${a.about.slice(1)}` : "";
+  };
+  const paints = paintsOpen(profile);
   const el = document.createElement("div");
   el.className = "screen";
   const rig = (r: Squad["rigs"][number]) =>
@@ -158,9 +169,13 @@ export function pickSquad(ui: HTMLElement, profile: Profile, back = false, solo 
     }).join("")}</div>
     ${
       solo
-        ? `<div class="difficulty">${DIFFICULTY_IDS.map((id) => `<button data-difficulty="${id}" class="${(profile.difficulty ?? "standard") === id ? "on" : ""}" title="${DIFFICULTIES[id].about}"><b>${DIFFICULTIES[id].name}</b><small>${DIFFICULTIES[id].about}</small></button>`).join("")}</div>`
+        ? `<div class="difficulty">${DIFFICULTY_IDS.map((id) => {
+            const open = difficultyOpen(profile, id);
+            return `<button data-difficulty="${id}" class="${(profile.difficulty ?? "standard") === id ? "on" : ""}" ${open ? "" : "disabled"} title="${DIFFICULTIES[id].about}"><b>${DIFFICULTIES[id].name}</b><small>${open ? DIFFICULTIES[id].about : lockedWhy(id)}</small></button>`;
+          }).join("")}</div>`
         : ""
     }
+    ${paints.length > 1 ? `<div class="paints">Paint: ${paints.map((id) => `<button data-paint="${id}" class="${(profile.paint ?? "works") === id ? "on" : ""}">${PAINTS[id].name}</button>`).join("")}</div>` : ""}
     <div class="squad-foot">
       <div>
         <p class="dim">■ damage · ↦ reach (cells, line, or charge) · lift ⤴ hoist · hover any weapon for full details</p>
@@ -173,8 +188,15 @@ export function pickSquad(ui: HTMLElement, profile: Profile, back = false, solo 
   return new Promise((done) =>
     el.addEventListener("click", (e) => {
       const t = e.target as HTMLElement;
+      const paint = t.closest<HTMLElement>("[data-paint]")?.dataset.paint;
+      if (isPaint(paint)) {
+        profile.paint = paint;
+        saveProfile(profile);
+        for (const b of el.querySelectorAll<HTMLElement>("[data-paint]")) b.classList.toggle("on", b.dataset.paint === paint);
+        return;
+      }
       const d = t.closest<HTMLElement>("[data-difficulty]")?.dataset.difficulty;
-      if (isDifficulty(d)) {
+      if (isDifficulty(d) && difficultyOpen(profile, d)) {
         profile.difficulty = d;
         saveProfile(profile);
         for (const b of el.querySelectorAll<HTMLElement>("[data-difficulty]")) b.classList.toggle("on", b.dataset.difficulty === d);
@@ -198,11 +220,12 @@ export function pickSquad(ui: HTMLElement, profile: Profile, back = false, solo 
  * the store or a slot) goes, swapping with what's there; and each weapon's
  * upgrades, a core each. Resolves when the squad moves on.
  */
-export function depot(ui: HTMLElement, run: Run, title: string, paid: string, seed: number, go = "On to the next block"): Promise<void> {
+export function depot(ui: HTMLElement, run: Run, title: string, paid: string, seed: number, go = "On to the next block", weaponOpen: (id: WeaponId) => boolean = () => true): Promise<void> {
   const owned = new Set([...run.rigs.flatMap((r) => r.slots.flatMap((s) => (s ? [s.id] : []))), ...run.store.map((s) => s.id)]);
   let r = seed >>> 0 || 1;
   const rand = () => ((r = (r * 1664525 + 1013904223) >>> 0) / 4294967296);
-  const offers = WEAPON_IDS.filter((id) => !owned.has(id))
+  // only the weapons the profile has opened (D-211)
+  const offers = WEAPON_IDS.filter((id) => !owned.has(id) && weaponOpen(id))
     .map((id) => ({ id, k: rand() }))
     .sort((p, q) => p.k - q.k)
     .slice(0, 3)
@@ -342,6 +365,7 @@ export interface SavedRun {
   squad: string;
   /** Its difficulty (none: a run kept before there were any, Standard). */
   difficulty?: Difficulty;
+  tally?: RunTally;
   name: string;
   rigs: RunRig[];
   reputation: number;
