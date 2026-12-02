@@ -1,8 +1,15 @@
-# Committed world packages
+# World packages (`fixtures/`)
 
-World packages the dev app serves and the tests use. They are served as static files by the web app (`apps/web/vite.config.ts` sets this directory as Vite's `publicDir`).
+Pre-built world packages live on Cloudflare R2 (`https://worlds.pixelworld.site/<world>/<hash>/`) and are pinned by [`worlds.lock.json`](../worlds.lock.json) rather than committed to Git (D-209). Local dev servers (`apps/web/vite.config.ts` etc.) and unit/e2e tests read them from this git-ignored directory.
 
-**Your own worlds:** build them into `fixtures/_try/<id>` (git-ignored) and open `http://localhost:5173/?world=/_try/<id>/`, or build them anywhere and serve them with `uv run pixelworld view <dir>`. A build without `--out` writes `fixtures/<id>`, which overwrites the committed package of that id. See [docs/worlds.md](../docs/worlds.md).
+```sh
+pnpm fixtures:sync           # download all locked worlds from R2 (public HTTPS, no credentials)
+pnpm fixtures:sync sf-walk   # sync one world only
+pnpm fixtures:check          # verify local fixtures/ match worlds.lock.json
+pnpm fixtures:publish        # upload new/changed builds to R2 and update worlds.lock.json (needs .env.r2)
+```
+
+**Your own worlds:** build them into `fixtures/_try/<id>` (git-ignored) and open `http://localhost:5173/?world=/_try/<id>/`, or build them anywhere and serve them with `uv run pixelworld view <dir>`. A build without `--out` writes `fixtures/<id>`, which you can publish with `pnpm fixtures:publish <id>` (or rebuild in CI with the **Publish World** workflow). See [docs/worlds.md](../docs/worlds.md).
 
 ## grand-canyon-m0
 

@@ -17,6 +17,8 @@
     "fixtures:sync": "node tools/fixtures.mjs sync",
     "fixtures:publish": "node tools/fixtures.mjs publish",
     "fixtures:check": "node tools/fixtures.mjs check",
+    "tiles:start": "node tools/tiles.mjs start",
+    "tiles:publish": "node tools/tiles.mjs publish",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
     "test": "vitest run",

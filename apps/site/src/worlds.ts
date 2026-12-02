@@ -67,15 +67,26 @@ export function resolveWorldUrl(worldUrl: string, opts?: { remote?: boolean; ori
 }
 
 /**
- * Start-tiles URL for a world (`tools/prebake.mjs`). Because `start-tiles.bin`
- * is keyed to the built app's JS and deployed beside the site at
- * `/<id>/start-tiles.bin`, remote R2 worlds fetch start tiles from the site's
- * own origin rather than R2.
+ * Remote pre-baked tile source base URL (`https://worlds.pixelworld.site/_tiles/`).
+ * Returns undefined in dev servers so local edits bake fresh unless `VITE_WORLDS_ORIGIN` is set.
+ */
+export function resolveTileSource(opts?: { remote?: boolean; origin?: string }): string | undefined {
+  const remote = opts?.remote ?? useRemoteWorlds();
+  if (!remote) return undefined;
+  const envOrigin = (import.meta as { env?: { VITE_WORLDS_ORIGIN?: string } }).env?.VITE_WORLDS_ORIGIN;
+  const origin = stripSlash(opts?.origin ?? (envOrigin && envOrigin !== "local" ? envOrigin : WORLDS_LOCK.origin));
+  return `${origin}/_tiles/`;
+}
+
+/**
+ * Start-tiles option for `createWorldView`. In production when `baking.tiles`
+ * points at R2, `RemoteTiles` loads `start.pxst` via `index.json` with zero
+ * 404s, so explicit `startTiles` is disabled for locked remote worlds.
  */
 export function resolveStartTiles(worldUrl: string, enabled: boolean, opts?: { remote?: boolean }): boolean | string {
   if (!enabled) return false;
   const remote = opts?.remote ?? useRemoteWorlds();
   if (!remote) return true;
   const id = worldIdFromUrl(worldUrl);
-  return id && id in WORLDS_LOCK.worlds ? `/${id}/start-tiles.bin` : true;
+  return id && id in WORLDS_LOCK.worlds ? false : true;
 }
