@@ -626,8 +626,11 @@ export async function generatePuzzle(a: Arena, opts: PuzzleOptions = {}): Promis
         const traps = f ? 2 * Math.log2(f.firstTurns / f.safeFirstTurns) : 0;
         const difficulty = Math.log2(res.leaves / res.perfectLeaves) + 1.5 * Math.max(0, res.minStrikes - 1) + clever + traps;
         const loss = f && opts.greedyLoss ? greedyLoss(c, rounds) : 0;
-        const fits = !opts.greedyLoss || (loss >= opts.greedyLoss[0] && loss <= opts.greedyLoss[1]);
-        // a clever puzzle over a plain one, whatever their bits; then one the greedy player loses as much as is wanted
+        // and every arrival asked for placed: a board short of room for them makes a shorter, easier fight
+        const landing = c.schedule.reduce((n, r) => n + r.length, 0) === arrivals.reduce((n, r) => n + r.length, 0);
+        const fits = landing && (!opts.greedyLoss || (loss >= opts.greedyLoss[0] && loss <= opts.greedyLoss[1]));
+        // a clever puzzle over a plain one, whatever their bits; then one with its arrivals all landing that the greedy player loses
+        // as much as is wanted
         const rank = (p: Puzzle | null, ok: boolean) => (p ? (wantClever && p.mechanics.some((m) => CLEVER[m] > 0) ? 100 : 0) + (ok ? 50 : 0) + p.difficulty : -Infinity);
         if (rank({ difficulty, mechanics } as Puzzle, fits) > rank(best, bestFits)) {
           bestFits = fits;

@@ -1,4 +1,4 @@
-import { BONUS_REPUTATION, FIGHTERS, SQUADS, WEAPONS, WEAPON_IDS, armed, loadoutOf, type Armed, type FighterKind, type Loadout, type Squad, type WeaponId } from "@pixelworlds/tactics";
+import { BONUS_REPUTATION, FIGHTERS, MINOR_LOST, SQUADS, WEAPONS, WEAPON_IDS, armed, loadoutOf, type Armed, type FighterKind, type Loadout, type Squad, type WeaponId } from "@pixelworlds/tactics";
 import type { Action, Front, Grade } from "@pixelworlds/tactics";
 import { weaponShort, weaponWhat } from "./fight";
 import type { Block } from "./sites";
@@ -17,7 +17,35 @@ export interface Profile {
   blocksHeld: number;
   operationsHeld: number;
   runs: number;
+  /** The difficulty last chosen, chosen again by default. */
+  difficulty?: Difficulty;
 }
+
+/**
+ * How hard a run is: three settings a step apart, the middle the game as tuned. Steady forgives more (more trust, a few more lost
+ * still held, a second reset and hint); Mastery forgives nothing (every loss costs trust, no hints, the late waves harsher), so
+ * holding the city takes blocks held clean.
+ */
+export type Difficulty = "steady" | "standard" | "mastery";
+export interface DifficultySpec {
+  name: string;
+  about: string;
+  /** The city's trust at the start. */
+  trust: number;
+  /** The share of the people at stake a block may lose and still be held (`gradeOf`). */
+  minorLost: number;
+  resets: number;
+  hints: number;
+  /** By wave: the share of the people at stake a fight's greedy player is to lose (`generatePuzzle`'s `greedyLoss`). */
+  ramp: Partial<Record<number, readonly [number, number]>>;
+}
+export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
+  steady: { name: "Steady", about: "More trust, two resets and two hints a block, a few lost forgiven.", trust: 8, minorLost: 0.04, resets: 2, hints: 2, ramp: {} },
+  standard: { name: "Standard", about: "The city as tuned: a reset and a hint a block, the last waves harder.", trust: 7, minorLost: MINOR_LOST, resets: 1, hints: 1, ramp: { 3: [0.08, 1], 4: [0.12, 1] } },
+  mastery: { name: "Mastery", about: "Less trust, no hints, every loss costs trust, the last waves harsher: hold blocks clean.", trust: 6, minorLost: 0, resets: 1, hints: 0, ramp: { 3: [0.1, 1], 4: [0.15, 1] } },
+};
+export const DIFFICULTY_IDS = Object.keys(DIFFICULTIES) as Difficulty[];
+export const isDifficulty = (x: unknown): x is Difficulty => typeof x === "string" && x in DIFFICULTIES;
 
 const KEY = "pixelworld.tactics.profile";
 const FRESH: Profile = { blocksHeld: 0, operationsHeld: 0, runs: 0 };
@@ -46,7 +74,7 @@ const unlockText = (s: Squad) =>
       ? `Hold a city to its last wave to unlock.`
       : `Hold ${s.unlock.operationsHeld} cities to their last wave to unlock.`
     : s.unlock?.blocksHeld
-      ? `Hold ${s.unlock.blocksHeld} blocks to unlock.`
+      ? `Hold ${s.unlock.blocksHeld} blocks without losses to unlock.`
       : "";
 
 export interface RunRig {
@@ -56,6 +84,7 @@ export interface RunRig {
 
 export interface Run {
   squad: Squad;
+  difficulty: Difficulty;
   rigs: RunRig[];
   reputation: number;
   cores: number;
@@ -66,9 +95,9 @@ export interface Run {
 /** A core's price in a depot (reputation). */
 export const CORE_COST = 3;
 
-export function newRun(squad: Squad): Run {
+export function newRun(squad: Squad, difficulty: Difficulty = "standard"): Run {
   const arm = (id: WeaponId | null): Armed | null => (id ? { id, ups: [] } : null);
-  return { squad, rigs: squad.rigs.map((r) => ({ kind: r.kind, slots: [arm(r.slots[0]), arm(r.slots[1])] })), reputation: 1, cores: 1, store: [] };
+  return { squad, difficulty, rigs: squad.rigs.map((r) => ({ kind: r.kind, slots: [arm(r.slots[0]), arm(r.slots[1])] })), reputation: 1, cores: 1, store: [] };
 }
 
 /** The squad as the rules take it, a weapon's powered upgrades marked on its name (◆ each). */
@@ -109,7 +138,7 @@ export const gradeTitle = (o: { grade: Grade; squadDown: boolean }, what = "Bloc
   o.grade === "held" ? `${what} held` : o.grade === "losses" ? `${what} held with losses` : o.squadDown ? `${squads} down` : `${what} lost`;
 
 /** Pick a squad among those unlocked; the locked ones shown with what unlocks them. Resolves null if Back is clicked. */
-export function pickSquad(ui: HTMLElement, profile: Profile, back = false): Promise<Squad | null> {
+export function pickSquad(ui: HTMLElement, profile: Profile, back = false, solo = true): Promise<Squad | null> {
   const el = document.createElement("div");
   el.className = "screen";
   const rig = (r: Squad["rigs"][number]) =>
@@ -127,6 +156,11 @@ export function pickSquad(ui: HTMLElement, profile: Profile, back = false): Prom
         ${open ? "" : `<em>${unlockText(s)}</em>`}
       </button>`;
     }).join("")}</div>
+    ${
+      solo
+        ? `<div class="difficulty">${DIFFICULTY_IDS.map((id) => `<button data-difficulty="${id}" class="${(profile.difficulty ?? "standard") === id ? "on" : ""}" title="${DIFFICULTIES[id].about}"><b>${DIFFICULTIES[id].name}</b><small>${DIFFICULTIES[id].about}</small></button>`).join("")}</div>`
+        : ""
+    }
     <div class="squad-foot">
       <div>
         <p class="dim">■ damage · ↦ reach (cells, line, or charge) · lift ⤴ hoist · hover any weapon for full details</p>
@@ -139,6 +173,13 @@ export function pickSquad(ui: HTMLElement, profile: Profile, back = false): Prom
   return new Promise((done) =>
     el.addEventListener("click", (e) => {
       const t = e.target as HTMLElement;
+      const d = t.closest<HTMLElement>("[data-difficulty]")?.dataset.difficulty;
+      if (isDifficulty(d)) {
+        profile.difficulty = d;
+        saveProfile(profile);
+        for (const b of el.querySelectorAll<HTMLElement>("[data-difficulty]")) b.classList.toggle("on", b.dataset.difficulty === d);
+        return;
+      }
       if (t.closest("[data-back]")) {
         el.remove();
         return done(null);
@@ -299,6 +340,8 @@ export interface SavedRun {
   pool: string;
   room: string | null;
   squad: string;
+  /** Its difficulty (none: a run kept before there were any, Standard). */
+  difficulty?: Difficulty;
   name: string;
   rigs: RunRig[];
   reputation: number;

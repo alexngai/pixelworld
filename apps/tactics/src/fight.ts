@@ -26,6 +26,7 @@ import {
   outcome,
   atStake,
   gradeOf,
+  MINOR_LOST,
   planInvaders,
   rampsFor,
   resolveInvaders,
@@ -112,6 +113,8 @@ export interface FightSetup {
   rounds: number;
   resets: number;
   hints: number;
+  /** The share of the people at stake the block may lose and still be held (`gradeOf`, the run's difficulty). */
+  minorLost?: number;
 }
 
 export interface FightOutcome {
@@ -249,6 +252,7 @@ export class Fight {
   private phase: Phase = "pick";
   private resets: number;
   private hints: number;
+  private readonly minorLost: number;
   private outlook: Outlook | "checking" = "checking";
   private outlookToken = 0;
   private assist = true;
@@ -346,6 +350,7 @@ export class Fight {
     this.title = s.title;
     this.resets = s.resets;
     this.hints = s.hints;
+    this.minorLost = s.minorLost ?? MINOR_LOST;
     this.ramps = rampsFor(s.view.world.palette.rampIds);
     this.save = s.save ?? null;
     this.c = cloneCombat(s.puzzle.combat);
@@ -1514,7 +1519,8 @@ export class Fight {
                   <dt>Heights</dt><dd>Roof borders show height: <b>≤6 m</b> low · <b>≤15 m</b> rigs climb · <b>≤40 m</b> mid-rise · <b>40+</b> towers. Attacking from <b>${HIGH_GROUND_M} m+</b> above deals <b>+1</b> damage.</dd>
                   <dt>Hazards</dt><dd><b>Red stripes</b> mark invader strikes · <b>Water</b> drowns walkers · <b>Chasms</b> (dark rooftop gaps) drop walkers · <b>Fire</b> burns units &amp; spreads on grass/trees · <b>Tall towers</b> topple when destroyed, crushing cells in line.</dd>
                   <dt>Evacuate</dt><dd>Empties an adjacent building <b>after invaders strike</b> at round's end — safe from casualties in later rounds.</dd>
-                  <dt>Arrivals</dt><dd><b>▼</b> beacons land at round's end. Stand on one to block it (takes 1 damage).</dd>
+                  <dt>Arrivals</dt><dd><b>▼</b> beacons land at round's end. Anyone standing on one blocks it (and takes 1 damage): a rig, or an invader you hoist there.</dd>
+                  <dt>Tricks</dt><dd>A <b>shot</b> flies over a building no taller than where it's fired from: from a roof, over the roofs. A <b>charge</b> drives over roofs of one height as over the street. <b>Melee</b> reaches about ${Math.round(this.c.arena.reach * this.c.arena.metersPerStep)} m up or down; beyond that it hits nothing.</dd>
                 </dl>
                 <button data-act="help">Close <kbd>?</kbd></button>
               </div>
@@ -1896,6 +1902,20 @@ export class Fight {
     return `${said.length ? `${said.join(" · ")}.` : nothing} If nothing else acts, ${end}${rigs.length ? `, and ${rigs.join(" and ")}` : ""}.`;
   }
 
+  /**
+   * The trick a hint's strike turns on, named so it's learnt, not only followed: a shot over a building (no taller than where it's
+   * fired from), a charge across the roofs, a unit hoisted onto a landing (it blocks it).
+   */
+  private trickOf(c: Combat, u: number, s: Strike, t: number): string {
+    const w = weaponsOf(c, u)[s.weapon]!;
+    if (w.kind === "hoist") return s.to !== undefined && arriving(c).some((x) => x.at === s.to) ? " onto the landing (it blocks it)" : "";
+    if (w.kind !== "shot" && w.kind !== "charge") return "";
+    const between: number[] = [];
+    for (let k = step(c.arena, c.pos[u]!, s.dir); k >= 0 && k !== t; k = step(c.arena, k, s.dir)) between.push(k);
+    if (!between.some((k) => structureAt(c, k) >= 0)) return "";
+    return w.kind === "shot" ? " over the building" : " across the roofs";
+  }
+
   /** Why a melee strike or a charge at a unit does nothing: it stands too far above or below to reach (`arena.reach`). */
   private outOfReach(c: Combat, s: Strike, k: number): string | null {
     const u = this.selected;
@@ -2206,7 +2226,7 @@ export class Fight {
           if (x.strike && w) {
             const { unit: v, structure: sid } = strikeTarget(d, x.unit, x.strike, t);
             const who = v >= 0 ? `${teamOf(d, v) === SQUAD ? "your " : "the "}${FIGHTERS[d.roster[v]!].name.toLowerCase()}` : sid >= 0 ? "the building" : "";
-            what = `${w.name} ${this.arrowOf(x.strike.dir)}${who ? ` ${who}` : ""}`;
+            what = `${w.name} ${this.arrowOf(x.strike.dir)}${who ? ` ${who}` : ""}${this.trickOf(d, x.unit, x.strike, t)}`;
           }
           const word = `${n + 1}. ${f.name}${moved ? " moves," : ""} ${what}`;
           words.push(word);
@@ -2360,7 +2380,7 @@ export class Fight {
     const people = atStake(this.start);
     const result: FightOutcome = {
       held,
-      grade: gradeOf({ held, squadDown: !squad, lost: o.lost, rigsDown: o.rigsDown }, people),
+      grade: gradeOf({ held, squadDown: !squad, lost: o.lost, rigsDown: o.rigsDown }, people, this.minorLost),
       rigsDown: o.rigsDown,
       bonuses: (this.puzzle.objectives ?? []).map((ob) => ({ text: objectiveText(ob, this.start), met: objectiveMet(ob, this.start, this.c) })),
       lost: o.lost,

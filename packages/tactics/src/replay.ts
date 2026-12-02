@@ -35,8 +35,8 @@ export const FEW_LOST = 0.2;
 export const MINOR_LOST = 0.02;
 
 /** A fight's grade (D-208), from its result and the people in the board's buildings when it began. */
-export const gradeOf = (r: { held: boolean; squadDown: boolean; lost: number; rigsDown: number }, atStake: number): Grade =>
-  r.held || (!r.squadDown && r.rigsDown === 0 && r.lost <= MINOR_LOST * atStake) ? "held" : !r.squadDown && r.lost <= FEW_LOST * atStake ? "losses" : "lost";
+export const gradeOf = (r: { held: boolean; squadDown: boolean; lost: number; rigsDown: number }, atStake: number, minor = MINOR_LOST): Grade =>
+  r.held || (!r.squadDown && r.rigsDown === 0 && r.lost <= minor * atStake) ? "held" : !r.squadDown && r.lost <= FEW_LOST * atStake ? "losses" : "lost";
 
 /** The structures a fight has brought down since `start` (their indices). */
 export const fallen = (start: Combat, c: Combat): number[] => c.arena.structures.flatMap((_, i) => (start.structHp[i]! > 0 && c.structHp[i]! <= 0 ? [i] : []));
@@ -65,6 +65,8 @@ export class FightRun {
   constructor(
     readonly start: Combat,
     readonly rounds: number,
+    /** The share of the people at stake a block may lose and still be held (`gradeOf`, a run's difficulty). */
+    readonly minor = MINOR_LOST,
   ) {
     this.c = cloneCombat(start);
     this.turnStart = cloneCombat(start);
@@ -104,7 +106,7 @@ export class FightRun {
     if (!invaders || !squad || c.round >= this.rounds) {
       const o = outcome(this.start, c);
       const r = { held: squad && o.lost <= 0.5 && o.rigsDown === 0, lost: o.lost, roundsHeld: this.roundsHeld, rounds: c.round, squadDown: !squad, rigsDown: o.rigsDown };
-      return (this.result = { ...r, grade: gradeOf(r, atStake(this.start)) });
+      return (this.result = { ...r, grade: gradeOf(r, atStake(this.start), this.minor) });
     }
     planInvaders(c);
     this.turnStart = cloneCombat(c);

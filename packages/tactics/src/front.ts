@@ -293,7 +293,8 @@ function closeWave(f: Front, sites: readonly FrontSite[], players: readonly stri
   for (const t of f.threats) {
     if (!t.result) continue;
     fought.add(t.district);
-    if (t.result.held) {
+    // by its grade: a block held with a few lost (`MINOR_LOST`) calms its district as one held clean
+    if (resultGrade(t.result) === "held") {
       f.pressure[t.district] = CALM;
       news.push(`${name(t.district)} held${t.result.lost > 0.5 ? `, ${Math.round(t.result.lost)} people lost` : ""}: calm again.`);
     } else {

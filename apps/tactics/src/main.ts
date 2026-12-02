@@ -15,7 +15,7 @@ import { FIGHT_ROUNDS, coopCampaign, roomCode, soloCampaign, type JointOut } fro
 import { Fight, type FightOutcome, type FightSave } from "./fight";
 import "./game.css";
 import { chooseThreat, drawFront } from "./overworld";
-import { GRADE_WORDS, depot, gradeTitle, isUnlocked, playedGrade, type PlayedOutcome, type SavedFight, loadProfile, loadRun, loadouts, newRun, pickSquad, reward, saveProfile, saveRun, poolKey, type Run, type SavedRun } from "./runs";
+import { DIFFICULTIES, GRADE_WORDS, depot, gradeTitle, isDifficulty, isUnlocked, type Difficulty, type DifficultySpec, playedGrade, type PlayedOutcome, type SavedFight, loadProfile, loadRun, loadouts, newRun, pickSquad, reward, saveProfile, saveRun, poolKey, type Run, type SavedRun } from "./runs";
 import { CITIES, type Block, type City } from "./sites";
 import { resolveTileSource, resolveWorldUrl } from "../../site/src/worlds";
 
@@ -44,8 +44,6 @@ const ROUNDS = FIGHT_ROUNDS;
 const FIRST_ROUNDS = 2;
 /** Invaders arriving at the end of rounds 1 and 2: more as the fight goes on (D-208). */
 const ARRIVALS = [1, 2];
-const RESETS = 1;
-const HINTS = 1;
 const SIZE = 8;
 /**
  * How long a block's puzzle is looked for (ms). The first block's longer: its
@@ -205,15 +203,20 @@ async function openCity(city: City): Promise<WorldView> {
  * over a fifth loses the block), so mistakes cost more late in a run; measured on the surveyed boards, it moves those waves and
  * not the first two, where it only made fights slower to make.
  */
-function waveSpec(wave: number): { invaderPool: readonly FighterKind[]; invaders?: number; target: number; greedyLoss?: readonly [number, number] } {
-  if (wave <= 1) return { invaderPool: ["crawler", "brute", "flyer"], target: 11 };
-  if (wave === 2) return { invaderPool: ["crawler", "brute", "flyer", "mortar"], target: 12 };
-  if (wave === 3) return { invaderPool: ["crawler", "brute", "flyer", "mortar"], invaders: 3, target: 13, greedyLoss: [0.08, 1] };
-  return { invaderPool: ["brute", "flyer", "mortar", "crawler"], invaders: 3, target: 14, greedyLoss: [0.12, 1] };
+function waveSpec(wave: number, difficulty: DifficultySpec = DIFFICULTIES.standard): { invaderPool: readonly FighterKind[]; invaders?: number; target: number; greedyLoss?: readonly [number, number] } {
+  const ramp = difficulty.ramp[wave];
+  const loss = ramp ? { greedyLoss: ramp } : {};
+  if (wave <= 1) return { invaderPool: ["crawler", "brute", "flyer"], target: 11, ...loss };
+  if (wave === 2) return { invaderPool: ["crawler", "brute", "flyer", "mortar"], target: 12, ...loss };
+  if (wave === 3) return { invaderPool: ["crawler", "brute", "flyer", "mortar"], invaders: 3, target: 13, ...loss };
+  return { invaderPool: ["brute", "flyer", "mortar", "crawler"], invaders: 3, target: 14, ...loss };
 }
 
-/** Wait briefly for visible tiles and unit sprites to bake so turned boards don't pop in under the HUD. */
-const waitDrawn = (view: WorldView, ms = 2200): Promise<void> =>
+/**
+ * Wait for visible tiles and unit sprites to bake so turned boards don't pop in under the HUD: as long as they take on a slow
+ * GPU (the fight's board otherwise stands flat, its buildings popping in after), up to a point.
+ */
+const waitDrawn = (view: WorldView, ms = 6000): Promise<void> =>
   Promise.race([view.ready().catch(() => {}), new Promise<void>((r) => setTimeout(r, ms))]);
 
 /**
@@ -232,13 +235,15 @@ async function fightOn(
   progress: (tried: number) => void,
   wave = 1,
   rounds = ROUNDS,
+  difficulty: DifficultySpec = DIFFICULTIES.standard,
 ): Promise<{ board: Board; puzzle: Puzzle } | null> {
   const mpc = view.world.manifest.scale.metersPerCell;
   const board = await boards.add(await boardSpec(view, block));
   bakeAhead(view, board);
   const flat = arenaFromBoard(board, view.query, view.world.manifest.surfaces, { metersPerCell: mpc });
   const arena = block.floor === undefined ? flat : rooftop(flat, block.floor);
-  const w = waveSpec(wave);
+  // a player's first fight (shorter) is gentler too: two invaders, no flyers (their fires downed rigs unwarned), a lower target
+  const w = rounds < ROUNDS ? { ...waveSpec(wave, difficulty), invaderPool: ["crawler", "brute"] as FighterKind[], invaders: 2, target: 9 } : waveSpec(wave, difficulty);
   // a shorter fight (the first a player fights) has one arrival, after its first round
   const puzzle = await brain.generate(arena, { seed, timeMs, attempts: 400, rounds, arrivals: rounds < ROUNDS ? [1] : ARRIVALS, squad, objectives: 2, ...w }, progress);
   if (puzzle) return { board, puzzle };
@@ -289,11 +294,11 @@ const depotLine = (o: FightOutcome): string => {
  * A fight a reload left (D-208): its puzzle, and its turns so far replayed by the rules, with the result when they end it
  * (a reload as its last turn played out); null when they don't replay.
  */
-function pickUp(k: SavedFight): { puzzle: Fightable; resume: { run: FightRun; resets: number; hints: number }; done: FightOutcome | null } | null {
+function pickUp(k: SavedFight, minor: number): { puzzle: Fightable; resume: { run: FightRun; resets: number; hints: number }; done: FightOutcome | null } | null {
   try {
     const puzzle = fromWire<Fightable>(k.puzzle);
     const start = puzzle.combat;
-    const run = new FightRun(start, puzzle.fight?.rounds ?? ROUNDS);
+    const run = new FightRun(start, puzzle.fight?.rounds ?? ROUNDS, minor);
     for (const [i, turn] of k.turns.entries()) {
       if (!turn.every((a) => run.act(a))) return null;
       const r = run.endTurn();
@@ -332,7 +337,7 @@ function armedNow<P extends Fightable>(p: P, run: Run): P {
  * the squad takes a block on the overworld, fights it, is paid, and visits
  * the depot. One board given (the gallery's link) is fought on its own.
  */
-async function operation(city: City, squad: Squad, cityPool: readonly Block[], opts: { board?: Block; room?: string; name?: string; resume?: SavedRun }): Promise<void> {
+async function operation(city: City, squad: Squad, cityPool: readonly Block[], opts: { board?: Block; room?: string; name?: string; resume?: SavedRun; difficulty?: Difficulty }): Promise<void> {
   const profile = loadProfile();
   // the squads open before this run: blocks held during it unlock some as it goes, announced at its end
   const before = SQUADS.filter((s) => isUnlocked(profile, s));
@@ -340,11 +345,14 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
   if (!resume) profile.runs++;
   saveProfile(profile);
   // a run resumed after a reload (D-188): its rigs and wallet as they were
-  const run: Run = resume ? { squad, rigs: resume.rigs, reputation: resume.reputation, cores: resume.cores, store: resume.store } : newRun(squad);
+  // the run's difficulty (a co-op room's front is the room's: Standard)
+  const difficulty: Difficulty = opts.room ? "standard" : (resume?.difficulty ?? opts.difficulty ?? "standard");
+  const level = DIFFICULTIES[difficulty];
+  const run: Run = resume ? { squad, difficulty, rigs: resume.rigs, reputation: resume.reputation, cores: resume.cores, store: resume.store } : newRun(squad, difficulty);
   // a board's link may name its seed (D-203): the same fight again, where the search finds it in time
   let seed = Number(params.get("seed")) >>> 0 || (Math.random() * 2 ** 31) >>> 0;
   const crew = { name: opts.name ?? "You", squad: squad.name };
-  const campaign = opts.board ? null : opts.room ? await coopCampaign(opts.room, { world: city.world, ...crew }) : soloCampaign(cityPool, crew, seed, resume?.front);
+  const campaign = opts.board ? null : opts.room ? await coopCampaign(opts.room, { world: city.world, ...crew }) : soloCampaign(cityPool, crew, seed, resume?.front, level.trust);
   // the boards the front's sites are places in: a room's own (a newer survey may have changed this page's)
   const pool = campaign?.pool ?? cityPool;
   const view = await openCity(city);
@@ -365,6 +373,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
       pool: poolKey(cityPool),
       room: campaign.room,
       squad: squad.id,
+      difficulty,
       name: crew.name,
       rigs: run.rigs,
       reputation: run.reputation,
@@ -475,7 +484,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
     cold = false;
     // a player's first fight (nothing held yet, the first wave, alone) is a short one: two rounds to learn the rules in
     const first = !!campaign && !campaign.room && campaign.front.wave === 1 && profile.blocksHeld === 0 && profile.operationsHeld === 0;
-    return fightOn(view, boards, maker, site, loadouts(run), seed++, timeMs, progress, campaign?.front.wave ?? 2, first ? FIRST_ROUNDS : ROUNDS);
+    return fightOn(view, boards, maker, site, loadouts(run), seed++, timeMs, progress, campaign?.front.wave ?? 2, first ? FIRST_ROUNDS : ROUNDS, level);
   };
   // the wave's open blocks made ahead while the squad isn't fighting (D-185): looking over the city, or at the depot
   let fighting = false;
@@ -574,12 +583,13 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
       labels,
       title: `${city.name} · ${site.name}`,
       rounds: puzzle.fight?.rounds ?? ROUNDS,
-      resets: RESETS,
-      hints: HINTS,
+      resets: level.resets,
+      hints: level.hints,
+      minorLost: level.minorLost,
       ...(opt.resume ? { resume: opt.resume } : {}),
       ...(keep ? { save } : {}),
     });
-    if (keep) save({ turns: opt.resume?.run.turns.slice(0, -1) ?? [], resets: opt.resume?.resets ?? RESETS, hints: opt.resume?.hints ?? HINTS });
+    if (keep) save({ turns: opt.resume?.run.turns.slice(0, -1) ?? [], resets: opt.resume?.resets ?? level.resets, hints: opt.resume?.hints ?? level.hints });
     n.set(`<h2>${site.name}</h2><p>Preparing the block…</p>`);
     await waitDrawn(view);
     n.close();
@@ -600,7 +610,8 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
     played.push({ site, outcome: o, ...(where ? { where } : {}) });
     run.reputation += pay.reputation;
     run.cores += pay.cores;
-    if (o.grade !== "lost") profile.blocksHeld++;
+    // a squad unlocks on blocks held clean (or nearly), not held with losses
+    if (o.grade === "held") profile.blocksHeld++;
     saveProfile(profile);
     report?.(o, start);
     persist();
@@ -674,7 +685,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
       title: `${city.name} · ${site.name} · with ${partner}`,
       rounds: ROUNDS,
       resets: 0,
-      hints: HINTS,
+      hints: level.hints,
       joint: {
         mine: new Set(b.units[c.me] ?? []),
         partner,
@@ -704,7 +715,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
     played.push({ site, outcome: o, where: c.front.districts[t.district]?.name ?? "" });
     run.reputation += pay.reputation;
     run.cores += pay.cores;
-    if (o.grade !== "lost") profile.blocksHeld++;
+    if (o.grade === "held") profile.blocksHeld++;
     saveProfile(profile);
     persist();
     const trust = trustCost(o.grade);
@@ -733,7 +744,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
     // the front: a block taken on the overworld each wave, fought, reported, then the depot
     for (;;) {
       choosing = true;
-      const id = await chooseThreat(ui, cityMap, campaign, pool, city.name, scout);
+      const id = await chooseThreat(ui, cityMap, campaign, pool, difficulty === "standard" ? city.name : `${city.name} · ${level.name}`, scout);
       choosing = false;
       cityMap.close();
       if (id === null) break;
@@ -756,7 +767,7 @@ async function operation(city: City, squad: Squad, cityPool: readonly Block[], o
       // (kept with the run till the fight takes it over, so a reload before then leaves it as it was)
       const kept = left?.threat === id ? left : null;
       if (!kept) left = null;
-      const back = kept && pickUp(kept);
+      const back = kept && pickUp(kept, level.minorLost);
       if (kept && !back) {
         left = null;
         const lost = Number.isFinite(kept.atStake) ? kept.atStake : 0;
@@ -881,6 +892,7 @@ async function main() {
   const sq = params.get("squad");
   const profile = loadProfile();
   const at = params.get("board")?.split(",").map(Number);
+  const linkedDifficulty = params.get("difficulty");
 
   // deep-linked city (`?city=`) skips title/city/mode; interactive flow allows stepping Back between City -> Mode -> Squad
   const hasCity = i !== null && !!CITIES[Number(i)];
@@ -904,7 +916,7 @@ async function main() {
         ? SQUADS[Number(sq)]!
         : sq !== null
           ? SQUADS[0]!
-          : (await pickSquad(ui, profile, false))!;
+          : (await pickSquad(ui, profile, false, !coop))!;
   } else {
     let skipTitle = false;
     setup: for (;;) {
@@ -944,7 +956,7 @@ async function main() {
             ? SQUADS[Number(sq)]!
             : sq !== null
               ? SQUADS[0]!
-              : await pickSquad(ui, profile, true);
+              : await pickSquad(ui, profile, true, !coop);
         if (!picked) {
           if (board) continue setup;
           continue;
@@ -956,7 +968,8 @@ async function main() {
   }
   const pool = pools[city.world] ?? [];
   if (coop) history.replaceState(null, "", `?${new URLSearchParams({ city: String(CITIES.indexOf(city)), room: coop.room })}`);
-  await operation(city, squad, pool, { board, ...(coop || {}), ...(resume ? { resume } : {}) });
+  const difficulty = isDifficulty(linkedDifficulty) ? linkedDifficulty : (profile.difficulty ?? "standard");
+  await operation(city, squad, pool, { board, difficulty, ...(coop || {}), ...(resume ? { resume } : {}) });
 }
 
 main().catch((e: unknown) => {

@@ -488,6 +488,11 @@ kbd {
   width: 6px;
   height: 8px;
 }
+/* an invader's segments are teeth, a rig's blocks: told apart by shape as well as by red and green */
+.label.invader .hpbar i,
+.fight .threat .hpbar i {
+  clip-path: polygon(0 0, 100% 0, 100% 60%, 50% 100%, 0 60%);
+}
 .label.rig.done {
   opacity: 0.6;
 }
@@ -594,6 +599,35 @@ kbd {
 .squad-card em {
   color: var(--warn);
   font-style: normal;
+}
+/* the run's difficulty, chosen beside the squad: three settings, the one chosen outlined */
+.difficulty {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.difficulty button {
+  display: grid;
+  gap: 2px;
+  margin: 0 !important;
+  padding: 6px 9px;
+  text-align: left;
+}
+.difficulty button small {
+  color: var(--dim);
+  font-size: 11px;
+}
+.difficulty button.on {
+  border-color: var(--warn);
+}
+.difficulty button.on b {
+  color: var(--warn);
+}
+@media (max-width: 540px) {
+  .difficulty {
+    grid-template-columns: 1fr;
+  }
 }
 .squad-foot {
   margin-top: 10px;
@@ -765,6 +799,10 @@ kbd {
 .front-panel .threats small {
   display: block;
   color: var(--dim);
+}
+/* what leaving it does: pressed harder, or (red) overrun */
+.front-panel .threats small.left.bad {
+  color: var(--enemy);
 }
 /* what scouting found there: the people at stake and the invaders */
 .front-panel .threats small.scout {
