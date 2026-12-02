@@ -10,12 +10,13 @@ How to set up, find your way round, run the checks CI runs, test a change, and r
 
 ```sh
 pnpm install
+pnpm fixtures:sync                       # download pre-built worlds from worlds.pixelworld.site into fixtures/
 pnpm exec playwright install chromium   # once; on a fresh Linux machine: --with-deps chromium
 (cd pipeline && uv sync)                 # pipeline work only
 pnpm dev                                 # the viewer, http://localhost:5173
 ```
 
-The committed world packages in `fixtures/` are served as they are, so the viewer shows a world with no data step. Without a GPU (software WebGL), the first view takes 30 s or more to bake; later loads come from the tile cache (§6).
+Pre-built world packages live on Cloudflare R2 (`worlds.pixelworld.site`), pinned by `worlds.lock.json`; `pnpm fixtures:sync` downloads them into `fixtures/` with no credentials required (and `pnpm fixtures:publish` uploads updated builds to R2). Without a GPU (software WebGL), the first view takes 30 s or more to bake; later loads come from the tile cache (§6).
 
 ## 2. Where things live
 
@@ -39,7 +40,7 @@ The committed world packages in `fixtures/` are served as they are, so the viewe
 | `examples/` | The minimal viewer, and the npm package's consumers (Vite, webpack 5, plain ESM) |
 | `pipeline/` | The Python geo pipeline and its CLI (`pixelworld build`, `serve`, `routes`); `pipeline/src/pixelworld_pipeline/sources/` holds every data source, the city ones too (D-110) |
 | `worlds/` | Region specs, style packs (`worlds/_styles/<pack>/style.json`), the landmark registry with hero bakes and paint-overs |
-| `fixtures/` | The committed world packages the viewer and tests use ([fixtures/README.md](fixtures/README.md)) |
+| `fixtures/` | Synced world packages the viewer and tests use (`pnpm fixtures:sync`, pinned by `worlds.lock.json`; [fixtures/README.md](fixtures/README.md)) |
 | `e2e/` | Playwright tests and their golden images (`e2e/__screenshots__/`) |
 | `tools/` | Headless tools: the e2e server, the hero bake, the bench, the package checks |
 | `docs/` | Architecture, decisions, roadmap, specs ([docs/README.md](docs/README.md)) |

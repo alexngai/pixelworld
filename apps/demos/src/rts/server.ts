@@ -114,14 +114,21 @@ export function logLine(l: RelayLog): void {
 }
 
 /** Fogfront on an HTTP server that also serves the page and the world package: `/rts?room=`. */
-export function attachRts(server: Server, opts: Pick<RelayOptions, "lag" | "maxRooms" | "log" | "version" | "sameOrigin"> = {}): Relay {
+export function attachRts(
+  server: Server,
+  opts: {
+    /** Resolve a world path (e.g. `"/sf/"`) to an external URL such as R2. */
+    worldUrl?: (world: string) => string;
+  } & Pick<RelayOptions, "lag" | "maxRooms" | "log" | "version" | "sameOrigin"> = {},
+): Relay {
   /** Each map's world, opened when a room first plays it (D-128). */
   const opened = new Map<string, Promise<RtsWorld>>();
   const world = (map: RtsMap) => {
     let w = opened.get(map.id);
     if (!w) {
       const { port } = server.address() as AddressInfo;
-      opened.set(map.id, (w = openRtsWorld(`http://localhost:${port}/${map.world}/`, map)));
+      const path = `/${map.world}/`;
+      opened.set(map.id, (w = openRtsWorld(opts.worldUrl?.(path) ?? `http://localhost:${port}${path}`, map)));
       w.catch((e: unknown) => {
         console.error(`rts: ${map.name} didn't open:`, e);
         opened.delete(map.id);

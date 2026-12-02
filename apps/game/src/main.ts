@@ -14,6 +14,7 @@ import type { PlaneInput } from "./plane";
 import { nearestRoad, roadUnder } from "./roads";
 import { stylePack } from "./styles";
 import { driveFixed, flyFixed, routeTo, scriptedRun, type RunReport, type Sample } from "./run";
+import { resolveStartTiles, resolveWorldUrl } from "../../site/src/worlds";
 
 /**
  * pixelworld's example game (M4): drive and fly a world package, built only
@@ -94,9 +95,10 @@ async function main() {
   }
   const startParam = params.get("start");
   const [slon, slat] = startParam ? startParam.split(",").map(Number) : [NaN, NaN];
+  const rawWorld = params.get("world") ?? "/southwest/";
   const game = await Game.create({
     canvas,
-    worldUrl: params.get("world") ?? "/southwest/",
+    worldUrl: resolveWorldUrl(rawWorld),
     start: Number.isFinite(slon) && Number.isFinite(slat) ? { lon: slon!, lat: slat! } : null,
     // ?style= replaces the world's pack, with its own `extends` merged in here
     style: params.has("style") ? ((await resolveStyleExtends(await stylePack(params.get("style")!), stylePack)) as object) : stylePack,
@@ -109,7 +111,7 @@ async function main() {
     },
     fog: params.get("fog") !== "0",
     cache: params.get("cache") !== "0",
-    startTiles: params.get("startTiles") !== "0",
+    startTiles: (url) => resolveStartTiles(url, params.get("startTiles") !== "0"),
     bakeWorkers: params.has("workers") ? num("workers", 0) : undefined,
     groundFirst: params.get("ground") !== "0",
     idleBake: params.get("idle") !== "0",
