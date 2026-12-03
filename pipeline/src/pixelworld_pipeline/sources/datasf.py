@@ -16,6 +16,12 @@ Options:
   more download, cached) rather than its definition ("Dwelling", "Flats &
   Duplex", …), so `classes:` rules can match codes and their prefixes. The
   definition is kept as `classDefinition`.
+- tallBuildings (D-211): the Tall Building Inventory's 180 towers (2018–19):
+  where a building stands on one, its year, storeys, height and facade
+  material (`material`: glass, concrete, stone, terra cotta, metal or brick,
+  the first the inventory names) replace the roll's.
+- heights (D-211): the Building Footprints' lidar heights (2010; `hgt_median_m`),
+  for buildings the features source gives no height or floors (D-084).
 
 Datasets are read through the Socrata API, paged, checked against the
 portal's own count (D-209), and cached in the shared download cache under
@@ -39,12 +45,51 @@ from pixelworld_pipeline.sources import http, socrata
 BASE = "https://data.sf.gov/resource/"
 ASSESSOR = "wv5m-vpq2"  # Assessor Historical Secured Property Tax Rolls
 PARCELS = "acdm-wktn"  # Parcels – Active and Retired
+FOOTPRINTS = "ynuv-fyni"  # Building Footprints, with lidar heights (2010)
+TALL = "5kya-mfst"  # Tall Building Inventory (2018–19)
+FOOTPRINTS_VERSION = "2023-09-11"  # its data_as_of: the heights are 2010's, and fixed
+TALL_VERSION = "2019-07-11"  # last updated
+# the box's margin (degrees): footprints that cross it
+PAD_DEG = 0.002
 PAGE = 50000
 ATTRIBUTION = {
     "name": "DataSF: Assessor Historical Secured Property Tax Rolls, Parcels",
     "license": "ODC PDDL 1.0",
     "url": "https://data.sf.gov/",
 }
+TALL_ATTRIBUTION = {
+    "name": (
+        "DataSF: Tall Building Inventory (2018–19; modified: year, storeys, height and "
+        "facade material as building facts)"
+    ),
+    "license": "ODC PDDL 1.0",
+    "url": "https://data.sf.gov/d/5kya-mfst",
+}
+FOOTPRINTS_ATTRIBUTION = {
+    "name": (
+        "DataSF: Building Footprints (lidar heights, 2010; modified: heights as building facts)"
+    ),
+    "license": "ODC PDDL 1.0",
+    "url": "https://data.sf.gov/d/ynuv-fyni",
+}
+# a facade's materials, by the words the inventory uses: the first named wins
+FACADE_WORDS = (
+    ("glass", "glass"),
+    ("glazing", "glass"),
+    ("terra", "terra cotta"),
+    ("granite", "stone"),
+    ("garnite", "stone"),
+    ("marble", "stone"),
+    ("limestone", "stone"),
+    ("stone", "stone"),
+    ("brick", "brick"),
+    ("concrete", "concrete"),
+    ("gfrc", "concrete"),
+    ("precast", "concrete"),
+    ("alumin", "metal"),
+    ("metal", "metal"),
+    ("steel", "metal"),
+)
 
 ASSESSOR_COLUMNS = [
     "block",
@@ -106,6 +151,80 @@ def parcels() -> list[dict]:
         {"$select": "blklot,mapblklot,shape", "$where": "active=true"},
         "parcels-active",
     )
+
+
+def tall_buildings() -> list[dict]:
+    return _soql(
+        TALL,
+        {
+            "$select": "name,date,completion_date,height_ft,stories_above_grade,"
+            "facade_material,structural_material,polygon"
+        },
+        f"tall-buildings-{TALL_VERSION}",
+    )
+
+
+def footprint_heights(bounds: tuple[float, float, float, float]) -> list[dict]:
+    w, s, e, n = bounds
+    return _soql(
+        FOOTPRINTS,
+        {"$select": "hgt_median_m,shape", "$where": f"within_box(shape, {n}, {w}, {s}, {e})"},
+        f"footprint-heights-{w:.4f}_{s:.4f}_{e:.4f}_{n:.4f}-{FOOTPRINTS_VERSION}",
+    )
+
+
+def facade(text: str | None) -> str:
+    """The material a facade is named first by ("concrete and glass" → concrete)."""
+    low = str(text or "").casefold()
+    hits = [(low.find(word), material) for word, material in FACADE_WORDS if word in low]
+    return min(hits)[1] if hits else ""
+
+
+def tall_facts(r: dict) -> dict[str, Any]:
+    """A tall building's facts: year, storeys, height (m), facade material, structure."""
+    out: dict[str, Any] = {}
+    year = str(r.get("date") or r.get("completion_date") or "")[:4]
+    if year.isdigit():
+        out["year"] = int(year)
+    if _num(r.get("stories_above_grade")) > 0:
+        out["stories"] = _num(r.get("stories_above_grade"))
+    if _num(r.get("height_ft")) > 0:
+        out["height"] = round(_num(r.get("height_ft")) * 0.3048, 1)
+    if facade(r.get("facade_material")):
+        out["material"] = facade(r.get("facade_material"))
+    if r.get("structural_material"):
+        out["structure"] = str(r["structural_material"]).strip().casefold()
+    return out
+
+
+class ShapeFacts:
+    """Facts per polygon (lon/lat GeoJSON), looked up by projected point; where
+    polygons overlap, the first wins."""
+
+    def __init__(self, crs, shapes: list[dict], facts: list[dict]):
+        def project(xy: np.ndarray) -> np.ndarray:
+            if not len(xy):
+                return xy
+            xs, ys = transform_points("EPSG:4326", crs, xy[:, 0].tolist(), xy[:, 1].tolist())
+            return np.column_stack([xs, ys])
+
+        geoms = np.array([shapely.geometry.shape(g) for g in shapes], dtype=object)
+        self.geoms = shapely.transform(geoms, project) if len(geoms) else geoms
+        self.facts = facts
+        self.tree = shapely.STRtree(self.geoms) if len(geoms) else None
+
+    def __len__(self) -> int:
+        return len(self.facts)
+
+    def at(self, xs: np.ndarray, ys: np.ndarray) -> list[dict | None]:
+        out: list[dict | None] = [None] * len(xs)
+        if self.tree is None or not len(xs):
+            return out
+        idx_pt, idx_poly = self.tree.query(shapely.points(xs, ys), predicate="within")
+        for i, j in sorted(zip(idx_pt.tolist(), idx_poly.tolist(), strict=True)):
+            if out[i] is None:
+                out[i] = self.facts[j]
+        return out
 
 
 def _num(v: Any) -> float:
@@ -199,7 +318,7 @@ class ParcelFacts:
         return out
 
 
-OPTIONS = ("rollYear", "classCodes")
+OPTIONS = ("rollYear", "classCodes", "tallBuildings", "heights")
 
 
 class DataSFFacts(FactsSource):
@@ -208,9 +327,29 @@ class DataSFFacts(FactsSource):
     options_schema = {
         "rollYear": Key(AnyValue("a year"), "The closed roll year (default: the latest)."),
         "classCodes": Key(Bool(), "Facts carry the property class code (for `classes:` rules)."),
+        "tallBuildings": Key(
+            Bool(),
+            "The Tall Building Inventory's year, storeys, height and facade material for the "
+            "180 towers it lists (D-211).",
+        ),
+        "heights": Key(
+            Bool(),
+            "The Building Footprints' lidar heights (2010) for buildings the features source "
+            "gives no height or floors (D-211).",
+        ),
     }
 
     attribution = ATTRIBUTION
+
+    @classmethod
+    def attribution_for(cls, options: dict[str, Any]) -> list[dict]:
+        """The roll and parcels, and the datasets the options turn on (D-210)."""
+        out = [ATTRIBUTION]
+        if options.get("tallBuildings"):
+            out.append(TALL_ATTRIBUTION)
+        if options.get("heights"):
+            out.append(FOOTPRINTS_ATTRIBUTION)
+        return out
 
     def __init__(self, region, options: dict[str, Any] | None = None):
         super().__init__(region, options)
@@ -223,9 +362,42 @@ class DataSFFacts(FactsSource):
         self.parcels = ParcelFacts(
             region.crs, self.options.get("rollYear"), bool(self.options.get("classCodes"))
         )
+        self.tall = self.heights = None
+        if self.options.get("tallBuildings"):
+            rows = [r for r in tall_buildings() if r.get("polygon")]
+            self.tall = ShapeFacts(
+                region.crs, [r["polygon"] for r in rows], [tall_facts(r) for r in rows]
+            )
+        if self.options.get("heights"):
+            rows = [
+                r
+                for r in footprint_heights(region.lonlat_envelope(PAD_DEG))
+                if r.get("shape") and _num(r.get("hgt_median_m")) >= 2
+            ]
+            self.heights = ShapeFacts(
+                region.crs,
+                [r["shape"] for r in rows],
+                [{"height": round(_num(r["hgt_median_m"]), 1)} for r in rows],
+            )
 
     def at(self, xs: np.ndarray, ys: np.ndarray) -> list[dict | None]:
-        return self.parcels.at(xs, ys)
+        """The roll's facts per lot; a tall building's replace them where one
+        stands (D-211); a footprint's lidar height where they give none."""
+        out = self.parcels.at(xs, ys)
+        if self.tall is not None:
+            for i, f in enumerate(self.tall.at(xs, ys)):
+                if f:
+                    out[i] = {**(out[i] or {}), **f}
+        if self.heights is not None:
+            for i, f in enumerate(self.heights.at(xs, ys)):
+                if f and not (out[i] or {}).get("height"):
+                    out[i] = {**(out[i] or {}), **f}
+        return out
 
     def summary(self) -> str:
-        return f"DataSF assessor roll {self.parcels.year}"
+        parts = [f"DataSF assessor roll {self.parcels.year}"]
+        if self.tall is not None:
+            parts.append(f"{len(self.tall)} tall buildings ({TALL_VERSION})")
+        if self.heights is not None:
+            parts.append(f"{len(self.heights)} footprint heights ({FOOTPRINTS_VERSION})")
+        return ", ".join(parts)

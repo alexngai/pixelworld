@@ -65,6 +65,7 @@ ROLES: dict[str, tuple[str, str | None]] = {
     "canopy": ("canopy", "meta-chm"),
     "heights": ("heights", "usgs-3dep-lidar"),
     "importance": ("importance", "wikidata"),
+    "trees": ("trees", None),
 }
 # keys of a spec block that are the pipeline's, not the source's options
 PIPELINE_KEYS = ("kind", "overview", "resampling")
@@ -96,6 +97,8 @@ BUILTIN: dict[str, dict[str, str]] = {
         "meta-chm": f"{_P}.sources.canopy:META_CHM",
         "usgs-3dep-lidar": f"{_P}.sources.lidar:USGSLidar",
         "wikidata": f"{_P}.importance:WIKIDATA",
+        # trees
+        "datasf-trees": f"{_P}.sources.trees:DataSFTrees",
     },
     STAGES: {},
 }

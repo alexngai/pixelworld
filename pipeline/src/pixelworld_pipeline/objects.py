@@ -23,6 +23,9 @@ Region spec (all sections optional):
         - { group: tree.palm, roads: [primary], name: Las Vegas Boulevard, spacing: 60, offset: 16 }
         # or on the verge past the drawn asphalt, where the canopy map has trees
         - { group: tree.street, roads: [residential], canopy: 3, spacing: 12, kerb: 2 }
+        # or where the city's inventory records one (sources.trees, D-211), as its kind
+        - { group: tree.street, roads: [residential], records: true, spacing: 8, kerb: 1.2,
+            species: [{ group: tree.palm, genus: [Phoenix, Washingtonia] }] }
       streetProps:  # street furniture: rows as streetTrees, or at junctions
         - { group: prop.streetlight, roads: [primary], spacing: 40, offset: 9 }
         - { group: prop.signal, roads: [primary], at: junctions, offset: 10 }
@@ -542,8 +545,10 @@ def sidewalk_trees(
     canopy,
     water: np.ndarray | None = None,
     tag: str = "",
+    records: TreeRecords | None = None,
 ) -> list[dict]:
-    """Street trees where the canopy height map (WRI/Meta, 1 m) has them: rows
+    """Street trees where the canopy height map (WRI/Meta, 1 m) has them, or
+    where a city's inventory records one (`records`, D-211): rows
     along the straight stretches of drawn roads of the given classes, on the
     verge just past the asphalt (`kerb` metres past its drawn half-width, and
     at least `offset` metres from its centre line), `spacing` metres apart.
@@ -552,7 +557,9 @@ def sidewalk_trees(
     parks and backyards; these stand on a road cell's own verge. A spot is
     kept where the map shows a tree at least `canopy` metres tall within
     `search` metres of the same place beside the real road, out of buildings
-    (as drawn) and landmarks' clear zones."""
+    (as drawn) and landmarks' clear zones. With `records`, a spot is kept where
+    an unclaimed recorded tree stands within `search` metres of that place,
+    which it claims; it is drawn as that tree's kind and seeded by its id."""
     classes = set(rule["roads"])
     spacing = float(rule.get("spacing", 12))
     kerb = float(rule.get("kerb", 2.0))
@@ -599,7 +606,7 @@ def sidewalk_trees(
     keep_roll = rng.uniform(size=ax.size)
     seeds = rng.integers(0, 2**31, size=ax.size)
     rots = rng.integers(0, 4, size=ax.size)
-    ok = p.inside(ax, ay) & (keep_roll < density)
+    ok = p.inside(ax, ay) & ((keep_roll < density) if records is None else True)
     if water is not None:
         ix = np.clip(ax.astype(np.int64), 0, p.cx - 1)
         iy = np.clip(ay.astype(np.int64), 0, p.cy - 1)
@@ -608,7 +615,25 @@ def sidewalk_trees(
     ok[k] = ~in_building(ax[k], ay[k]) & (roads.clearance(ax[k], ay[k]) >= 0.5 * kerb / m)
     k = np.nonzero(ok)[0]
     tall = np.zeros(ax.size, dtype=bool)
-    if canopy is not None and len(k):
+    claimed: dict[int, int] = {}  # spot → the recorded tree standing there
+    if records is not None and len(k):
+        # beside the real line the road was drawn from: a recorded tree on this
+        # side of it, out to the drawn verge and `search` beyond (the real
+        # street is narrower than the drawn one), within half a spacing along it
+        off = roads.line_offset(ox[k], oy[k])
+        across = off[:, 0] * nx[k] + off[:, 1] * ny[k]
+        x, y = p.from_cells(ax[k] + across * nx[k], ay[k] + across * ny[k])
+        lx, ly = p.from_cells(ox[k] + off[:, 0], oy[k] + off[:, 1])
+        reach = np.hypot(ax[k] - ox[k], ay[k] - oy[k]) * m + search
+        clear = ~in_clear_zone(x, y)
+        got = records.claim_beside(
+            lx[clear], ly[clear], nx[k][clear], -ny[k][clear], reach[clear], 0.5 * spacing
+        )
+        for j, t in zip(k[clear].tolist(), got.tolist(), strict=True):
+            if t >= 0:
+                claimed[j] = t
+        tall[list(claimed)] = True
+    elif canopy is not None and len(k):
         # the same place beside the line the road was drawn from (half a cell
         # off the drawn axis at most), in real metres
         off = roads.line_offset(ox[k], oy[k])
@@ -625,6 +650,12 @@ def sidewalk_trees(
                 h = np.maximum(h, canopy.sample(sx, sy, p.region.crs))
         tall[k] = h >= float(rule["canopy"])
     ok &= tall
+    if records is not None:
+        return [
+            records.instance(claimed[j], float(ax[j]), float(ay[j]), rule)
+            for j in sorted(claimed)
+            if ok[j]
+        ]
     return [
         {
             "g": rule["group"],
@@ -635,6 +666,137 @@ def sidewalk_trees(
         }
         for j in np.nonzero(ok)[0]
     ]
+
+
+class TreeRecords:
+    """A city's recorded trees (`sources.trees`, D-211) in projected metres,
+    each claimed by at most one spot. Order is the source's (by id), so claims
+    are deterministic."""
+
+    def __init__(self, rows: list[dict], crs):
+        from scipy.spatial import cKDTree
+
+        self.ids = [str(r["id"]) for r in rows]
+        self.species = [str(r.get("species") or "") for r in rows]
+        if rows:
+            xs, ys = transform_points(
+                "EPSG:4326", crs, [r["lon"] for r in rows], [r["lat"] for r in rows]
+            )
+            self.x, self.y = np.asarray(xs, dtype=float), np.asarray(ys, dtype=float)
+        else:
+            self.x = self.y = np.zeros(0)
+        self.kd = cKDTree(np.column_stack([self.x, self.y])) if rows else None
+        self.used = np.zeros(len(rows), dtype=bool)
+
+    def __len__(self) -> int:
+        return len(self.ids)
+
+    def claim_beside(
+        self,
+        bx: np.ndarray,
+        by: np.ndarray,
+        nx: np.ndarray,
+        ny: np.ndarray,
+        across: np.ndarray,
+        along: float,
+    ) -> np.ndarray:
+        """For each spot in order, beside a point (bx, by) of a road's line with
+        (nx, ny) the unit normal toward the spot's side (metres, y north): the
+        unclaimed tree on that side, at most `across` metres out and `along`
+        metres along the line, nearest along it (claimed now), or -1."""
+        out = np.full(len(bx), -1, dtype=np.int64)
+        if self.kd is None or not len(bx):
+            return out
+        reach = float(np.hypot(np.max(across), along))
+        near = self.kd.query_ball_point(np.column_stack([bx, by]), r=reach)
+        for i, cand in enumerate(near):
+            best, best_along = -1, math.inf
+            for t in sorted(cand):
+                if self.used[t]:
+                    continue
+                vx, vy = self.x[t] - bx[i], self.y[t] - by[i]
+                out_to = vx * nx[i] + vy * ny[i]
+                aside = abs(vy * nx[i] - vx * ny[i])
+                if 0.0 <= out_to <= across[i] and aside <= along and aside < best_along:
+                    best, best_along = t, aside
+            if best >= 0:
+                self.used[best] = True
+                out[i] = best
+        return out
+
+    def unclaimed(self) -> np.ndarray:
+        return np.flatnonzero(~self.used)
+
+    def group(self, t: int, rule: dict[str, Any]) -> str:
+        """The group a tree is drawn as: the first species rule listing its genus."""
+        genus = (self.species[t].split() or [""])[0].casefold()
+        for sp in rule.get("species") or []:
+            if genus and genus in {str(g).casefold() for g in sp["genus"]}:
+                return str(sp["group"])
+        return str(rule["group"])
+
+    def instance(self, t: int, cx: float, cy: float, rule: dict[str, Any]) -> dict:
+        seed = _stable_int(f"tree|{self.ids[t]}")
+        return {"g": self.group(t, rule), "x": cx, "y": cy, "s": seed % 2**31, "r": seed % 4}
+
+
+def free_trees(
+    p: Placement,
+    rule: dict[str, Any],
+    records: TreeRecords,
+    roads: DrawnRoads,
+    in_building,
+    in_clear_zone,
+    water: np.ndarray | None,
+    existing: list[dict],
+) -> tuple[list[dict], int]:
+    """The recorded trees no row took (medians, plazas, yards), each where it
+    is recorded (moved with its road, as buildings are), where that is clear:
+    inside the world, off water, buildings (as drawn), the drawn asphalt and
+    landmarks' clear zones, and not within half a `spacing` of another tree.
+    Returns the trees and how many were left out."""
+    idx = records.unclaimed()
+    if not len(idx):
+        return [], 0
+    m = p.m
+    kerb = float(rule.get("kerb", 2.0))
+    gap = 0.5 * float(rule.get("spacing", 12)) / m  # cells
+    x, y = records.x[idx], records.y[idx]
+    ax, ay = p.to_cells(x, y)
+    ok = p.inside(ax, ay) & ~in_clear_zone(x, y)
+    if water is not None:
+        ix = np.clip(ax.astype(np.int64), 0, p.cx - 1)
+        iy = np.clip(ay.astype(np.int64), 0, p.cy - 1)
+        ok &= ~water[iy, ix]
+    k = np.flatnonzero(ok)
+    ok[k] = ~in_building(ax[k], ay[k]) & (roads.clearance(ax[k], ay[k]) >= 0.5 * kerb / m)
+    # one tree a bucket of `gap` cells at most near another: the trees already placed first
+    buckets: dict[tuple[int, int], list[tuple[float, float]]] = {}
+
+    def near(cx: float, cy: float) -> bool:
+        bx, by = int(cx // gap), int(cy // gap)
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for qx, qy in buckets.get((bx + dx, by + dy), ()):
+                    if (qx - cx) ** 2 + (qy - cy) ** 2 < gap * gap:
+                        return True
+        return False
+
+    def add(cx: float, cy: float) -> None:
+        buckets.setdefault((int(cx // gap), int(cy // gap)), []).append((cx, cy))
+
+    for inst in existing:
+        if str(inst.get("g", "")).startswith("tree"):
+            add(float(inst["x"]), float(inst["y"]))
+    out = []
+    for j in np.flatnonzero(ok):
+        cx, cy = float(ax[j]), float(ay[j])
+        if near(cx, cy):
+            continue
+        add(cx, cy)
+        records.used[idx[j]] = True
+        out.append(records.instance(int(idx[j]), cx, cy, rule))
+    return out, int(len(idx) - len(out))
 
 
 def _in_footprints(instances: list[dict]):
@@ -2057,14 +2219,50 @@ def place(
     for i, rule in enumerate(spec.get("vegetation") or []):
         instances += scatter(p, rule, occupied, f"{i}", canopy)
     drawn = None
+    records: TreeRecords | None = None
+    free_rule = None
     for i, rule in enumerate(spec.get("streetTrees") or []):
-        if "canopy" not in rule:
+        if "canopy" not in rule and not rule.get("records"):
             instances += street_trees(p, rule, road_rows, occupied, f"{i}")
             continue
         if drawn is None:
             drawn = DrawnRoads(region, blocked.shape, streets or [], road_rows)
-        instances += sidewalk_trees(
-            p, rule, drawn, in_clear_zone, _in_footprints(instances), canopy, water, f"{i}"
+        if rule.get("records") and records is None:
+            # the city's own trees (D-211): one inventory, each tree claimed once
+            source = plugins.source(region, "trees")
+            records = TreeRecords(source.trees(region.lonlat_envelope()), region.crs)
+            progress.log(f"trees: {source.summary()}")
+        placed = sidewalk_trees(
+            p,
+            rule,
+            drawn,
+            in_clear_zone,
+            _in_footprints(instances),
+            canopy,
+            water,
+            f"{i}",
+            records=records if rule.get("records") else None,
+        )
+        instances += placed
+        if rule.get("records"):
+            progress.log(f"trees: {len(placed)} recorded trees in rows ({rule['group']})")
+            if free_rule is None and rule.get("free", True):
+                free_rule = rule
+    if records is not None and free_rule is not None:
+        freed, left = free_trees(
+            p,
+            free_rule,
+            records,
+            drawn,
+            _in_footprints(instances),
+            in_clear_zone,
+            water,
+            instances,
+        )
+        instances += freed
+        progress.log(
+            f"trees: {len(freed)} recorded trees where recorded, {left} of {len(records)} "
+            "left out (on asphalt, in buildings or beside another tree)"
         )
     # street furniture (M3): lights along roads, signals at major junctions
     for i, rule in enumerate(spec.get("streetProps") or []):

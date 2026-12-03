@@ -38,6 +38,7 @@ sources:
 | `canopy` | `sources.canopy` (default `meta-chm`) | `canopy:` rules, `ground.lawn.wooded` | `meta-chm` |
 | `heights` | `sources.heights` (default `usgs-3dep-lidar`) | `objects.buildings.lidar` | `usgs-3dep-lidar` (option `project`, required) |
 | `importance` | `sources.importance` (default `wikidata`) | `warp.importance` (`pixelworld importance`) | `wikidata` |
+| `trees` | `sources.trees` | `streetTrees` rules with `records: true` (D-211) | `datasf-trees` (San Francisco's Street Tree Inventory) |
 
 - **Options:** every key of the block but `kind` and the pipeline's own (`overview`, `resampling`) goes to the source. A source that declares its options has them checked by `pixelworld check` before anything is fetched; the others check them when opened.
 - **A role the spec doesn't use** isn't opened: a spec without `objects.typology` reads no facts, whatever `sources.facts` says.
@@ -268,13 +269,14 @@ The vector map (`pixelworld_pipeline.sources.features.FeatureSource`, role `feat
 
 A method a source doesn't implement raises `NotImplementedError`, so a spec that needs it fails with the source's name. `attribution` covers the map; `buildings_attribution` is added when a world places buildings.
 
-### 4.3 Canopy, heights and importance
+### 4.3 Canopy, heights, importance and recorded trees
 
 | Role | Contract | Method |
 |---|---|---|
 | `canopy` | `sources/canopy.py` `CanopySource` | `grid(box)`: an object whose `sample(xs, ys, crs)` gives tree heights in metres at projected points, 0 where there are none |
 | `heights` | `sources/lidar.py` `HeightSource` | `height_grid(box, crs, res, max_depth) -> HeightGrid | None`: heights of buildings above the ground on a `res`-metre grid in the region's CRS, None where there is no data |
 | `importance` | `importance.py` `ImportanceSource` | `places(region, min_links)`: `{id, label, lon, lat, sitelinks}` for famous places in the region, `sitelinks` scoring fame as Wikipedia's article count does |
+| `trees` | `sources/trees.py` `TreesSource` | `trees(box)`: a city's recorded trees in a lon/lat box, sorted by id: `{id, lon, lat, species, site}`, `species` the scientific name (`"Platanus x hispanica"`, `""` if unknown) and `site` where it stands in the source's words (`Median`, `Sidewalk`). A `streetTrees` rule with `records: true` puts each beside a drawn street in its row and draws it as its genus's group (`species:`); the rest stand where recorded where that's clear (D-211) |
 
 ## 5. Stage hooks
 

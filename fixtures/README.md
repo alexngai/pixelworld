@@ -1,8 +1,12 @@
-# Committed world packages
+# World packages
 
 World packages the dev app serves and the tests use. They are served as static files by the web app (`apps/web/vite.config.ts` sets this directory as Vite's `publicDir`).
 
-**Your own worlds:** build them into `fixtures/_try/<id>` (git-ignored) and open `http://localhost:5173/?world=/_try/<id>/`, or build them anywhere and serve them with `uv run pixelworld view <dir>`. A build without `--out` writes `fixtures/<id>`, which overwrites the committed package of that id. See [docs/worlds.md](../docs/worlds.md).
+**Where they come from:** the packages aren't in git. They live on Cloudflare R2 (`worlds.pixelworld.site`), pinned by `worlds.lock.json` at the repository's root: `pnpm fixtures:sync` downloads them here, with no credentials. A rebuilt world goes back by the Publish World workflow (`.github/workflows/publish-world.yml`), which builds it, uploads it under its own hash and opens a pull request updating the lock; `pnpm fixtures:publish <world>` does the same from a machine with R2 credentials.
+
+**Your own worlds:** build them into `fixtures/_try/<id>` (git-ignored) and open `http://localhost:5173/?world=/_try/<id>/`, or build them anywhere and serve them with `uv run pixelworld view <dir>`. A build without `--out` writes `fixtures/<id>`, which replaces the synced package of that id until the next `pnpm fixtures:sync`. See [docs/worlds.md](../docs/worlds.md).
+
+Each section below describes a package as built from its spec.
 
 ## grand-canyon-m0
 

@@ -274,6 +274,7 @@ Every key a region spec can hold, generated from the pipeline's schema ([`schema
 | `facts` | [mapping](#spec-sources-facts) | — | Building facts (D-055). |
 | `canopy` | [mapping](#spec-sources-canopy) | — | Tree canopy heights. |
 | `heights` | [mapping](#spec-sources-heights) | — | Measured building heights (D-052). |
+| `trees` | [mapping](#spec-sources-trees) | — | A city's own inventory of its trees. |
 | `importance` | [mapping](#spec-sources-importance) | — | Place fame, for warped layouts. |
 | `roads` | [mapping](#spec-sources-roads) | **required** | The road network. |
 | `rivers` | [mapping](#spec-sources-rivers) | `{ subtypes: [river] }` | River lines. |
@@ -337,6 +338,15 @@ Other keys here are the source's options.
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `kind` | string | `usgs-3dep-lidar` | Building heights for `objects.buildings.lidar`: `usgs-3dep-lidar` (with `project:`, a USGS 3DEP EPT project). |
+
+<a id="spec-sources-trees"></a>
+#### `sources.trees`
+
+Other keys here are the source's options.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `kind` | string | **required** | Recorded trees for `streetTrees` rules with `records` (D-211): `datasf-trees` (San Francisco's Street Tree Inventory), or an installed source. |
 
 <a id="spec-sources-importance"></a>
 #### `sources.importance`
@@ -784,9 +794,20 @@ Other keys here are the source's options.
 | `diagonal` | string | — | With `along`: the group placed where the road runs diagonally, for a model drawn along x = y. |
 | `slants` | list of strings | — | With `along`: two groups for the 2:1 directions (26.6° and 63.4° from east), for models drawn along (2, −1) and (1, −2). |
 | `canopy` | number, ≥ 0 (m) | — | On the verge past the drawn asphalt, where the canopy map has trees this tall. |
-| `kerb` | number, ≥ 0 (m) | 2 | With `canopy`: distance past the drawn asphalt. |
-| `search` | number, ≥ 0 (m) | 3 | With `canopy`: how far to look for a mapped tree. |
+| `kerb` | number, ≥ 0 (m) | 2 | With `canopy` or `records`: distance past the drawn asphalt. |
+| `search` | number, ≥ 0 (m) | 3 | With `canopy` or `records`: how far to look for a mapped or recorded tree. |
 | `density` | number, in [0, 1] | 1 | With `canopy`: share of spots kept. |
+| `records` | true/false | — | On the verge past the drawn asphalt, where the trees source (`sources.trees`) records a tree within `search` metres of the same place beside the real road; each drawn as its species' group (`species`), else as `group`. |
+| `species` | [list of mappings](#spec-objects-streettrees-species) | — | With `records`: groups by genus, the first that lists a tree's genus wins. |
+| `free` | true/false | true | With `records`: recorded trees no row takes (medians, plazas, yards) stand where recorded, where the ground is clear of asphalt, buildings, water and other trees. |
+
+<a id="spec-objects-streettrees-species"></a>
+#### `objects.streetTrees[].species[]`
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `group` | string | **required** | The group a tree of these genera is drawn as. |
+| `genus` | list of strings | **required** | Genera, as the first word of the recorded scientific name (`Phoenix`). |
 
 <a id="spec-objects-streetprops"></a>
 #### `objects.streetProps[]`
@@ -806,8 +827,8 @@ Other keys here are the source's options.
 | `diagonal` | string | — | With `along`: the group placed where the road runs diagonally, for a model drawn along x = y. |
 | `slants` | list of strings | — | With `along`: two groups for the 2:1 directions (26.6° and 63.4° from east), for models drawn along (2, −1) and (1, −2). |
 | `canopy` | number, ≥ 0 (m) | — | On the verge past the drawn asphalt, where the canopy map has trees this tall. |
-| `kerb` | number, ≥ 0 (m) | 2 | With `canopy`: distance past the drawn asphalt. |
-| `search` | number, ≥ 0 (m) | 3 | With `canopy`: how far to look for a mapped tree. |
+| `kerb` | number, ≥ 0 (m) | 2 | With `canopy` or `records`: distance past the drawn asphalt. |
+| `search` | number, ≥ 0 (m) | 3 | With `canopy` or `records`: how far to look for a mapped or recorded tree. |
 | `density` | number, in [0, 1] | 1 | With `canopy`: share of spots kept. |
 | `at` | one of `junctions` | — | Two per junction of 3+ roads, on opposite corners. |
 | `wires` | string | — | Strung props (D-098): one row on each street's left at `offset` (default 3 m), joined through junctions where the street runs on straight, and a span of this group from each prop to the next. |

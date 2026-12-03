@@ -648,6 +648,14 @@ SOURCES = Map(
             ),
             "Measured building heights (D-052).",
         ),
+        "trees": Key(
+            source_ref(
+                "trees",
+                "Recorded trees for `streetTrees` rules with `records` (D-211): `datasf-trees` "
+                "(San Francisco's Street Tree Inventory), or an installed source.",
+            ),
+            "A city's own inventory of its trees.",
+        ),
         "importance": Key(
             source_ref(
                 "importance",
@@ -1142,7 +1150,9 @@ def _scatter_rule(v: dict, path: KeyPath, ctx: Ctx) -> None:
 
 
 def _row_rule(v: dict, path: KeyPath, ctx: Ctx) -> None:
-    if v.get("at") == "junctions" or "canopy" in v:
+    if v.get("records") and "canopy" in v:
+        ctx.add((*path, "records"), "takes trees from the records or the canopy map, not both")
+    if v.get("at") == "junctions" or "canopy" in v or v.get("records"):
         return
     if v.get("spacing") is None:
         ctx.add((*path, "spacing"), "is missing (required for rows along roads)")
@@ -1210,11 +1220,47 @@ ROW_RULE_KEYS = {
         Num(0, unit="m"),
         "On the verge past the drawn asphalt, where the canopy map has trees this tall.",
     ),
-    "kerb": Key(Num(0, unit="m"), "With `canopy`: distance past the drawn asphalt.", "2"),
-    "search": Key(Num(0, unit="m"), "With `canopy`: how far to look for a mapped tree.", "3"),
+    "kerb": Key(
+        Num(0, unit="m"), "With `canopy` or `records`: distance past the drawn asphalt.", "2"
+    ),
+    "search": Key(
+        Num(0, unit="m"),
+        "With `canopy` or `records`: how far to look for a mapped or recorded tree.",
+        "3",
+    ),
     "density": Key(Num(0, 1), "With `canopy`: share of spots kept.", "1"),
 }
-STREET_TREE_RULE = Map(dict(ROW_RULE_KEYS), rule=_row_rule)
+TREE_SPECIES = Map(
+    {
+        "group": Key(Str(), "The group a tree of these genera is drawn as.", required=True),
+        "genus": Key(
+            ListOf(Str(), min_items=1),
+            "Genera, as the first word of the recorded scientific name (`Phoenix`).",
+            required=True,
+        ),
+    },
+    name="species rule",
+)
+# street trees from a city's inventory (`sources.trees`, D-211)
+TREE_RECORD_KEYS = {
+    "records": Key(
+        Bool(),
+        "On the verge past the drawn asphalt, where the trees source (`sources.trees`) "
+        "records a tree within `search` metres of the same place beside the real road; "
+        "each drawn as its species' group (`species`), else as `group`.",
+    ),
+    "species": Key(
+        ListOf(TREE_SPECIES),
+        "With `records`: groups by genus, the first that lists a tree's genus wins.",
+    ),
+    "free": Key(
+        Bool(),
+        "With `records`: recorded trees no row takes (medians, plazas, yards) stand where "
+        "recorded, where the ground is clear of asphalt, buildings, water and other trees.",
+        "true",
+    ),
+}
+STREET_TREE_RULE = Map(dict(ROW_RULE_KEYS) | TREE_RECORD_KEYS, rule=_row_rule)
 STREET_PROP_RULE = Map(
     ROW_RULE_KEYS
     | {
