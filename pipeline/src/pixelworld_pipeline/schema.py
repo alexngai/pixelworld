@@ -1436,6 +1436,8 @@ DEPICTION = Map(
 def _recorded_rule(v: dict, path: KeyPath, ctx: Ctx) -> None:
     if "kerb" in v and not v.get("street"):
         ctx.add((*path, "kerb"), "only applies with `street: true`")
+    if "faceOthers" in v and v.get("street"):
+        ctx.add((*path, "faceOthers"), "a prop with `street: true` faces its street")
 
 
 RECORDED_PROP_RULE = Map(
@@ -1470,6 +1472,12 @@ RECORDED_PROP_RULE = Map(
             "With `street`: how far from a road's line a record may stand and still be "
             "moved to its verge.",
             "25",
+        ),
+        "faceOthers": Key(
+            Num(0, lo_open=True, unit="m"),
+            "Turned to face the middle of the rule's other records within this distance "
+            "(basketball hoops: down their court, whether courts lie end to end or side by "
+            "side, D-220). One with none near is turned by its seed.",
         ),
         "bounds": Key(BBOX, "Only within this box."),
     },
@@ -1508,8 +1516,8 @@ OBJECTS = Map(
         ),
         "recordedProps": Key(
             ListOf(RECORDED_PROP_RULE),
-            "Props where a city records them (D-215): benches, lamp posts, drinking "
-            "fountains, play structures, bus shelters.",
+            "Props where a city records them (D-215, D-220): benches, lamp posts, drinking "
+            "fountains, play structures, bus shelters, bins, signs, basketball hoops.",
         ),
         "walls": Key(
             ListOf(

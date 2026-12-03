@@ -2,9 +2,10 @@ import type { Generator } from "./assets";
 import { VoxelModel } from "./voxel";
 
 /**
- * Street and park furniture (D-215, D-217): benches, picnic tables, drinking
- * fountains, play structures, bus shelters and park lamp posts, placed where a
- * city records them (`recordedProps`), and stairs on a stairway's line.
+ * Street and park furniture (D-215, D-217, D-220): benches, picnic tables,
+ * drinking fountains, play structures, bus shelters, park lamp posts, bins,
+ * bollards, signs and basketball hoops, placed where a city records them
+ * (`recordedProps`), and stairs on a stairway's line.
  *
  * At the walking level a voxel is about 0.6 m, so a bench is three voxels long
  * and a shelter four: shapes read by their silhouette, not their detail. Each
@@ -120,6 +121,48 @@ export const FURNITURE_GENERATORS: Record<string, Generator> = {
     m.fill(0, 0, 0, 1, 2, 3, frame);
     m.fill(0, 0, 1, 1, 1, 3, ad);
     m.fill(0, 0, 3, L, 2, 4, roof);
+    return m;
+  },
+
+  /**
+   * A post a voxel square under a cap (D-220): a litter bin under its lid, a
+   * bollard. roles: body (variants by seed: `body.concrete` …), cap (default
+   * the body's). params: height (2).
+   */
+  post: ({ rand, ramp, ramps, param }) => {
+    const h = Math.max(1, Math.round(param("height", 2)));
+    const m = new VoxelModel(1, 1, h);
+    const body = m.material(pickRamp(ramps, ramp, rand, "body"));
+    if (h > 1) m.fill(0, 0, 0, 1, 1, h - 1, body);
+    m.set(0, 0, h - 1, ramps("cap").length ? m.material(ramp("cap")) : body);
+    return m;
+  },
+
+  /**
+   * Park sign (D-220): a board `width` voxels wide and two high on a post at
+   * each end (one post under a board a voxel wide). Its face is either side.
+   * roles: board, post. params: width (3).
+   */
+  parkSign: ({ ramp, param }) => {
+    const W = Math.max(1, Math.round(param("width", 3)));
+    const m = new VoxelModel(W, 1, 3);
+    const post = m.material(ramp("post"));
+    for (const x of new Set([0, W - 1])) m.set(x, 0, 0, post);
+    m.fill(0, 0, 1, W, 1, 3, m.material(ramp("board")));
+    return m;
+  },
+
+  /**
+   * Basketball hoop (D-220): a backboard three voxels wide and two high on a
+   * pole behind it, its bottom about 3 m up, the rim in front at the board's
+   * foot. Its front (the court) faces −y. roles: pole, board, rim.
+   */
+  basketballHoop: ({ ramp }) => {
+    const m = new VoxelModel(3, 3, 7);
+    const pole = m.material(ramp("pole"));
+    m.fill(1, 2, 0, 2, 3, 7, pole);
+    m.fill(0, 1, 5, 3, 2, 7, m.material(ramp("board")));
+    m.set(1, 0, 5, m.material(ramp("rim")));
     return m;
   },
 

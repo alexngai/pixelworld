@@ -144,6 +144,40 @@ describe("facade paint and roofs", () => {
     }
   });
 
+  it("draws a side gable where the ridge was measured along the street (D-220)", () => {
+    // a house 15 voxels wide and 14 deep, its front at y = 0 (facing -y)
+    const mask = rect(15, 14);
+    const top = (m: VoxelModel, x: number, y: number) => {
+      for (let z = m.sz - 1; z >= 0; z--) if (m.get(x, y, z)) return z;
+      return -1;
+    };
+    for (const group of ["building.rowhouse.victorian", "building.rowhouse.stucco"]) {
+      for (let seed = 1; seed <= 8; seed++) {
+        const make = (ridge?: number) =>
+          generateModel(style.assets, rampIds, group, {
+            seed,
+            mask,
+            heightVox: 12,
+            hints: { front: 6, year: 1925, floors: 2, roof: "gabled", ...(ridge !== undefined ? { ridge } : {}) },
+          });
+        // along x, the street: the ridge halfway back, level from one lot line to the other
+        const side = make(0);
+        expect(problems(side, mask), `${group} ${seed}`).toEqual([]);
+        expect(top(side, 7, 8), `${group} ${seed}`).toBeGreaterThanOrEqual(top(side, 7, 1) + 3);
+        expect(top(side, 3, 8)).toBe(top(side, 11, 8));
+        expect(top(side, 7, 8)).toBeGreaterThan(top(side, 7, 13));
+        // from the street back (along y), or at 45°: the front gable the house had without it
+        const front = make();
+        for (const ridge of [2, 1]) {
+          const m = make(ridge);
+          for (let y = 0; y < 14; y++)
+            for (let x = 0; x < 15; x++) expect(top(m, x, y), `${group} ${seed} ridge ${ridge} at ${x} ${y}`).toBe(top(front, x, y));
+        }
+        expect(top(front, 7, 7)).toBeGreaterThan(top(front, 1, 7));
+      }
+    }
+  });
+
   it("sets each house in a row off with a parapet on one lot line", () => {
     // a lot facing -y: seen from the street, along runs toward -x, so along 0 is x = 4
     expect(facadeOf(rect(5, 19), 6).along[4]).toBe(0);

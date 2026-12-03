@@ -22,14 +22,22 @@ and each is scored by its consensus: the returns within TOL of it. A pitched
 shape is taken where it explains clearly more of the roof than a plane does
 (PITCH_GAIN), rises MIN_RISE metres or more from eaves to ridge and pitches
 between MIN_PITCH and MAX_PITCH; hipped where it explains more than the better
-gable (HIP_GAIN). A roof no model explains MIN_SHARE of (a stepped or broken
-one, a footprint the lidar doesn't match) gets no shape: the generator's own
-choice stands.
+gable (HIP_GAIN). A gable's ridge runs along the long axis unless one across it
+explains ACROSS_GAIN times as much (most roofs run that way, D-220); where the
+fit isn't that sure, it gives no direction. A roof no model explains MIN_SHARE
+of (a stepped or broken one, a footprint the lidar doesn't match) gets no
+shape: the generator's own choice stands.
 """
 
 from __future__ import annotations
 
 import math
+import multiprocessing
+import os
+import sys
+import threading
+from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
 from typing import Any
 
 import numpy as np
@@ -48,6 +56,9 @@ RIDGE_OFFSET = 0.4  # a ridge as far as this share of the half-width off the mid
 MIN_RISE = 1.0  # metres, eaves to ridge
 MIN_PITCH, MAX_PITCH = 0.15, 1.7  # rise over run of a pitched roof: 8.5 to 60 degrees
 SQUARE = 1.2  # A / B under this: a hipped roof is pyramidal
+ACROSS_GAIN = 1.25  # a ridge across the long axis explains this many times one along it
+PARALLEL_MIN = 2000  # roofs: fewer are fitted in this process
+MAX_WORKERS = 8
 
 
 def frame(poly) -> tuple[np.ndarray, np.ndarray, np.ndarray, float, float]:
@@ -90,8 +101,10 @@ def _fit(cols: np.ndarray, z: np.ndarray, steps: int = 8) -> tuple[np.ndarray, i
 def fit_roof(points: np.ndarray, poly) -> dict[str, Any] | None:
     """A roof's shape from its returns: points (n, 3) x, y, z in the polygon's
     projected metres. {"shape", "ridge" ("long" or "short" for a gable: the axis
-    its ridge runs along), "rise" (m), "share" (of the main roof explained),
-    "n" (returns on the main roof)}, or None."""
+    its ridge runs along; None where a ridge across the long axis explains less
+    than ACROSS_GAIN times the best along it, at any pitch), "axis" (that ridge
+    as a unit vector (x, y) in those metres), "rise" (m), "share" (of the main roof explained), "n"
+    (returns on the main roof)}, or None."""
     if len(points) < MIN_POINTS:
         return None
     centre, eu, ev, A, B = frame(poly)
@@ -111,10 +124,16 @@ def fit_roof(points: np.ndarray, poly) -> dict[str, Any] | None:
     # fits best of a few offsets from the middle (a roof narrower than its
     # footprint, a dormer on one side)
     gables = []
+    ridged = {
+        "long": 0,
+        "short": 0,
+    }  # the most returns a ridge along each axis explains, at any pitch
     for ridge, across, half in (("long", v, B), ("short", u, A)):
         for off in np.linspace(-RIDGE_OFFSET * half, RIDGE_OFFSET * half, 5):
             coef, inl = _fit(np.column_stack([one, np.abs(across - off)]), z)
             pitch = -float(coef[1])
+            if pitch > 0:
+                ridged[ridge] = max(ridged[ridge], inl)
             if MIN_PITCH <= pitch <= MAX_PITCH and pitch * half >= MIN_RISE:
                 gables.append((inl, ridge, pitch * half))
     if gables:
@@ -130,7 +149,13 @@ def fit_roof(points: np.ndarray, poly) -> dict[str, Any] | None:
             ):
                 shape = "pyramidal" if A / max(B, 1e-9) < SQUARE else "hipped"
                 return _out(shape, None, pitch * B, hip_in / n, n)
-            return _out("gabled", ridge, rise, g_in / n, n)
+            # a ridge across the long axis, against the run of roofs, only where it is
+            # clearly so (D-220); else the gable's direction is left to the generator
+            if ridge == "short" and g_in < ACROSS_GAIN * ridged["long"]:
+                return _out("gabled", None, rise, g_in / n, n)
+            out = _out("gabled", ridge, rise, g_in / n, n)
+            out["axis"] = tuple(round(float(c), 4) for c in (eu if ridge == "long" else ev))
+            return out
     if plane_in >= MIN_SHARE * n:
         if slope < SKILLION_SLOPE:
             return _out("flat", None, 0.0, plane_in / n, n)
@@ -147,3 +172,66 @@ def _out(shape: str, ridge: str | None, rise: float, share: float, n: int) -> di
         "share": round(float(share), 2),
         "n": n,
     }
+
+
+def _fit_chunk(chunk: tuple[list[np.ndarray], list]) -> list[dict[str, Any] | None]:
+    points, polys = chunk
+    return [fit_roof(p, q) for p, q in zip(points, polys, strict=True)]
+
+
+# the roofs a pool of forked workers fits, by index: inherited, not pickled
+_JOB: tuple[list[np.ndarray], list] | None = None
+
+
+def _fit_range(span: tuple[int, int]) -> list[dict[str, Any] | None]:
+    assert _JOB is not None
+    points, polys = _JOB
+    return [fit_roof(points[i], polys[i]) for i in range(*span)]
+
+
+def _cores() -> int:
+    try:
+        return len(os.sched_getaffinity(0))
+    except AttributeError:  # not on Linux
+        return os.cpu_count() or 1
+
+
+def _fork():
+    """A context that forks workers, where that is safe: on Linux, with no
+    other Python thread running (one could hold a lock the workers then wait
+    on; native pools, such as OpenBLAS's, reset themselves across a fork).
+    Forked, they share the returns (nothing pickled) and don't run the main
+    module again, as spawned ones would (a script calling the pipeline without
+    a `__main__` guard). None elsewhere."""
+    if sys.platform != "linux" or threading.active_count() > 1:
+        return None
+    return multiprocessing.get_context("fork")
+
+
+def fit_roofs(
+    points: list[np.ndarray], polys: list, workers: int = 0
+) -> list[dict[str, Any] | None]:
+    """fit_roof over many footprints, their results in order. On `workers`
+    forked processes (0: one a core, at most MAX_WORKERS), in chunks; in this
+    one for fewer than PARALLEL_MIN roofs, where forking isn't safe (_fork) or
+    if the pool breaks. Each roof's fit is its own, so the results are the same
+    either way (about 2 ms a roof on one core)."""
+    global _JOB
+    n = len(points)
+    if workers <= 0:
+        workers = min(MAX_WORKERS, _cores())
+    ctx = _fork() if workers > 1 and n >= PARALLEL_MIN else None
+    if ctx is None:
+        return _fit_chunk((points, polys))
+    size = max(64, -(-n // (workers * 4)))
+    _JOB = (points, polys)
+    try:
+        out: list[dict[str, Any] | None] = []
+        with ProcessPoolExecutor(workers, mp_context=ctx) as ex:
+            for part in ex.map(_fit_range, [(i, min(n, i + size)) for i in range(0, n, size)]):
+                out.extend(part)
+        return out
+    except BrokenProcessPool:
+        return _fit_chunk((points, polys))
+    finally:
+        _JOB = None

@@ -105,6 +105,12 @@ objects:
     - { group: prop.picnic, layer: park-assets, types: [Table, Picnic Table] }
     - { group: prop.fountain.drinking, layer: park-assets, types: [Drinking Fountain] }
     - { group: prop.playground, layer: park-assets, types: [Play Structure], spacing: 4 }
+    # bins, bollards, signs and basketball hoops (D-220); each hoop turned down
+    # its court, toward the others on it
+    - { group: prop.bin, layer: park-assets, types: [Trash Can] }
+    - { group: prop.bollard, layer: park-assets, types: [Bollard] }
+    - { group: prop.sign, layer: park-assets, types: [Signage] }
+    - { group: prop.hoop, layer: park-assets, types: [Basketball Hoop], faceOthers: 35 }
     - { group: prop.shelter, layer: transit-stops, types: [Shelter], street: true, kerb: 1.5 }
   # the city's stairways as flights up their hills (D-217): the Filbert and
   # Greenwich Steps, Vallejo's, the Lyon Street Steps

@@ -42,12 +42,20 @@ def test_each_shape_is_told_by_its_returns(angle):
     gabled = roofs.fit_roof(_returns(house, lambda u, v: 103 - 0.8 * np.abs(v), rng), house)
     assert gabled["shape"] == "gabled" and gabled["ridge"] == "long"
     assert gabled["rise"] == pytest.approx(2.8, abs=0.3)
+    # the ridge's axis: north, turned with the house
+    t = np.radians(angle)
+    ax, ay = gabled["axis"]
+    assert abs(ax * -np.sin(t) + ay * np.cos(t)) == pytest.approx(1.0, abs=1e-3)
     flat = roofs.fit_roof(_returns(house, lambda u, v: 100.0 + 0.01 * u, rng), house)
     assert flat["shape"] == "flat"
     # a ridge across a wide house, off the middle by a metre
     wide = _rect(12, 18, angle)
     across = roofs.fit_roof(_returns(wide, lambda u, v: 104 - 0.45 * np.abs(u - 1.0), rng), wide)
     assert (across["shape"], across["ridge"]) == ("gabled", "short")
+    assert abs(across["axis"][0] * np.cos(t) + across["axis"][1] * np.sin(t)) == pytest.approx(
+        1.0, abs=1e-3
+    )
+    assert "axis" not in flat
     hipped = roofs.fit_roof(
         _returns(wide, lambda u, v: 100 + 0.7 * np.minimum(9 - np.abs(u), 6 - np.abs(v)), rng),
         wide,
@@ -61,6 +69,18 @@ def test_each_shape_is_told_by_its_returns(angle):
     assert pyramid["shape"] == "pyramidal"
     shed = roofs.fit_roof(_returns(wide, lambda u, v: 100 + 0.35 * v, rng, clutter=0.1), wide)
     assert shed["shape"] == "skillion"
+
+
+def test_a_ridge_across_the_long_axis_needs_a_clear_margin(monkeypatch):
+    rng = np.random.default_rng(9)
+    wide = _rect(12, 18)
+    pts = _returns(wide, lambda u, v: 104 - 0.45 * np.abs(u - 1.0), rng)
+    clear = roofs.fit_roof(pts, wide)
+    assert (clear["ridge"], clear["axis"] is not None) == ("short", True)
+    # short of the margin: still a gable, its direction left to the generator
+    monkeypatch.setattr(roofs, "ACROSS_GAIN", 100.0)
+    unsure = roofs.fit_roof(pts, wide)
+    assert (unsure["shape"], unsure["ridge"]) == ("gabled", None) and "axis" not in unsure
 
 
 def test_a_roof_nothing_explains_has_no_shape():
@@ -125,11 +145,89 @@ def test_shapes_fill_only_roofs_records_leave_open(monkeypatch):
         crs = CRS
 
     found = [{"g": "building.house"}, {"g": "building.house", "rs": "dome"}]
-    out = objects.lidar_roof_shapes(Region(), found, polys, [(-123, 37, -122, 38)], {"depth": 7})
+
+    def to_cells(xs, ys, shift=True):
+        return (np.asarray(xs) - X0) / 10, (Y0 + 100 - np.asarray(ys)) / 10
+
+    out = objects.lidar_roof_shapes(
+        Region(), found, polys, [(-123, 37, -122, 38)], {"depth": 7}, to_cells=to_cells
+    )
     # the second keeps the shape its record gives; only the first is read
     assert [f.get("rs") for f in out] == ["gabled", "dome"]
     assert heights.asked == [(1, 7, 0.75)]
     assert out[0]["_rsl"] is True
+    # its ridge runs north-south, along the world's y (D-220)
+    assert out[0]["rd"] == 2 and "rd" not in out[1]
+
+
+def test_ridge_turns_count_45_degree_steps_from_x_with_y_south():
+    def to_cells(xs, ys, shift=True):
+        return np.asarray(xs) / 10, -np.asarray(ys) / 10
+
+    s = np.sqrt(0.5)
+    axes = np.array([[1, 0], [0, 1], [s, s], [s, -s], [-1, 0], [0.98, 0.2]])
+    got = objects.ridge_turns(to_cells, np.zeros((len(axes), 2)), axes)
+    # east, north, north-east (up and right: 135°), south-east, west (a ridge has no front), ~east
+    assert got.tolist() == [0, 2, 3, 1, 0, 0]
+    assert objects.ridge_turns(to_cells, np.zeros((0, 2)), np.zeros((0, 2))).tolist() == []
+
+
+# numpy's OpenBLAS threads count as threads to Python's fork warning; they reset
+# themselves across a fork (roofs._fork checks for Python threads)
+@pytest.mark.filterwarnings("ignore:This process .* is multi-threaded:DeprecationWarning")
+def test_fitting_on_several_processes_gives_the_same_roofs(monkeypatch):
+    rng = np.random.default_rng(11)
+    polys, points = [], []
+    for k in range(12):
+        poly = shapely.affinity.translate(_rect(7 + k % 3, 18, 10.0 * k), 30 * k, 0)
+        shape = k % 3
+        h = [
+            lambda u, v: 103 - 0.8 * np.abs(v),
+            lambda u, v: 100.0 + 0 * u,
+            lambda u, v: 100 + 0.35 * v,
+        ][shape]
+        polys.append(poly)
+        points.append(_returns(poly, h, rng))
+    monkeypatch.setattr(roofs, "PARALLEL_MIN", 4)
+    serial = roofs.fit_roofs(points, polys, workers=1)
+    assert [f["shape"] for f in serial[:3]] == ["gabled", "flat", "skillion"]
+    # forked where that's safe (on Linux, no other thread running)
+    pooled = []
+    real = roofs.ProcessPoolExecutor
+
+    def pool(*args, **kwargs):
+        pooled.append(kwargs["mp_context"].get_start_method())
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(roofs, "ProcessPoolExecutor", pool)
+    monkeypatch.setattr(roofs, "_fork", lambda: roofs.multiprocessing.get_context("fork"))
+    assert roofs.fit_roofs(points, polys, workers=2) == serial
+    assert pooled == ["fork"] and roofs._JOB is None
+    # elsewhere, or with another thread running, in this process
+    monkeypatch.setattr(roofs, "_fork", lambda: None)
+    assert roofs.fit_roofs(points, polys, workers=2) == serial and len(pooled) == 1
+
+
+def test_a_broken_pool_falls_back_to_this_process(monkeypatch):
+    rng = np.random.default_rng(2)
+    polys = [shapely.affinity.translate(_rect(7, 18), 30 * k, 0) for k in range(5)]
+    points = [_returns(q, lambda u, v: 103 - 0.8 * np.abs(v), rng) for q in polys]
+
+    class Broken:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            raise roofs.BrokenProcessPool("a worker died")
+
+        def __exit__(self, *exc):
+            return False
+
+    monkeypatch.setattr(roofs, "PARALLEL_MIN", 2)
+    monkeypatch.setattr(roofs, "ProcessPoolExecutor", Broken)
+    monkeypatch.setattr(roofs, "_fork", lambda: roofs.multiprocessing.get_context("fork"))
+    assert roofs.fit_roofs(points, polys, workers=2) == roofs.fit_roofs(points, polys, workers=1)
+    assert roofs._JOB is None
 
 
 def test_nodes_fetch_a_subtrees_counts_only_to_go_deeper(monkeypatch):

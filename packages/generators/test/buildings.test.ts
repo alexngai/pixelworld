@@ -68,6 +68,29 @@ describe("building generator v2 follows the style guide", () => {
     expect(n).toBe(4 * 4 * 2 * 6);
   });
 
+  it("runs a gable's ridge the way it was measured (D-220), else along the longer side", () => {
+    const mask = rectMask(12, 8);
+    const top = (m: VoxelModel, x: number, y: number) => {
+      let z = m.sz - 1;
+      while (z >= 0 && !m.get(x, y, z)) z--;
+      return z;
+    };
+    const make = (ridge?: number) =>
+      generateModel(style.assets, rampIds, "building.residential", { seed: 5, mask, heightVox: 6, hints: { roof: "gabled", ridge } });
+    // along x: high down the middle row, low at the long sides, level along the ridge
+    for (const m of [make(), make(0)]) {
+      expect(top(m, 6, 4)).toBeGreaterThan(top(m, 6, 0));
+      expect(top(m, 0, 4)).toBe(top(m, 11, 4));
+    }
+    // measured along y: high down the middle column instead
+    const across = make(2);
+    expect(top(across, 6, 2)).toBeGreaterThan(top(across, 0, 2));
+    expect(top(across, 6, 0)).toBe(top(across, 6, 7));
+    expect(check(across, mask)).toEqual([]);
+    // at 45° to the footprint, the longer side decides
+    expect(top(make(1), 6, 4)).toBe(top(make(), 6, 4));
+  });
+
   it("makes a broad, low building with a pyramidal roof a pyramid of glass", () => {
     const mask = rectMask(20, 20);
     const m = generateModel(style.assets, rampIds, "building.tower", { seed: 3, mask, heightVox: 30, hints: { roof: "pyramidal" } });

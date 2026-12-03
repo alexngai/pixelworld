@@ -1239,6 +1239,28 @@ def facing(dx: np.ndarray, dy: np.ndarray) -> np.ndarray:
     )
 
 
+def face_others(
+    ax: np.ndarray, ay: np.ndarray, x: np.ndarray, y: np.ndarray, within: float, turn: np.ndarray
+) -> np.ndarray:
+    """Each point's quarter turn toward the middle of the others within `within`
+    metres (x, y projected), in cells (ax, ay); `turn` where none is near or the
+    middle is the point itself. Of hoops at a court's two ends the middle is the
+    other end, and of courts side by side it lies down the courts, not across."""
+    from scipy.spatial import cKDTree
+
+    out = turn.copy()
+    tree = cKDTree(np.column_stack([x, y]))
+    for j, near in enumerate(tree.query_ball_point(np.column_stack([x, y]), within)):
+        others = [k for k in near if k != j]
+        if not others:
+            continue
+        dx = float(np.mean(ax[others]) - ax[j])
+        dy = float(np.mean(ay[others]) - ay[j])
+        if dx * dx + dy * dy > 1e-12:
+            out[j] = int(facing(np.array([dx]), np.array([dy]))[0])
+    return out
+
+
 def recorded_props(
     p: Placement,
     rule: dict[str, Any],
@@ -1255,6 +1277,8 @@ def recorded_props(
     already placed. With `street`, a record within `reach` of a road's line is
     first moved to `kerb` metres past its drawn asphalt and turned to face it
     (bus shelters, recorded at the curb of a street drawn wider or narrower).
+    With `faceOthers`, each is turned to face the middle of the rule's other
+    records within that many metres (basketball hoops, D-220).
     Returns the props, and how many were left out by reason."""
     rows = of_types(rows, rule["types"])
     if "bounds" in rule:
@@ -1266,6 +1290,8 @@ def recorded_props(
     x, y = project_records(rows, p.region.crs)
     ax, ay = p.to_cells(x, y)
     turn = np.array([_stable_int(f"prop|{r['id']}") % 4 for r in rows], dtype=np.int64)
+    if rule.get("faceOthers") and len(rows) > 1:
+        turn = face_others(ax, ay, x, y, float(rule["faceOthers"]), turn)
     left: dict[str, int] = {}
     ok = np.ones(len(rows), dtype=bool)
     if rule.get("street"):
@@ -1412,12 +1438,30 @@ def _hints(row: dict) -> dict:
     return out
 
 
+def ridge_turns(to_cells, centres: np.ndarray, axes: np.ndarray) -> np.ndarray:
+    """Ridges' directions in the world's cells (`rd`): 0-3 in 45° steps from +x,
+    y growing south (as `fr`, modulo a half turn: a ridge has no front). `centres`
+    and `axes` (unit vectors) are in projected metres."""
+    if not len(centres):
+        return np.zeros(0, dtype=np.int64)
+    x0, y0 = to_cells(centres[:, 0], centres[:, 1], shift=False)
+    x1, y1 = to_cells(centres[:, 0] + 5 * axes[:, 0], centres[:, 1] + 5 * axes[:, 1], shift=False)
+    ang = np.degrees(np.arctan2(np.asarray(y1) - y0, np.asarray(x1) - x0)) % 180.0
+    return (np.rint(ang / 45.0).astype(np.int64)) % 4
+
+
 def lidar_roof_shapes(
-    region: Region, found: list[dict], polys: list, boxes: list, spec: dict[str, Any]
+    region: Region,
+    found: list[dict],
+    polys: list,
+    boxes: list,
+    spec: dict[str, Any],
+    to_cells=None,
 ) -> list[dict]:
     """Roof shapes fitted to the lidar returns off each footprint (D-219, roofs.py)
-    as the generator's hint (`rs`) where Overture names none. `found` and
-    `polys` (projected footprints) run together."""
+    as the generator's hint (`rs`) where Overture names none, and with `to_cells`
+    (projected metres to cells) a gable's ridge direction (`rd`, D-220). `found`
+    and `polys` (projected footprints) run together."""
     from . import roofs
 
     heights = plugins.source(region, "heights")
@@ -1428,14 +1472,22 @@ def lidar_roof_shapes(
     e = max(b[2] for b in boxes)
     n = max(b[3] for b in boxes)
     points = heights.roof_points((w, s, e, n), region.crs, [polys[i] for i in todo], depth, inset)
+    fits = roofs.fit_roofs(points, [polys[i] for i in todo])
     counts: dict[str, int] = {}
-    for i, pts in zip(todo, points, strict=True):
-        fit = roofs.fit_roof(pts, polys[i])
+    ridged: list[tuple[int, Any, tuple[float, float]]] = []
+    for i, fit in zip(todo, fits, strict=True):
         if fit is None:
             continue
         found[i]["rs"] = fit["shape"]
         found[i]["_rsl"] = True  # fitted: the facts' shape, where they give one, before it
         counts[fit["shape"]] = counts.get(fit["shape"], 0) + 1
+        if fit.get("axis") is not None:
+            ridged.append((i, polys[i], fit["axis"]))
+    if to_cells is not None and ridged:
+        centres = np.array([roofs.frame(poly)[0] for _, poly, _ in ridged])
+        turns = ridge_turns(to_cells, centres, np.array([a for _, _, a in ridged], dtype=float))
+        for (i, _, _), t in zip(ridged, turns, strict=True):
+            found[i]["rd"] = int(t)
     shown = ", ".join(f"{k} {v}" for k, v in sorted(counts.items(), key=lambda kv: -kv[1]))
     progress.log(
         f"roof shapes: {sum(counts.values())} of {len(todo)} roofs Overture gives none "
@@ -1743,6 +1795,7 @@ def type_buildings(
                 and ("rs" not in found[i] or found[i].pop("_rsl", False))
             ):
                 found[i]["rs"] = f["roof"]
+                found[i].pop("rd", None)  # the fitted ridge went with the fitted shape
                 roofed += 1
         known = sum(f is not None for f in got)
         progress.log(
@@ -2447,7 +2500,9 @@ def place(
             progress.log(f"roof colours: {took} of {len(found)} roofs, {imagery.summary()}")
         shapes_spec = spec["buildings"].get("roofShapes")
         if shapes_spec is not None:
-            found = lidar_roof_shapes(region, found, building_polys, boxes, shapes_spec)
+            found = lidar_roof_shapes(
+                region, found, building_polys, boxes, shapes_spec, to_cells=p.to_cells
+            )
         dropped = lidar_stats.pop("implausible", 0)
         if dropped:
             progress.log(f"buildings: dropped {dropped} implausible footprints in parks")

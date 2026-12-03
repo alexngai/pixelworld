@@ -224,6 +224,7 @@ Status values:
 | D-217 | Art for recorded furniture and stairways: benches, tables, fountains, play structures, shelters, park lamp posts, and stairs that climb from the ground at one end of a flight to the ground at the other | Accepted |
 | D-218 | Sidewalk widths from the city's survey: each sidewalk as wide as its block side measures | Accepted |
 | D-219 | Roof shapes from lidar: each roof flat, gabled, hipped or pyramidal from the survey's returns off it | Accepted |
+| D-220 | A measured gable's ridge drawn the way it runs; Rec and Park's bins, bollards, signs and basketball hoops; roofs fitted on every core | Accepted |
 
 ---
 
@@ -3183,7 +3184,7 @@ The point is more room for visual interest; both halves are wanted.
   - **A signal where it is recorded.** A signal's point is on the real corner, which falls in the drawn street (drawn wider than the real one): the prop goes to a drawn junction's corner instead.
   - **Stops without shelters.** A bare pole every block or two reads as noise at a voxel of 0.6 m, and 848 of the 1,370 stops in the box have no shelter. Only shelters are drawn.
 - **Not done:**
-  - Rec and Park's other asset types (bins, bollards, signs, sports equipment).
+  - Rec and Park's other asset types (bins, bollards, signs, sports equipment): bins, bollards, signs and basketball hoops since D-220.
   - Furniture outside parks: the city's sidewalk benches and bike racks are other datasets.
 
 ### D-216: Roof colours from aerial imagery: each roof drawn in the ramp nearest its colour seen from above (accepted)
@@ -3229,12 +3230,35 @@ The point is more room for visual interest; both halves are wanted.
 - **Checked:** on 1,380 footprints around Haight and Buena Vista, the fitted shapes laid over NAIP: the gables are the dark shingled roofs, their ridges along them, and the flat ones the pale tar and gravel.
 - **Measured:**
   - **`sf-walk`:** shapes for 30,704 of the 43,481 roofs Overture gives none (71%): 24,944 flat, 5,085 gabled, 573 shed, 93 hipped, 9 pyramidal. Victorians are gabled on 43% of the roofs it classifies (the seed gave 30%), the stucco rows almost never (168 of the 6,300 it classifies).
-  - **Cost:** the 855 nodes to depth 6 are 608 MB of LAZ, downloaded once and decoded on each build. With them cached, the build took 358 s, against 264 s without roof shapes (and 200 s before D-215); fitting is about 2 ms a roof, on one core. Rebuilt, the package is the same (`packageHash` 18eaf198…).
+  - **Cost:** the 855 nodes to depth 6 are 608 MB of LAZ, downloaded once and decoded on each build. With them cached, the build took 358 s, against 264 s without roof shapes (and 200 s before D-215); fitting is about 2 ms a roof, on one core (on every core since D-220). Rebuilt, the package is the same (`packageHash` 18eaf198…).
   - **Size** (D-215 to D-219 together): objects went from 109,943 to 115,910, the objects file from 2.73 to 3.16 MB and the package from 3.89 to 4.33 MB.
 - **Rejected:**
   - **Fitting every return in the footprint.** A quarter to a third of a row house's returns are light wells, rear wings a storey down and gaps between houses: least squares straddled the two levels, and even trimmed to 80% it called most roofs nothing.
   - **The ridge at the footprint's middle only.** A roof narrower than its footprint (a porch, a rear deck under the outline) put the ridge off the middle, and the fit missed it.
 - **Not done:**
-  - The ridge's direction as a hint: nearly all measured gables run along the footprint's long axis (front to back; 307 of 314 in the Haight sample), as the generators draw them; the few across it are drawn along it too.
+  - The ridge's direction as a hint: nearly all measured gables run along the footprint's long axis (front to back; 307 of 314 in the Haight sample), as the generators draw them; the few across it are drawn along it too. Drawn the way it runs since D-220.
   - Dormers, towers and the Queen Anne's turrets.
   - Other cities: any 3DEP project serves (`sources.heights`).
+
+### D-220: A measured gable's ridge drawn the way it runs; Rec and Park's bins, bollards, signs and basketball hoops; roofs fitted on every core (accepted)
+- **Why:** D-215 and D-219 left three things open. The fit knew which way each gable's ridge runs, but the generators ran every ridge back from the street. Rec and Park records trash cans, signs, bollards and athletic equipment that were not drawn (562, 137, 4 and 101 of them in the walking box). And the 43,000 roofs of `sf-walk` were fitted on one core.
+- **What:**
+  - **The ridge** (`rd`): a gable's ridge from D-219's fit, turned into the world's cells and put on the instance as 0–3 in 45° steps from +x with y growing south (as `fr`, modulo a half turn: a ridge has no front). A facts source's shape that replaces the fitted one (D-100) drops it. Generators get it as `hints.ridge`, turned with a view's yaw.
+    - **Only where the fit is sure:** a ridge across the footprint's long axis keeps its direction only where it explains 1.25 times the returns the best ridge along that axis does, at any pitch (`ACROSS_GAIN`). Otherwise the roof is still gabled but has no direction, and the generator's own choice stands. Most roofs run along their footprint, so a ridge along it needs no margin.
+    - **San Francisco's row houses** (`packages/city-sf`): where the ridge runs along the street (two 45° steps from the front's direction), a side gable. It slopes to the front and the back, its ridge halfway back and straight across the front whatever is recessed under it, its gable ends on the lot lines, at most 8 voxels high. A ridge from the street back, or at 45° to the front, is the front gable it was.
+    - **The built-in `building`:** a gable's ridge along x or y as measured; otherwise (or at 45°) along the longer side, as before.
+  - **Park furniture** (`packages/generators` furniture): `post`, a voxel square under a cap (a bin under its lid, dark metal or concrete by seed; a bollard), `parkSign` (a wooden board three voxels wide and two high on a post at each end) and `basketballHoop` (a backboard three wide and two high on a pole behind it, about 3 m up, the rim in front). The bay-area style pack has an asset for each (bins dark and signs brown: in green they were lost on the lawns, and grey bins on the plazas), and `sf-walk` has a `recordedProps` rule for each of `Trash Can`, `Bollard`, `Signage` and `Basketball Hoop`.
+  - **`faceOthers`** (`recordedProps`): each prop is turned to face the middle of the rule's other records within that many metres. San Francisco's 36 recorded hoops stand 9 to 10 m from their neighbour where courts lie side by side, and 17 to 27 m from the one across a court. The middle of the others within 35 m lies down the court either way. A hoop with none near (a half court) is turned by its seed.
+  - **Fitting on every core** (`roofs.fit_roofs`): the roofs are fitted in chunks on a pool of processes, one a core (at most 8), with their results in order. Each roof's fit is its own, so the results are the same. The workers are forked, so they share the returns (nothing is pickled) and don't run the main module again, as spawned ones would in a script that calls the pipeline without a `__main__` guard. Where forking isn't safe (off Linux, or with another Python thread running, as in the build server; native pools such as OpenBLAS's reset themselves across a fork) or the pool breaks, the fit runs in the build's own process.
+- **Measured** (`sf-walk`):
+  - **Ridges:** 4,998 of the 5,085 measured gables have a direction: 4,109 run back from the street, 730 along it (12 at 45° to it, 147 on buildings with no front). Of the row houses and houses, 520 are now side gables: 344 on lots whose long side faces the street (wide lots and corners) and 176 with the ridge across the footprint. Without the margin, 305 row houses and houses had a ridge across their footprint (240 of them side gables), and 40% of those fits beat a ridge along the footprint by less than a quarter.
+  - **Furniture:** 479 bins, 107 signs, 13 basketball hoops and the 4 bollards. Left out: of the bins, 40 on the drawn asphalt, 29 outside the world, 19 in a building, 22 beside another and 2 on water; of the signs, 19 on the asphalt, 8 in a building and 2 outside the world; 3 hoops on the asphalt.
+  - **Cost:** fitting `sf-walk`'s 43,640 footprints took 80 s on one core and 20 s on four (reading their returns, 33 s): about a minute off a build with its downloads cached (292 s with nothing else running, against 358 s). Rebuilt, the package is the same (`packageHash` d85154a1…).
+  - **Size:** 116,513 objects (603 more); the objects file 3.16 to 3.17 MB, the package 4.33 to 4.34 MB.
+- **Rejected:**
+  - **The ridge as along or across the footprint's long axis** (OSM's `roof:orientation`). On a near-square footprint the long axis of the fit's rectangle and of the generator's voxel mask can disagree, which would turn the ridge. A direction in the world's cells means the same to both.
+  - **Taking the better ridge, whichever axis.** Too many of the ridges across a footprint won by a few returns (above), against a prior the other way: the Haight sample (D-219) had 7 of 314 gables across their footprint.
+  - **Facing the nearest hoop.** For 12 of the 36 hoops the nearest is the one beside it, 9 to 10 m away, not the one across the court.
+- **Not done:**
+  - The 75 athletic accessories in the box with no recorded kind; bike racks (53), game tables (20) and flag poles (14).
+  - A shed roof's fall and a hip's ridge: only gables carry a direction.

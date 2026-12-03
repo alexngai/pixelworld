@@ -554,6 +554,10 @@
     },
     "prop.shelter": { "generator": "busShelter", "ramps": { "glass": "glass", "roof": "bridge-grey", "frame": "bridge-grey", "ad": "lit" } },
     "prop.stairs": { "generator": "stairs", "ramps": { "tread": "concrete", "cheek": "bridge-grey" } },
+    "prop.bin": { "generator": "post", "ramps": { "body": "roof-slate", "body.concrete": "concrete", "cap": "asphalt" }, "params": { "height": 2 } },
+    "prop.bollard": { "generator": "post", "ramps": { "body": "roof-slate" }, "params": { "height": 2 } },
+    "prop.sign": { "generator": "parkSign", "ramps": { "board": "bark", "post": "roof-slate" }, "params": { "width": 3 } },
+    "prop.hoop": { "generator": "basketballHoop", "ramps": { "pole": "bridge-grey", "board": "paint-white", "rim": "bridge-orange" } },
     "prop.cablecar": {
       "generator": "cableCar",
       "ramps": { "body": "chinatown-red", "trim": "paint-cream", "accent": "tower-gold", "roof": "roof-slate", "wood": "bark", "window": "glass", "frame": "asphalt",

@@ -273,8 +273,8 @@ const GENERATORS: Record<string, Generator> = {
   /**
    * Building v2 (M3): an extruded footprint with a roof, a facade pattern and
    * rooftop details. `style` 0 residential, 1 low-rise, 2 tower. The roof comes
-   * from the data where Overture has one (pyramidal, dome, hipped, gabled),
-   * else from the style. Towers may step back near the top; facades pick a
+   * from the data where Overture has one (pyramidal, dome, hipped, gabled;
+   * a gable's ridge the way it was measured, D-220), else from the style. Towers may step back near the top; facades pick a
    * pattern by seed (punched windows, ribbons, fins, curtain wall).
    */
   building: ({ rand, ramp, ramps, param, mask, heightVox, hints }) => {
@@ -379,8 +379,10 @@ const GENERATORS: Record<string, Generator> = {
             const u = 1 - de / md;
             colTop = Hw + Math.round(capH * Math.sqrt(Math.max(0, 1 - u * u)));
           } else if (roofShape === "gabled") {
-            // ridge along the longer side: rise with the distance across the short side
-            const across = sx >= sy ? Math.min(y, sy - 1 - y) + 1 : Math.min(x, sx - 1 - x) + 1;
+            // the ridge where it was measured (along x or y, D-220), else along the
+            // longer side: rise with the distance across it
+            const alongX = hints?.ridge === 0 ? true : hints?.ridge === 2 ? false : sx >= sy;
+            const across = alongX ? Math.min(y, sy - 1 - y) + 1 : Math.min(x, sx - 1 - x) + 1;
             colTop = Hw + Math.min(capH, across);
           } else colTop = Hw + Math.min(capH, de); // hipped
           for (let z = Hw; z < colTop; z++) m.set(x, y, z, pure ? wall : roof);

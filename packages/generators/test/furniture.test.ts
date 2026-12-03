@@ -14,6 +14,10 @@ const catalog: AssetCatalog = {
   "prop.shelter": { generator: "busShelter", ramps: { glass: "glass", roof: "stone", frame: "iron", ad: "lit" } },
   "prop.lamppost": { generator: "lampPost", ramps: { pole: "iron", lamp: "lit" } },
   "prop.stairs": { generator: "stairs", ramps: { tread: "stone", cheek: "iron" } },
+  "prop.bin": { generator: "post", ramps: { body: "wood", "body.stone": "stone", cap: "iron" } },
+  "prop.bollard": { generator: "post", ramps: { body: "iron" } },
+  "prop.sign": { generator: "parkSign", ramps: { board: "white", post: "iron" } },
+  "prop.hoop": { generator: "basketballHoop", ramps: { pole: "iron", board: "white", rim: "red" } },
 };
 const rampIds = new Map(["wood", "iron", "stone", "white", "red", "glass", "lit"].map((n, i) => [n, i + 1]));
 const ramp = (m: VoxelModel, x: number, y: number, z: number) => {
@@ -44,6 +48,21 @@ describe("furniture", () => {
     const turned = rotateModel(bench, 1);
     expect([turned.sx, turned.sy]).toEqual([2, 3]);
     expect([ramp(turned, 1, 1, 1), ramp(turned, 0, 1, 2)]).toEqual([1, 1]);
+  });
+
+  it("draws bins, bollards, signs and hoops (D-220)", () => {
+    const bins = Array.from({ length: 12 }, (_, s) => generateModel(catalog, rampIds, "prop.bin", { seed: s }));
+    // a can under its lid, in either body colour by seed
+    for (const bin of bins) expect([bin.sx, bin.sy, bin.sz, ramp(bin, 0, 0, 1)]).toEqual([1, 1, 2, 2]);
+    expect(new Set(bins.map((b) => ramp(b, 0, 0, 0)))).toEqual(new Set([1, 3]));
+    const bollard = generateModel(catalog, rampIds, "prop.bollard", { seed: 1 });
+    expect([ramp(bollard, 0, 0, 0), ramp(bollard, 0, 0, 1)]).toEqual([2, 2]);
+    // a board on two posts, open between them
+    const sign = generateModel(catalog, rampIds, "prop.sign", { seed: 1 });
+    expect([ramp(sign, 0, 0, 0), ramp(sign, 1, 0, 0), ramp(sign, 2, 0, 0), ramp(sign, 1, 0, 2)]).toEqual([2, 0, 2, 4]);
+    // the rim in front of the board, toward the court (−y); the pole behind it
+    const hoop = generateModel(catalog, rampIds, "prop.hoop", { seed: 1 });
+    expect([ramp(hoop, 1, 0, 5), ramp(hoop, 0, 1, 6), ramp(hoop, 1, 2, 0), ramp(hoop, 1, 0, 0)]).toEqual([5, 4, 2, 0]);
   });
 
   it("varies a play structure's colours by seed", () => {

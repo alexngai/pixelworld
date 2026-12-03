@@ -38,6 +38,8 @@ export interface ObjectInstance {
   id?: string;
   /** Overture roof shape (buildings, M3): flat, pyramidal, dome, hipped, gabled, … */
   rs?: string;
+  /** A measured gable's ridge direction (D-220): 0-3 in 45° steps from +x, y growing south (as fr, modulo a half turn). */
+  rd?: number;
   /** Overture facade material, e.g. glass (buildings, M3). */
   fm?: string;
   /** Overture facade colour (#rrggbb), kept for later use. */
@@ -114,9 +116,11 @@ export interface GenContext {
   heightVox?: number;
   /**
    * Hints from the data (buildings): Overture roof shape and facade material,
-   * and the typology's street front, corner lot, year built and storeys (D-055).
+   * a measured gable's ridge direction (0-3, 45° steps from +x in the model's
+   * frame, D-220), and the typology's street front, corner lot, year built and
+   * storeys (D-055).
    */
-  hints?: { roof?: string; facade?: string; front?: number; corner?: boolean; year?: number; floors?: number };
+  hints?: { roof?: string; ridge?: number; facade?: string; front?: number; corner?: boolean; year?: number; floors?: number };
   /**
    * Where the model sits (footprint objects): its (0, 0) corner in world cells
    * and the voxel size in cells; for a piece of a long landmark, the whole line.
@@ -414,6 +418,7 @@ export function buildObjects(instances: ObjectInstance[], opts: ObjectBuildOptio
       if (inst.rs || inst.fm || inst.fr !== undefined || inst.fl !== undefined)
         ctx.hints = {
           roof: inst.rs,
+          ridge: inst.rd,
           facade: inst.fm,
           front: inst.fr,
           corner: inst.cn === 1,
@@ -430,6 +435,7 @@ export function buildObjects(instances: ObjectInstance[], opts: ObjectBuildOptio
         const fp = yawRad ? inst.fp.map(toFrame) : inst.fp;
         const fh = yawRad && inst.fh ? inst.fh.map((ring) => ring.map(toFrame)) : inst.fh;
         if (yawRad && ctx.hints?.front !== undefined) ctx.hints.front = ((Math.round(ctx.hints.front + yawDeg / 45) % 8) + 8) % 8;
+        if (yawRad && ctx.hints?.ridge !== undefined) ctx.hints.ridge = ((Math.round(ctx.hints.ridge + yawDeg / 45) % 4) + 4) % 4;
         const fpm = footprintMask(fp, opts.voxel.h, fh);
         ctx.mask = fpm.mask;
         ctx.frame = { x0: fpm.x0, y0: fpm.y0, voxel: opts.voxel.h };

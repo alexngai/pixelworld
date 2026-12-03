@@ -710,7 +710,7 @@ Other keys here are the source's options.
 | `streetTrees` | [list of mappings](#spec-objects-streettrees) | — | Rows of trees along roads. |
 | `streetProps` | [list of mappings](#spec-objects-streetprops) | — | Street lights and signals: rows, or at junctions. |
 | `stairs` | [mapping](#spec-objects-stairs) | — | Stairways drawn as flights of steps on their lines (D-217): each piece climbs from the ground at one end to the ground at the other. |
-| `recordedProps` | [list of mappings](#spec-objects-recordedprops) | — | Props where a city records them (D-215): benches, lamp posts, drinking fountains, play structures, bus shelters. |
+| `recordedProps` | [list of mappings](#spec-objects-recordedprops) | — | Props where a city records them (D-215, D-220): benches, lamp posts, drinking fountains, play structures, bus shelters, bins, signs, basketball hoops. |
 | `walls` | [list of mappings](#spec-objects-walls) | — | Walls along Overture's barrier lines, in segments turned with them (D-104). |
 | `pools` | [list of mappings](#spec-objects-pools) | — | The map's water areas as objects on their own outlines, at their water's level: hot pools drawn in rings of colour (D-138). An area takes the first rule it matches. |
 | `landmarks` | list of ids or mappings | — | Landmarks: registry ids (`worlds/_landmarks/`), `{ id, …overrides }`, or inline mappings. |
@@ -907,6 +907,7 @@ Other keys here are the source's options.
 | `street` | true/false | — | Beside the street (bus shelters): moved off the drawn asphalt onto the verge, `kerb` metres past it, and turned to face the street. |
 | `kerb` | number, ≥ 0 (m) | 1.5 | With `street`: distance past the drawn asphalt. |
 | `reach` | number, > 0 (m) | 25 | With `street`: how far from a road's line a record may stand and still be moved to its verge. |
+| `faceOthers` | number, > 0 (m) | — | Turned to face the middle of the rule's other records within this distance (basketball hoops: down their court, whether courts lie end to end or side by side, D-220). One with none near is turned by its seed. |
 | `bounds` | [west, south, east, north] (lon/lat) | — | Only within this box. |
 
 <a id="spec-objects-walls"></a>

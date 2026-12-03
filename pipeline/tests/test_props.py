@@ -72,6 +72,23 @@ def test_street_props_move_to_the_verge_and_face_the_street():
     assert objects.facing(np.array([0, 1, 0, -1]), np.array([-1, 0, 1, 0])).tolist() == [0, 1, 2, 3]
 
 
+def test_hoops_face_down_their_courts():
+    region, p, roads = _world()
+    # (20 m cells) two full courts side by side along x, 26 m long and 15 m apart;
+    # one court along y; a lone hoop
+    cells = [(18, 15), (19.3, 15), (18, 15.75), (19.3, 15.75), (5.5, 20.5), (5.5, 21.8), (25, 5)]
+    rows = _rows(p, cells, [("Athletic Accessories", "Basketball Hoop")] * len(cells))
+    rule = {"group": "prop.hoop", "layer": "park-assets", "types": ["Basketball Hoop"]}
+    seeded, _ = objects.recorded_props(p, rule, rows, roads, _none, _none, None)
+    placed, left = objects.recorded_props(
+        p, {**rule, "faceOthers": 35}, rows, roads, _none, _none, None
+    )
+    assert left == {} and len(placed) == 7
+    # east, west, east, west (down the courts, not across); south, north; the lone one by its seed
+    assert [i["r"] for i in placed[:6]] == [1, 3, 1, 3, 2, 0]
+    assert placed[6]["r"] == seeded[6]["r"]
+
+
 def _segment(sid, a, b, ca, cb):
     return {
         "id": sid,
