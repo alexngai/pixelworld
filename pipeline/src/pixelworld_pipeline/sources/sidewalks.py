@@ -14,7 +14,8 @@ A sidewalks source is a source of role `sidewalks` (plugins.py), selected by
 The build (`sidewalk_widths`) gives each Overture sidewalk the width of the
 record beside it: one whose street runs parallel to it, on its side.
 
-Built in: `datasf-sidewalks`, San Francisco Public Works' sidewalk widths.
+Built in: `datasf-sidewalks`, San Francisco's sidewalk widths (SFMTA; AECOM's
+2014 survey, on the city's street centre lines).
 """
 
 from __future__ import annotations
@@ -31,11 +32,11 @@ from ..schema import Key, Str
 from . import http, socrata
 
 BASE = "https://data.sf.gov/resource/"
-SIDEWALKS = "4g86-grxu"  # Sidewalk Widths (Public Works)
+SIDEWALKS = "4g86-grxu"  # Sidewalk Widths (2014), SFMTA
 FOOT = 0.3048
 ATTRIBUTION = {
     "name": (
-        "DataSF: Sidewalk Widths (Public Works; version as fetched, see the build log; "
+        "DataSF: Sidewalk Widths (2014) (SFMTA; version as fetched, see the build log; "
         "modified: widths given to the sidewalks beside each block)"
     ),
     "license": "ODC PDDL 1.0",
@@ -71,9 +72,10 @@ def side(text: Any) -> str:
 
 
 class DataSFSidewalks(SidewalksSource):
-    """The `datasf-sidewalks` source: Public Works' sidewalk widths (feet, as
-    built: `sidewalk_f`), read through the Socrata API (counted, D-212) and
-    cached under datasf/. A width of 0 or less is a code, not a width: left out."""
+    """The `datasf-sidewalks` source: SFMTA's sidewalk widths (feet, as built:
+    `sidewalk_f`, from a 2014 survey), read through the Socrata API (counted,
+    D-212) and cached under datasf/. A width of 0 or less is a code (unknown, or
+    one that varies), not a width: left out."""
 
     attribution = ATTRIBUTION
     options_schema = {
@@ -97,7 +99,8 @@ class DataSFSidewalks(SidewalksSource):
             SIDEWALKS,
             {
                 "$select": "objectid,side,sidewalk_f,shape",
-                "$where": f"within_box(shape, {n}, {w}, {s}, {e}) AND sidewalk_f > 0",
+                # (sidewalk_f is text on the server: widths of 0 or less are left out below)
+                "$where": f"within_box(shape, {n}, {w}, {s}, {e})",
             },
             cache="datasf",
             name=f"sidewalks-{w:.4f}_{s:.4f}_{e:.4f}_{n:.4f}-{version}",

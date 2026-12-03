@@ -70,6 +70,12 @@ def test_sides_and_the_datasf_source(tmp_path, monkeypatch):
             "shape": {"type": "LineString", "coordinates": [[-122.42, 37.77], [-122.41, 37.77]]},
         },
         {"objectid": "13", "side": "N", "sidewalk_f": "12"},
+        {
+            "objectid": "14",
+            "side": "Both",
+            "sidewalk_f": "0",  # a code, not a width
+            "shape": {"type": "LineString", "coordinates": [[-122.42, 37.76], [-122.41, 37.76]]},
+        },
     ]
     asked = []
 
@@ -79,7 +85,7 @@ def test_sides_and_the_datasf_source(tmp_path, monkeypatch):
         if q.get("$select", "").startswith("max(data_as_of)"):
             return json.dumps([{"v": "2024-06-17T10:06:33.830"}]).encode()
         if q.get("$select", "").startswith("count(*)"):
-            return json.dumps([{"n": "3"}]).encode()
+            return json.dumps([{"n": "4"}]).encode()
         return json.dumps(data[int(q["$offset"]) :]).encode()
 
     monkeypatch.setattr(http, "CACHE_ROOT", tmp_path)
@@ -91,7 +97,8 @@ def test_sides_and_the_datasf_source(tmp_path, monkeypatch):
         ("12", "SE", 3.048),
     ]
     page = next(q for q in asked if "$offset" in q)
-    assert page["$where"].endswith("AND sidewalk_f > 0")
+    # the width is text on the server: a numeric filter there is refused (HTTP 400)
+    assert page["$where"].startswith("within_box(") and "sidewalk_f" not in page["$where"]
     assert "2024-06-17: 2 block sides" in source.summary()
     assert plugins.load_source("sidewalks", "datasf-sidewalks") is sidewalks.DataSFSidewalks
     assert plugins.attribution({"sidewalks": {"kind": "datasf-sidewalks"}}, "sidewalks") == [

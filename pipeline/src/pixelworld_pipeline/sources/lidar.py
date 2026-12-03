@@ -72,16 +72,17 @@ def nodes(project: str, box: tuple[float, float, float, float], max_depth: int) 
     while pending:
         key = pending.pop()
         count = hier.get(key)
-        if count == -1:  # the subtree's counts live in their own file
-            hier |= _json(project, f"ept-hierarchy/{key}.json")
-            count = hier.get(key)
         if not count:
             continue
         x0, y0, x1, y1 = node_bounds(cube, key)
         if x1 < box[0] or x0 > box[2] or y1 < box[1] or y0 > box[3]:
             continue
-        out.append(key)
         d, x, y, z = (int(v) for v in key.split("-"))
+        # -1: the node has points, and its subtree's counts live in their own
+        # file, fetched only to go deeper
+        if count == -1 and d < max_depth:
+            hier |= _json(project, f"ept-hierarchy/{key}.json")
+        out.append(key)
         if d < max_depth:
             for dx in (0, 1):
                 for dy in (0, 1):

@@ -273,9 +273,11 @@ Every key a region spec can hold, generated from the pipeline's schema ([`schema
 | `features` | [mapping](#spec-sources-features) | **required** | The vector map (D-110). |
 | `facts` | [mapping](#spec-sources-facts) | — | Building facts (D-055). |
 | `canopy` | [mapping](#spec-sources-canopy) | — | Tree canopy heights. |
-| `heights` | [mapping](#spec-sources-heights) | — | Measured building heights (D-052). |
+| `heights` | [mapping](#spec-sources-heights) | — | Measured building heights and roofs (D-052, D-219). |
 | `trees` | [mapping](#spec-sources-trees) | — | A city's own inventory of its trees. |
 | `props` | [mapping](#spec-sources-props) | — | A city's own records of its signals, benches, lamp posts and shelters. |
+| `imagery` | [mapping](#spec-sources-imagery) | — | Aerial imagery, for colours seen from above. |
+| `sidewalks` | [mapping](#spec-sources-sidewalks) | — | A city's survey of its sidewalks' widths. |
 | `importance` | [mapping](#spec-sources-importance) | — | Place fame, for warped layouts. |
 | `roads` | [mapping](#spec-sources-roads) | **required** | The road network. |
 | `rivers` | [mapping](#spec-sources-rivers) | `{ subtypes: [river] }` | River lines. |
@@ -338,7 +340,7 @@ Other keys here are the source's options.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `kind` | string | `usgs-3dep-lidar` | Building heights for `objects.buildings.lidar`: `usgs-3dep-lidar` (with `project:`, a USGS 3DEP EPT project). |
+| `kind` | string | `usgs-3dep-lidar` | Building heights for `objects.buildings.lidar`, and the returns off each roof for `objects.buildings.roofShapes`: `usgs-3dep-lidar` (with `project:`, a USGS 3DEP EPT project). |
 
 <a id="spec-sources-trees"></a>
 #### `sources.trees`
@@ -357,6 +359,24 @@ Other keys here are the source's options.
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `kind` | string | **required** | Recorded street and park furniture for `recordedProps` rules and `streetProps` rules with `records` (D-215): `datasf-props` (San Francisco's signals, park assets and Muni stops), or an installed source. |
+
+<a id="spec-sources-imagery"></a>
+#### `sources.imagery`
+
+Other keys here are the source's options.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `kind` | string | **required** | Aerial imagery for `objects.buildings.roofColors` (D-216): `naip` (the USDA's NAIP, contiguous US; option `year`), or an installed source. |
+
+<a id="spec-sources-sidewalks"></a>
+#### `sources.sidewalks`
+
+Other keys here are the source's options.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `kind` | string | **required** | Recorded sidewalk widths (D-218): each of Overture's sidewalks drawn as wide as the record beside it says (`widths` must be on): `datasf-sidewalks` (San Francisco's, SFMTA), or an installed source. |
 
 <a id="spec-sources-importance"></a>
 #### `sources.importance`
@@ -689,6 +709,7 @@ Other keys here are the source's options.
 | `vegetation` | [list of mappings](#spec-objects-vegetation) | — | Trees and shrubs scattered by land cover. |
 | `streetTrees` | [list of mappings](#spec-objects-streettrees) | — | Rows of trees along roads. |
 | `streetProps` | [list of mappings](#spec-objects-streetprops) | — | Street lights and signals: rows, or at junctions. |
+| `stairs` | [mapping](#spec-objects-stairs) | — | Stairways drawn as flights of steps on their lines (D-217): each piece climbs from the ground at one end to the ground at the other. |
 | `recordedProps` | [list of mappings](#spec-objects-recordedprops) | — | Props where a city records them (D-215): benches, lamp posts, drinking fountains, play structures, bus shelters. |
 | `walls` | [list of mappings](#spec-objects-walls) | — | Walls along Overture's barrier lines, in segments turned with them (D-104). |
 | `pools` | [list of mappings](#spec-objects-pools) | — | The map's water areas as objects on their own outlines, at their water's level: hot pools drawn in rings of colour (D-138). An area takes the first rule it matches. |
@@ -712,6 +733,8 @@ Other keys here are the source's options.
 | `courtyards` | true/false | false | Keep footprints' courtyards (their holes, as `fh`) instead of filling them. |
 | `implausible` | [mapping](#spec-objects-buildings-implausible) | on | Footprints in parks that are really trees are dropped (null keeps every one). |
 | `lidar` | [mapping](#spec-objects-buildings-lidar) | — | Heights and tower parts from measured heights (`sources.heights`: USGS 3DEP lidar). |
+| `roofColors` | [mapping](#spec-objects-buildings-roofcolors) | — | Each roof's colour from aerial imagery (`sources.imagery`, D-216) where Overture records none, drawn in the nearest of the ramps its asset allows (`roofColors` in the style pack). `{}` for the defaults. |
+| `roofShapes` | [mapping](#spec-objects-buildings-roofshapes) | — | Each roof's shape (flat, gabled, hipped, pyramidal or skillion) fitted to the lidar returns off it (`sources.heights`, D-219), where Overture and the facts name none: the hint the building generators draw a roof by. `{}` for the defaults. |
 
 <a id="spec-objects-buildings-implausible"></a>
 #### `objects.buildings.implausible`
@@ -732,6 +755,21 @@ Other keys here are the source's options.
 | `depth` | integer, ≥ 0 | 6 | Point-cloud octree depth read. |
 | `towerGap` | number, ≥ 0 (m) | 25 | Roofs this far above the median are tower parts. |
 | `minTowerArea` | number, ≥ 0 (m²) | 600 | Smallest tower part. |
+
+<a id="spec-objects-buildings-roofcolors"></a>
+#### `objects.buildings.roofColors`
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `inset` | number, ≥ 0 (m) | 1 | How far inside its outline a roof is sampled (eaves, walls, shadows). |
+
+<a id="spec-objects-buildings-roofshapes"></a>
+#### `objects.buildings.roofShapes`
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `depth` | integer, 1–12 | 6 | How deep in the survey's octree to read: each level about four times the returns (6 is about one a square metre). |
+| `inset` | number, ≥ 0 (m) | 0.75 | How far inside its outline a roof's returns are taken (walls, eaves). |
 
 <a id="spec-objects-typology"></a>
 #### `objects.typology`
@@ -845,6 +883,17 @@ Other keys here are the source's options.
 | `records` | string | — | With `at: junctions`: a layer of the props source (`sources.props`, D-215); only at the junction nearest each record of it (of `types`) within `search` metres. |
 | `types` | list of strings | every type | With `records`: the record types (or subtypes) that count. |
 | `wires` | string | — | Strung props (D-098): one row on each street's left at `offset` (default 3 m), joined through junctions where the street runs on straight, and a span of this group from each prop to the next. |
+
+<a id="spec-objects-stairs"></a>
+#### `objects.stairs`
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `group` | string | **required** | The group of a flight. |
+| `classes` | list of `path`, `cycleway`, `steps`, `footway`, `sidewalk`, `crosswalk`, `pedestrian` | `[steps]` | The path classes drawn as flights. |
+| `segmentMeters` | number, > 0 (m) | 6 | A flight's length: each line in pieces of at most this. |
+| `width` | number, > 0 (m) | 3 | A flight's width. |
+| `bounds` | [west, south, east, north] (lon/lat) | — | Only lines whose middle lies in this box. |
 
 <a id="spec-objects-recordedprops"></a>
 #### `objects.recordedProps[]`

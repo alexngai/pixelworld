@@ -130,3 +130,27 @@ def test_shapes_fill_only_roofs_records_leave_open(monkeypatch):
     assert [f.get("rs") for f in out] == ["gabled", "dome"]
     assert heights.asked == [(1, 7, 0.75)]
     assert out[0]["_rsl"] is True
+
+
+def test_nodes_fetch_a_subtrees_counts_only_to_go_deeper(monkeypatch):
+    # a root cube 0..8 m; node 1-0-0-0 (x, y 0..4) keeps its subtree in its own file
+    files = {
+        "ept.json": {"bounds": [0, 0, 0, 8, 8, 8]},
+        "ept-hierarchy/0-0-0-0.json": {"0-0-0-0": 10, "1-0-0-0": -1, "1-1-1-0": 5},
+        "ept-hierarchy/1-0-0-0.json": {"1-0-0-0": 7, "2-0-0-0": 3},
+    }
+    asked = []
+
+    def fake_json(project, name):
+        asked.append(name)
+        return files[name]
+
+    monkeypatch.setattr(lidar, "_json", fake_json)
+    assert lidar.nodes("P", (0, 0, 8, 8), 1) == ["0-0-0-0", "1-0-0-0", "1-1-1-0"]
+    assert "ept-hierarchy/1-0-0-0.json" not in asked
+    assert lidar.nodes("P", (0, 0, 8, 8), 2) == ["0-0-0-0", "1-0-0-0", "1-1-1-0", "2-0-0-0"]
+    assert "ept-hierarchy/1-0-0-0.json" in asked
+    # a node outside the box is neither kept nor opened
+    asked.clear()
+    assert lidar.nodes("P", (5, 5, 8, 8), 2) == ["0-0-0-0", "1-1-1-0"]
+    assert "ept-hierarchy/1-0-0-0.json" not in asked

@@ -642,11 +642,12 @@ SOURCES = Map(
         "heights": Key(
             source_ref(
                 "heights",
-                "Building heights for `objects.buildings.lidar`: `usgs-3dep-lidar` (with "
+                "Building heights for `objects.buildings.lidar`, and the returns off each "
+                "roof for `objects.buildings.roofShapes`: `usgs-3dep-lidar` (with "
                 "`project:`, a USGS 3DEP EPT project).",
                 default="usgs-3dep-lidar",
             ),
-            "Measured building heights (D-052).",
+            "Measured building heights and roofs (D-052, D-219).",
         ),
         "trees": Key(
             source_ref(
@@ -678,7 +679,7 @@ SOURCES = Map(
                 "sidewalks",
                 "Recorded sidewalk widths (D-218): each of Overture's sidewalks drawn as wide as "
                 "the record beside it says (`widths` must be on): `datasf-sidewalks` (San "
-                "Francisco Public Works), or an installed source.",
+                "Francisco's, SFMTA), or an installed source.",
             ),
             "A city's survey of its sidewalks' widths.",
         ),

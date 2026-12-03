@@ -36,9 +36,12 @@ sources:
 | `features` | `sources.features` | every build: roads, paths, rivers, rails, water, land use, barriers, buildings, transit | `overture` (option `release`, required) |
 | `facts` | `sources.facts` | `objects.typology` | `datasf` (San Francisco), `pluto` (New York), `apur` (Paris), `plateau` (Japan), `areas` (facts written in the spec, by neighbourhood box, D-107), `file` (records in a GeoParquet, GeoPackage or GeoJSON file, by a field map, D-213) |
 | `canopy` | `sources.canopy` (default `meta-chm`) | `canopy:` rules, `ground.lawn.wooded` | `meta-chm` |
-| `heights` | `sources.heights` (default `usgs-3dep-lidar`) | `objects.buildings.lidar` | `usgs-3dep-lidar` (option `project`, required) |
+| `heights` | `sources.heights` (default `usgs-3dep-lidar`) | `objects.buildings.lidar`, `objects.buildings.roofShapes` (D-219) | `usgs-3dep-lidar` (option `project`, required) |
 | `importance` | `sources.importance` (default `wikidata`) | `warp.importance` (`pixelworld importance`) | `wikidata` |
 | `trees` | `sources.trees` | `streetTrees` rules with `records: true` (D-214) | `datasf-trees` (San Francisco's Street Tree Inventory) |
+| `props` | `sources.props` | `recordedProps` rules, `streetProps` rules with `records:` (D-215) | `datasf-props` (San Francisco's traffic signals, Rec and Park's park assets, Muni's stops) |
+| `imagery` | `sources.imagery` | `objects.buildings.roofColors` (D-216) | `naip` (the USDA's aerial survey, from Microsoft's Planetary Computer; option `year`) |
+| `sidewalks` | `sources.sidewalks` | sidewalk widths, wherever the world draws sidewalks (`widths`, D-218) | `datasf-sidewalks` (San Francisco's sidewalk widths: SFMTA, from a 2014 survey) |
 
 - **Options:** every key of the block but `kind` and the pipeline's own (`overview`, `resampling`) goes to the source. A source that declares its options has them checked by `pixelworld check` before anything is fetched; the others check them when opened.
 - **A role the spec doesn't use** isn't opened: a spec without `objects.typology` reads no facts, whatever `sources.facts` says.
@@ -91,7 +94,7 @@ A facts source (role `facts`) gives each building facts from public records, for
 **Contract** (`pixelworld_pipeline.facts.FactsSource`; any class with `role = "facts"` and `at` works):
 - `cls(region, options)`: called once per build. `region` is the `Region` (its CRS is `region.crs`, a transverse Mercator in metres), and `options` the spec's options. Fetch and index the data here.
 - `at(xs, ys) -> list[dict | None]`: the facts at each projected point, or None where the source has no record.
-- `attribution`, a class attribute: the manifest entry `{name, license, url}` (or a list of them). The build reads it from the class without opening the source. A source whose data the spec names (the `file` source) defines a classmethod `attribution_for(options)` instead, which gives the entry from the spec's options.
+- `attribution`, a class attribute: the manifest entry `{name, license, url}` (or a list of them). The build reads it from the class without opening the source. A source whose data the spec names (the `file` source) defines a classmethod `attribution_for(options)` instead, which gives the entry from the spec's options. A source of several datasets (the `props` role's) defines `attribution_for_layers(layers)`, which gives the entries of the layers the spec uses (D-215).
 - `options_schema`, a class attribute: the options it takes, as `pixelworld_pipeline.schema.Key`s by name, for `pixelworld check` (optional).
 - `summary() -> str`: what was read (a dataset and its vintage), for the build log.
 
@@ -269,14 +272,17 @@ The vector map (`pixelworld_pipeline.sources.features.FeatureSource`, role `feat
 
 A method a source doesn't implement raises `NotImplementedError`, so a spec that needs it fails with the source's name. `attribution` covers the map; `buildings_attribution` is added when a world places buildings.
 
-### 4.3 Canopy, heights, importance and recorded trees
+### 4.3 Canopy, heights, importance, and a city's recorded trees, props and sidewalks
 
 | Role | Contract | Method |
 |---|---|---|
 | `canopy` | `sources/canopy.py` `CanopySource` | `grid(box)`: an object whose `sample(xs, ys, crs)` gives tree heights in metres at projected points, 0 where there are none |
-| `heights` | `sources/lidar.py` `HeightSource` | `height_grid(box, crs, res, max_depth) -> HeightGrid | None`: heights of buildings above the ground on a `res`-metre grid in the region's CRS, None where there is no data |
+| `heights` | `sources/lidar.py` `HeightSource` | `height_grid(box, crs, res, max_depth) -> HeightGrid | None`: heights of buildings above the ground on a `res`-metre grid in the region's CRS, None where there is no data. For roof shapes (optional): `roof_points(box, crs, polygons, max_depth, inset) -> list[array]`, per projected footprint the `(n, 3)` x, y, z of the above-ground returns `inset` metres inside it (D-219) |
 | `importance` | `importance.py` `ImportanceSource` | `places(region, min_links)`: `{id, label, lon, lat, sitelinks}` for famous places in the region, `sitelinks` scoring fame as Wikipedia's article count does |
 | `trees` | `sources/trees.py` `TreesSource` | `trees(box)`: a city's recorded trees in a lon/lat box, sorted by id: `{id, lon, lat, species, site}`, `species` the scientific name (`"Platanus x hispanica"`, `""` if unknown) and `site` where it stands in the source's words (`Median`, `Sidewalk`). A `streetTrees` rule with `records: true` puts each beside a drawn street in its row and draws it as its genus's group (`species:`); the rest stand where recorded where that's clear (D-214) |
+| `props` | `sources/props.py` `PropsSource` | `layers()`: the layers it has (`signals`, `park-assets`, `transit-stops`); `points(layer, box)`: a layer's records in a lon/lat box, sorted by id: `{id, lon, lat, type, subtype, street}`, `type` and `subtype` in the source's words (`Bench`, `Picnic Table`, `Shelter`). A `recordedProps` rule draws the records of its `types` as its group where they stand (or at the kerb, `street: true`); a `streetProps` rule `at: junctions` with `records:` puts its prop at the junctions nearest the records (D-215) |
+| `imagery` | `sources/imagery.py` `ImagerySource` | `colors(polygons, crs, inset) -> list[str | None]`: each projected polygon's colour as seen from above, `"#rrggbb"`, from its pixels `inset` metres inside it that aren't vegetation, between the 25% and 90% brightness quantiles; None where too few are clear (D-216) |
+| `sidewalks` | `sources/sidewalks.py` `SidewalksSource` | `widths(box)`: a city's sidewalk widths along its blocks, sorted by id: `{id, line, side, width}`, `line` the street's centre line in lon/lat, `side` the side measured (`N`, `SE`, …; `""` for both) and `width` in metres. Each sidewalk the world draws takes the width of the record beside it: the street running parallel to it, on its side (D-218) |
 
 ## 5. Stage hooks
 
