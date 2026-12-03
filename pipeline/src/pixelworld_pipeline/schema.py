@@ -626,7 +626,8 @@ SOURCES = Map(
             source_ref(
                 "facts",
                 "Per-building facts (year built, storeys, use) for `objects.typology`: `datasf`, "
-                "`pluto`, `apur`, `plateau`, `areas`, or an installed source.",
+                "`pluto`, `apur`, `plateau`, `areas`, `file` (a file of records: GeoParquet, "
+                "GeoPackage or GeoJSON, D-213), or an installed source.",
             ),
             "Building facts (D-055).",
         ),
@@ -641,11 +642,46 @@ SOURCES = Map(
         "heights": Key(
             source_ref(
                 "heights",
-                "Building heights for `objects.buildings.lidar`: `usgs-3dep-lidar` (with "
+                "Building heights for `objects.buildings.lidar`, and the returns off each "
+                "roof for `objects.buildings.roofShapes`: `usgs-3dep-lidar` (with "
                 "`project:`, a USGS 3DEP EPT project).",
                 default="usgs-3dep-lidar",
             ),
-            "Measured building heights (D-052).",
+            "Measured building heights and roofs (D-052, D-219).",
+        ),
+        "trees": Key(
+            source_ref(
+                "trees",
+                "Recorded trees for `streetTrees` rules with `records` (D-214): `datasf-trees` "
+                "(San Francisco's Street Tree Inventory), or an installed source.",
+            ),
+            "A city's own inventory of its trees.",
+        ),
+        "props": Key(
+            source_ref(
+                "props",
+                "Recorded street and park furniture for `recordedProps` rules and `streetProps` "
+                "rules with `records` (D-215): `datasf-props` (San Francisco's signals, park "
+                "assets and Muni stops), or an installed source.",
+            ),
+            "A city's own records of its signals, benches, lamp posts and shelters.",
+        ),
+        "imagery": Key(
+            source_ref(
+                "imagery",
+                "Aerial imagery for `objects.buildings.roofColors` (D-216): `naip` (the USDA's "
+                "NAIP, contiguous US; option `year`), or an installed source.",
+            ),
+            "Aerial imagery, for colours seen from above.",
+        ),
+        "sidewalks": Key(
+            source_ref(
+                "sidewalks",
+                "Recorded sidewalk widths (D-218): each of Overture's sidewalks drawn as wide as "
+                "the record beside it says (`widths` must be on): `datasf-sidewalks` (San "
+                "Francisco's, SFMTA), or an installed source.",
+            ),
+            "A city's survey of its sidewalks' widths.",
         ),
         "importance": Key(
             source_ref(
@@ -1060,6 +1096,40 @@ BUILDINGS = Map(
             LIDAR,
             "Heights and tower parts from measured heights (`sources.heights`: USGS 3DEP lidar).",
         ),
+        "roofColors": Key(
+            Map(
+                {
+                    "inset": Key(
+                        Num(0, unit="m"),
+                        "How far inside its outline a roof is sampled (eaves, walls, shadows).",
+                        "1",
+                    )
+                }
+            ),
+            "Each roof's colour from aerial imagery (`sources.imagery`, D-216) where Overture "
+            "records none, drawn in the nearest of the ramps its asset allows "
+            "(`roofColors` in the style pack). `{}` for the defaults.",
+        ),
+        "roofShapes": Key(
+            Map(
+                {
+                    "depth": Key(
+                        Num(1, 12, integer=True),
+                        "How deep in the survey's octree to read: each level about four "
+                        "times the returns (6 is about one a square metre).",
+                        "6",
+                    ),
+                    "inset": Key(
+                        Num(0, unit="m"),
+                        "How far inside its outline a roof's returns are taken (walls, eaves).",
+                        "0.75",
+                    ),
+                }
+            ),
+            "Each roof's shape (flat, gabled, hipped, pyramidal or skillion) fitted to the "
+            "lidar returns off it (`sources.heights`, D-219), where Overture and the facts "
+            "name none: the hint the building generators draw a roof by. `{}` for the defaults.",
+        ),
     }
 )
 
@@ -1141,7 +1211,11 @@ def _scatter_rule(v: dict, path: KeyPath, ctx: Ctx) -> None:
 
 
 def _row_rule(v: dict, path: KeyPath, ctx: Ctx) -> None:
-    if v.get("at") == "junctions" or "canopy" in v:
+    if isinstance(v.get("records"), str) and v.get("at") != "junctions":
+        ctx.add((*path, "records"), "a layer of recorded props applies with `at: junctions`")
+    if v.get("records") and "canopy" in v:
+        ctx.add((*path, "records"), "takes trees from the records or the canopy map, not both")
+    if v.get("at") == "junctions" or "canopy" in v or v.get("records"):
         return
     if v.get("spacing") is None:
         ctx.add((*path, "spacing"), "is missing (required for rows along roads)")
@@ -1209,15 +1283,61 @@ ROW_RULE_KEYS = {
         Num(0, unit="m"),
         "On the verge past the drawn asphalt, where the canopy map has trees this tall.",
     ),
-    "kerb": Key(Num(0, unit="m"), "With `canopy`: distance past the drawn asphalt.", "2"),
-    "search": Key(Num(0, unit="m"), "With `canopy`: how far to look for a mapped tree.", "3"),
+    "kerb": Key(
+        Num(0, unit="m"), "With `canopy` or `records`: distance past the drawn asphalt.", "2"
+    ),
+    "search": Key(
+        Num(0, unit="m"),
+        "With `canopy` or `records`: how far to look for a mapped or recorded tree.",
+        "3",
+    ),
     "density": Key(Num(0, 1), "With `canopy`: share of spots kept.", "1"),
 }
-STREET_TREE_RULE = Map(dict(ROW_RULE_KEYS), rule=_row_rule)
+TREE_SPECIES = Map(
+    {
+        "group": Key(Str(), "The group a tree of these genera is drawn as.", required=True),
+        "genus": Key(
+            ListOf(Str(), min_items=1),
+            "Genera, as the first word of the recorded scientific name (`Phoenix`).",
+            required=True,
+        ),
+    },
+    name="species rule",
+)
+# street trees from a city's inventory (`sources.trees`, D-214)
+TREE_RECORD_KEYS = {
+    "records": Key(
+        Bool(),
+        "On the verge past the drawn asphalt, where the trees source (`sources.trees`) "
+        "records a tree within `search` metres of the same place beside the real road; "
+        "each drawn as its species' group (`species`), else as `group`.",
+    ),
+    "species": Key(
+        ListOf(TREE_SPECIES),
+        "With `records`: groups by genus, the first that lists a tree's genus wins.",
+    ),
+    "free": Key(
+        Bool(),
+        "With `records`: recorded trees no row takes (medians, plazas, yards) stand where "
+        "recorded, where the ground is clear of asphalt, buildings, water and other trees.",
+        "true",
+    ),
+}
+STREET_TREE_RULE = Map(dict(ROW_RULE_KEYS) | TREE_RECORD_KEYS, rule=_row_rule)
 STREET_PROP_RULE = Map(
     ROW_RULE_KEYS
     | {
         "at": Key(Str(["junctions"]), "Two per junction of 3+ roads, on opposite corners."),
+        "records": Key(
+            Str(),
+            "With `at: junctions`: a layer of the props source (`sources.props`, D-215); only "
+            "at the junction nearest each record of it (of `types`) within `search` metres.",
+        ),
+        "types": Key(
+            ListOf(Str(), min_items=1),
+            "With `records`: the record types (or subtypes) that count.",
+            "every type",
+        ),
         "wires": Key(
             Str(),
             "Strung props (D-098): one row on each street's left at `offset` (default 3 m), "
@@ -1312,6 +1432,58 @@ DEPICTION = Map(
     }
 )
 
+
+def _recorded_rule(v: dict, path: KeyPath, ctx: Ctx) -> None:
+    if "kerb" in v and not v.get("street"):
+        ctx.add((*path, "kerb"), "only applies with `street: true`")
+    if "faceOthers" in v and v.get("street"):
+        ctx.add((*path, "faceOthers"), "a prop with `street: true` faces its street")
+
+
+RECORDED_PROP_RULE = Map(
+    {
+        "group": Key(Str(), "The semantic group placed.", required=True),
+        "layer": Key(
+            Str(),
+            "The layer of the props source (`sources.props`): `datasf-props` has `signals`, "
+            "`park-assets` and `transit-stops`.",
+            required=True,
+        ),
+        "types": Key(
+            ListOf(Str(), min_items=1),
+            "The record types or subtypes placed, as the source names them (`Bench`, "
+            "`Picnic Table`, `Shelter`); any letter case.",
+            required=True,
+        ),
+        "spacing": Key(
+            Num(0, unit="m"),
+            "A record this close to one this rule already placed is left out (the same bench "
+            "recorded twice, a row of tables drawn as fewer).",
+            "1.5",
+        ),
+        "street": Key(
+            Bool(),
+            "Beside the street (bus shelters): moved off the drawn asphalt onto the verge, "
+            "`kerb` metres past it, and turned to face the street.",
+        ),
+        "kerb": Key(Num(0, unit="m"), "With `street`: distance past the drawn asphalt.", "1.5"),
+        "reach": Key(
+            Num(0, lo_open=True, unit="m"),
+            "With `street`: how far from a road's line a record may stand and still be "
+            "moved to its verge.",
+            "25",
+        ),
+        "faceOthers": Key(
+            Num(0, lo_open=True, unit="m"),
+            "Turned to face the middle of the rule's other records within this distance "
+            "(basketball hoops: down their court, whether courts lie end to end or side by "
+            "side, D-220). One with none near is turned by its seed.",
+        ),
+        "bounds": Key(BBOX, "Only within this box."),
+    },
+    rule=_recorded_rule,
+)
+
 OBJECTS = Map(
     {
         "buildings": Key(BUILDINGS, "Buildings from Overture footprints (`{}` for the defaults)."),
@@ -1320,6 +1492,32 @@ OBJECTS = Map(
         "streetTrees": Key(ListOf(STREET_TREE_RULE), "Rows of trees along roads."),
         "streetProps": Key(
             ListOf(STREET_PROP_RULE), "Street lights and signals: rows, or at junctions."
+        ),
+        "stairs": Key(
+            Map(
+                {
+                    "group": Key(Str(), "The group of a flight.", required=True),
+                    "classes": Key(
+                        ListOf(Str(path_classes), min_items=1),
+                        "The path classes drawn as flights.",
+                        "`[steps]`",
+                    ),
+                    "segmentMeters": Key(
+                        Num(0, lo_open=True, unit="m"),
+                        "A flight's length: each line in pieces of at most this.",
+                        "6",
+                    ),
+                    "width": Key(Num(0, lo_open=True, unit="m"), "A flight's width.", "3"),
+                    "bounds": Key(BBOX, "Only lines whose middle lies in this box."),
+                }
+            ),
+            "Stairways drawn as flights of steps on their lines (D-217): each piece climbs "
+            "from the ground at one end to the ground at the other.",
+        ),
+        "recordedProps": Key(
+            ListOf(RECORDED_PROP_RULE),
+            "Props where a city records them (D-215, D-220): benches, lamp posts, drinking "
+            "fountains, play structures, bus shelters, bins, signs, basketball hoops.",
         ),
         "walls": Key(
             ListOf(

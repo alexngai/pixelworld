@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 import rasterio
 import shapely
+from fake_services import FakeArcGIS, FakeWFS
 from rasterio.io import MemoryFile
 from rasterio.transform import from_origin
 from rasterio.warp import Resampling
@@ -121,41 +122,44 @@ def test_facts_are_found_by_point_in_footprint(offline):
         apur.ApurFacts(REGION, {"year": 2026})
 
 
-def test_apur_queries_page_by_objectid_and_are_cached(tmp_path, monkeypatch):
-    pages = [
-        {"features": [_feature(2.33, 48.85, OBJECTID=i) for i in range(apur.APUR_PAGE)]},
-        {"features": [_feature(2.33, 48.85, OBJECTID=apur.APUR_PAGE)]},
-    ]
-    urls = []
-
-    def fake_get(url, timeout=120):
-        urls.append(urllib.parse.parse_qs(urllib.parse.urlsplit(url).query))
-        return json.dumps(pages.pop(0)).encode()
-
+def test_apur_queries_page_by_objectid_are_counted_and_are_cached(tmp_path, monkeypatch):
+    server = FakeArcGIS(apur.APUR_PAGE + 1)
     monkeypatch.setattr(http, "CACHE_ROOT", tmp_path)
-    monkeypatch.setattr(apur, "get", fake_get)
+    monkeypatch.setattr(http, "get", server)
     bounds = (2.285, 48.85, 2.365, 48.875)
     rows = apur.footprints(bounds, "2026-07-30")
-    assert len(rows) == apur.APUR_PAGE + 1 and len(urls) == 2
-    assert urls[0]["geometry"] == ["2.285,48.85,2.365,48.875"] and urls[0]["outSR"] == ["4326"]
-    assert [u["resultOffset"] for u in urls] == [["0"], [str(apur.APUR_PAGE)]]
+    pages = server.pages()
+    assert len(rows) == apur.APUR_PAGE + 1 and len(pages) == 2
+    assert pages[0]["geometry"] == "2.285,48.85,2.365,48.875" and pages[0]["outSR"] == "4326"
+    assert [q["resultOffset"] for q in pages] == ["0", str(apur.APUR_PAGE)]
+    assert pages[0]["orderByFields"] == "OBJECTID" and pages[0]["outFields"] == apur.APUR_FIELDS
     cached = tmp_path / "paris" / "emprise-2.2850_48.8500_2.3650_48.8750-2026-07-30.json.gz"
     assert json.loads(gzip.decompress(cached.read_bytes())) == rows
-    assert apur.footprints(bounds, "2026-07-30") == rows and len(urls) == 2
+    asked = len(server.requests)
+    assert apur.footprints(bounds, "2026-07-30") == rows and len(server.requests) == asked
 
 
-def test_bd_topo_is_read_from_the_wfs_in_latitude_order(tmp_path, monkeypatch):
-    urls = []
-
-    def fake_get(url, timeout=120):
-        urls.append(urllib.parse.parse_qs(urllib.parse.urlsplit(url).query))
-        return json.dumps({"features": [_feature(2.33, 48.85, cleabs="BATIMENT1")]}).encode()
-
+def test_apur_fails_rather_than_cache_part_of_a_layer(tmp_path, monkeypatch):
+    # the server says 5,000 match but loses the last 3: the build stops, and nothing is cached
     monkeypatch.setattr(http, "CACHE_ROOT", tmp_path)
-    monkeypatch.setattr(apur, "get", fake_get)
+    monkeypatch.setattr(http, "get", FakeArcGIS(5000, lost=(4998, 4999, 5000)))
+    with pytest.raises(
+        http.FetchError, match="APUR .*read 4997 features, but the layer counts 5000"
+    ):
+        apur.footprints((2.285, 48.85, 2.365, 48.875), "2026-07-30")
+    assert not list((tmp_path / "paris").glob("*.json.gz"))
+
+
+def test_bd_topo_is_read_from_the_wfs_in_latitude_order_and_counted(tmp_path, monkeypatch):
+    # the Géoplateforme caps a page at 1,000 here, below the 5,000 asked for
+    server = FakeWFS(2500, count_default=1000)
+    monkeypatch.setattr(http, "CACHE_ROOT", tmp_path)
+    monkeypatch.setattr(http, "get", server)
     rows = apur.bdtopo((2.285, 48.85, 2.365, 48.875), "v")
-    assert len(rows) == 1 and urls[0]["TYPENAMES"] == ["BDTOPO_V3:batiment"]
-    assert urls[0]["BBOX"] == ["48.85,2.285,48.875,2.365,urn:ogc:def:crs:EPSG::4326"]
+    assert len(rows) == 2500 and server.requests[0]["TYPENAMES"] == "BDTOPO_V3:batiment"
+    assert server.requests[0]["BBOX"] == "48.85,2.285,48.875,2.365,urn:ogc:def:crs:EPSG::4326"
+    assert [q["STARTINDEX"] for q in server.requests] == ["0", "1000", "2000"]
+    assert {q["COUNT"] for q in server.requests} == {str(apur.WFS_PAGE)}
     assert (tmp_path / "paris" / "bdtopo-2.2850_48.8500_2.3650_48.8750-v.json.gz").exists()
 
 

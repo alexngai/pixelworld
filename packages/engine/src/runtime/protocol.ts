@@ -33,6 +33,8 @@ export interface WorldObjects {
   catalog: AssetCatalog;
   /** Ramp name → palette ramp id. */
   rampIds: [string, number][];
+  /** Each ramp's lit-top colour (sRGB) by ramp id: measured roof colours take the nearest (D-216). */
+  rampColors?: [number, number, number][];
   metersPerCell: number;
   /** Building and landmark height multiplier. */
   heightStretch: number;

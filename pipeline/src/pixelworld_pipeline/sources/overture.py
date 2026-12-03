@@ -22,18 +22,21 @@ import shapely
 
 from ..region import RegionError
 from ..schema import Key, Str
+from . import geoparquet
 from .features import PATH_SOURCE_CLASSES, FeatureSource, path_class
 from .http import CACHE_ROOT, HttpRangeFile, get
 
 BUCKET = "https://overturemaps-us-west-2.s3.amazonaws.com/"
 BBOX_COLS = ("bbox.xmin", "bbox.ymin", "bbox.xmax", "bbox.ymax")
+# a listing of 1,000 keys a page: a loop that runs past this is a bug (D-212)
+MAX_LIST_PAGES = 1000
 
 
 def list_files(prefix: str) -> list[tuple[str, int]]:
     """(key, size) for every object under prefix (handles S3 pagination)."""
     out: list[tuple[str, int]] = []
     token = None
-    while True:
+    for _ in range(MAX_LIST_PAGES):
         url = f"{BUCKET}?list-type=2&prefix={prefix}"
         if token:
             url += "&continuation-token=" + quote(token, safe="")
@@ -45,22 +48,16 @@ def list_files(prefix: str) -> list[tuple[str, int]]:
         if not m:
             return sorted(out)
         token = m.group(1)
+    raise RuntimeError(f"Overture: more than {MAX_LIST_PAGES} pages listing {prefix}; stopped")
 
 
 def _index_file(key: str, size: int) -> dict:
     f = HttpRangeFile(BUCKET + key, size)
     md = pq.ParquetFile(f).metadata
-    rg0 = md.row_group(0)
-    cols = {rg0.column(i).path_in_schema: i for i in range(rg0.num_columns)}
     groups = []
-    for g in range(md.num_row_groups):
-        rg = md.row_group(g)
-        stats = [rg.column(cols[c]).statistics for c in BBOX_COLS]
-        if any(s is None or not s.has_min_max for s in stats):
-            box = [-180.0, -90.0, 180.0, 90.0]  # unknown: never prune
-        else:
-            box = [stats[0].min, stats[1].min, stats[2].max, stats[3].max]
-        groups.append([g, *box, rg.num_rows])
+    for g, box in enumerate(geoparquet.row_group_boxes(md, BBOX_COLS)):
+        unknown = [-180.0, -90.0, 180.0, 90.0]  # never pruned
+        groups.append([g, *(list(box) if box else unknown), md.row_group(g).num_rows])
     return {"key": key, "size": size, "row_groups": groups}
 
 

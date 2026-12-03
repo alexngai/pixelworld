@@ -20,6 +20,7 @@ import {
   type TileRequest,
 } from "./runtime";
 import {
+  paletteIndex,
   StyleError,
   buildPalette,
   materialTables,
@@ -370,6 +371,7 @@ export function bakeInit(w: LoadedWorld, heroes: HeroPaint[], scatter: boolean):
             instances: objects.instances,
             catalog: style.assets,
             rampIds: [...palette.rampIds],
+            rampColors: rampColors(palette),
             metersPerCell: manifest.scale.metersPerCell,
             // a scale level may draw objects with other proportions (D-047)
             heightStretch: manifest.depiction?.heightStretch ?? style.objects?.heightStretch ?? 1,
@@ -482,4 +484,14 @@ export function tileCacheKey(
   // and one whose slice holds terrain edits (D-147) under them: the edits themselves, in the order stamped
   return (t, removed, cells, cut) =>
     [...parts, tileKey(t.rotation, t.tx, t.ty, t.bare) + (proj ? `@${proj}` : ""), ...(removed?.length ? [`edits:${removed.join(",")}`] : []), ...(cells ? [`cells:${cells}`] : []), ...(cut ? [`cut:${cut}`] : [])].join("|");
+}
+
+/** Each ramp's lit-top colour (shade 4, where the baker puts a sunlit top face) by ramp id, for measured roof colours (D-216). */
+export function rampColors(palette: Palette): [number, number, number][] {
+  const out: [number, number, number][] = [];
+  for (const id of palette.rampIds.values()) {
+    const i = paletteIndex(id, 4) * 4;
+    out[id] = [palette.rgba[i]!, palette.rgba[i + 1]!, palette.rgba[i + 2]!];
+  }
+  return out;
 }

@@ -61,6 +61,9 @@ export const STYLE_PACK_DOCS: Readonly<Record<string, string>> = {
   "assets.*.ramps.*": "A ramp's name.",
   "assets.*.params": "The generator's parameters by name; each generator documents its own.",
   "assets.*.params.*": "A number, or a list of them.",
+  "assets.*.roofColors":
+    "Ramps a roof may be drawn in when the world measured its colour from above (an instance's `rc`, D-216), besides the asset's own `roof` roles: the one nearest the colour wins.",
+  "assets.*.roofColors[]": "A ramp's name.",
   objects: "The look every object shares (docs/style-guide.md §11).",
   "objects.heightStretch": "Extra vertical stretch for buildings and landmarks (a level's manifest can override it).",
   "objects.variants": "Variants generated per group for repeated objects (vegetation, rocks).",

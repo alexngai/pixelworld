@@ -104,6 +104,63 @@ function palette(ctx: GenContext, m: VoxelModel) {
   return { body, trim, roof, glass, lit, accent, pane: () => (rand() < litFraction ? lit : glass) };
 }
 
+/**
+ * A roof the house's records or the lidar give it (hints.roof, D-219):
+ * "pitched" (gabled, hipped …), "flat" (flat or a shed roof), or undefined
+ * where none is known and the seed decides.
+ */
+function measuredRoof(hints: GenContext["hints"]): "pitched" | "flat" | undefined {
+  const r = hints?.roof;
+  if (r === "gabled" || r === "hipped" || r === "half_hipped" || r === "pyramidal") return "pitched";
+  if (r === "flat" || r === "skillion") return "flat";
+  return undefined;
+}
+
+/**
+ * A measured gable whose ridge runs along the street (hints.ridge, D-220): a
+ * side gable, its slopes to the front and the back. A ridge from the street
+ * back, or one at 45° to the front, is drawn as the front gable it mostly is.
+ */
+function sideGable(hints: GenContext["hints"], f: Facade): boolean {
+  const r = hints?.ridge;
+  if (r === undefined || hints?.roof !== "gabled") return false;
+  const j = DIRS.findIndex(([x, y]) => x === f.front[0] && y === f.front[1]);
+  return j >= 0 && (((r - j) % 4) + 4) % 4 === 2;
+}
+
+/**
+ * A gable's height over a `span` voxels across its ridge (a front's width, or
+ * a side gable's depth back, the latter at most 8 voxels).
+ */
+function gableHeight(span: number, side: boolean): number {
+  const h = Math.max(1, Math.min(Math.floor(span / 2), Math.round(span * 0.4)));
+  return side ? Math.min(h, 8) : h;
+}
+
+/**
+ * A gable's rise above the roof line at a voxel `a` along the front and `d`
+ * back from it: a ridge down the middle of the front, `gable` high. A short
+ * one (a seed's storybook or Queen Anne gable) runs `reach` back from the
+ * street; a measured one runs the whole depth, and a measured hip slopes down
+ * to the back and the front too. A side gable's ridge runs along the front,
+ * halfway back to `reach`. 0 off the gable.
+ */
+function gableRise(
+  a: number,
+  d: number,
+  W: number,
+  gable: number,
+  reach: number,
+  hipTo: number,
+  side = false,
+): number {
+  if (d < 0 || d > reach) return 0;
+  if (side) return Math.min(gable, Math.min(d, reach - d) + 1);
+  let rise = Math.min(gable, Math.min(a, W - 1 - a) + 1);
+  if (hipTo >= 0) rise = Math.min(rise, d + 1, hipTo - d + 1);
+  return rise;
+}
+
 /** Fill the footprint to height H with `body`, a roof skin on top. */
 function massing(m: VoxelModel, f: Facade, H: number, body: number, roof: number): void {
   for (let y = 0; y < f.sy; y++)
@@ -200,7 +257,10 @@ const PARAPET_ODDS: [string, number][] = [
  * cells). On top, a parapet whose profile varies by seed (raised, a small
  * pediment, end piers, stepped, curved, plain), with a white coping on most;
  * a short red-tiled pent roof on a minority (mostly the 1920s Mediterranean
- * ones) and now and then a storybook gable (before 1940). A light well
+ * ones) and now and then a storybook gable (before 1940); where the roof is
+ * measured (hints.roof, D-219), a gable running back over a pitched one (or
+ * along the street, where its ridge was measured so: hints.ridge, D-220) and
+ * none over a flat one. A light well
  * halfway back on one lot line breaks each long roof, so from above a row
  * reads as houses side by side. Mid-century fronts keep a flat fascia, a band
  * of sliding windows or a box bay, and sometimes a brick or stone veneer at
@@ -213,9 +273,16 @@ function stuccoRow(ctx: GenContext, f: Facade, type: number, H: number, fh: numb
   const mid = type === 3;
   const walk = W >= 9; // room for detail: about a 25-foot lot at the walking scale
   // Mediterranean revival belongs to the 1920s and 30s: a tiled pent roof, or a storybook gable
-  const tiled = !mid && W >= 4 && rand() < (year < 1932 ? 0.24 : year < 1940 ? 0.1 : 0.03);
-  const storybook = !mid && !tiled && W >= 4 && rand() < (year < 1932 ? 0.06 : year < 1940 ? 0.03 : 0);
-  const gable = storybook ? Math.max(1, Math.min(Math.floor(W / 2), Math.round(W * 0.4))) : 0;
+  const drawnTiled = !mid && W >= 4 && rand() < (year < 1932 ? 0.24 : year < 1940 ? 0.1 : 0.03);
+  const drawnStorybook = !mid && !drawnTiled && W >= 4 && rand() < (year < 1932 ? 0.06 : year < 1940 ? 0.03 : 0);
+  // a measured roof decides (the draws above still taken, so the rest of the house keeps its seed)
+  const roofed = measuredRoof(ctx.hints);
+  const tiled = roofed === "pitched" ? false : drawnTiled;
+  const storybook = roofed === undefined ? drawnStorybook : roofed === "pitched" && W >= 4;
+  const side = storybook && roofed === "pitched" && sideGable(ctx.hints, f);
+  const gable = storybook ? gableHeight(side ? f.maxDepth + 1 : W, side) : 0;
+  const reach = roofed === "pitched" ? f.maxDepth : Math.max(2, Math.floor(W / 2));
+  const hipTo = ctx.hints?.roof === "hipped" || ctx.hints?.roof === "pyramidal" ? f.maxDepth : -1;
   const m = new VoxelModel(f.sx, f.sy, H + Math.max(gable, 3) + 2);
   const p = palette(ctx, m);
   const eaves = ctx.ramps("eave");
@@ -388,15 +455,18 @@ function stuccoRow(ctx: GenContext, f: Facade, type: number, H: number, fh: numb
     for (let z = H; z <= H + h; z++) setFront(a, z, z === H + h ? coping : p.body, kp);
   }
   if (gable > 0) {
-    // a storybook gable: a short, steep tiled roof running back from the street, its end on the front
+    // a storybook gable: a short, steep tiled roof running back from the street, its end on the
+    // front (or a measured pitched roof, the whole depth back)
     for (let y = 0; y < f.sy; y++)
       for (let x = 0; x < f.sx; x++) {
         const i = y * f.sx + x;
         const a = f.along[i]!;
-        const d = f.depth[i]! - back(a, H - 1);
-        if (f.depth[i]! < 0 || d < 0 || d > Math.max(2, Math.floor(W / 2)) || !m.get(x, y, H - 1)) continue;
-        const rise = Math.min(gable, Math.min(a, W - 1 - a) + 1);
-        for (let z = H; z < H + rise; z++) m.set(x, y, z, d === 0 ? (z === H + rise - 1 ? tile : p.body) : tile);
+        // (a side gable's ridge runs straight, whatever is recessed under its front slope)
+        const d = side ? f.depth[i]! : f.depth[i]! - back(a, H - 1);
+        if (f.depth[i]! < 0 || !m.get(x, y, H - 1)) continue;
+        const rise = gableRise(a, d, W, gable, reach, hipTo, side);
+        const end = side ? a === 0 || a === W - 1 : d === 0; // the gable's end walls
+        for (let z = H; z < H + rise; z++) m.set(x, y, z, end ? (z === H + rise - 1 ? tile : p.body) : tile);
       }
   }
   // a roof deck on some wide, deep lots (the walking scale): a stair penthouse
@@ -456,7 +526,9 @@ function eraType(year: number | undefined): number {
 /**
  * Row houses on narrow lots. params.type:
  * - 0 Victorian: a bay window, a false front with a cornice over a coloured
- *   frieze, now and then a Queen Anne gable.
+ *   frieze, now and then a Queen Anne gable (or where the roof is measured,
+ *   hints.roof: a gable over a pitched roof, none over a flat one, D-219;
+ *   a side gable where the ridge was measured along the street, D-220).
  * - 1 Edwardian: a wider bay, a heavy cornice with dentils.
  * - 2 stucco (the Sunset and the Richmond, see stuccoRow): a white garage
  *   door, an entry stair in a recess beside it, a box, canted or curved bay
@@ -489,8 +561,14 @@ export const rowhouse: Generator = (ctx) => {
   const fh = Math.max(2, Math.floor(H / floors));
   if (type >= 2) return stuccoRow(ctx, f, type, H, fh, year);
   // most Victorian rows are flat-roofed behind false fronts; Queen Annes add a gable
-  const queenAnne = type === 0 && W >= 4 && rand() < (year >= 1888 ? 0.3 : 0.1);
-  const gable = queenAnne ? Math.max(1, Math.min(Math.floor(W / 2), Math.round(W * 0.4))) : 0;
+  const drawnGable = type === 0 && W >= 4 && rand() < (year >= 1888 ? 0.3 : 0.1);
+  // a measured roof decides (the draw above still taken: the rest of the house keeps its seed)
+  const roofed = measuredRoof(hints);
+  const queenAnne = roofed === undefined ? drawnGable : roofed === "pitched" && W >= 4;
+  const side = queenAnne && roofed === "pitched" && sideGable(hints, f);
+  const gable = queenAnne ? gableHeight(side ? f.maxDepth + 1 : W, side) : 0;
+  const reach = roofed === "pitched" ? f.maxDepth : Math.max(2, Math.floor(W / 2));
+  const hipTo = hints?.roof === "hipped" || hints?.roof === "pyramidal" ? f.maxDepth : -1;
   const m = new VoxelModel(f.sx, f.sy, H + gable + 4);
   const p = palette(ctx, m);
   rand(); // (a draw the stucco coping once took: Victorians and Edwardians keep their seeds)
@@ -577,23 +655,25 @@ export const rowhouse: Generator = (ctx) => {
     m.set(wx!, wy!, H - 1, p.trim);
   });
   if (gable > 0) {
-    // a short pitched roof running back from the street, its gable end on the front
+    // a short pitched roof running back from the street, its gable end on the front (a
+    // measured one, the whole depth back)
     for (let y = 0; y < f.sy; y++)
       for (let x = 0; x < f.sx; x++) {
         const i = y * f.sx + x;
         const a = f.along[i]!;
-        const back = recess && !inBay(a) ? 1 : 0;
+        const back = recess && !inBay(a) && !side ? 1 : 0; // a side gable's ridge runs straight
         const d = f.depth[i]! - back;
-        if (f.depth[i]! < 0 || d < 0 || d > Math.max(2, Math.floor(W / 2))) continue;
-        const rise = Math.min(gable, Math.min(a, W - 1 - a) + 1);
-        for (let z = H; z < H + rise; z++) m.set(x, y, z, d === 0 ? (z === H + rise - 1 ? gableRoof : p.body) : gableRoof);
+        if (f.depth[i]! < 0 || (side && !m.get(x, y, H - 1))) continue; // (nothing over a recess)
+        const rise = gableRise(a, d, W, gable, reach, hipTo, side);
+        const end = side ? a === 0 || a === W - 1 : d === 0; // the gable's end walls
+        for (let z = H; z < H + rise; z++) m.set(x, y, z, end ? (z === H + rise - 1 ? gableRoof : p.body) : gableRoof);
       }
     for (let y = 0; y < f.sy; y++)
       for (let x = 0; x < f.sx; x++) {
         const i = y * f.sx + x;
         const a = f.along[i]!;
         const back = recess && !inBay(a) ? 1 : 0;
-        if (f.depth[i]! - back === 0 && gable >= 2 && Math.abs(a - (W - 1) / 2) < 1) onFace(m, f, x, y, H, p.pane());
+        if (!side && f.depth[i]! - back === 0 && gable >= 2 && Math.abs(a - (W - 1) / 2) < 1) onFace(m, f, x, y, H, p.pane());
       }
   } else {
     // the false front: a parapet with a raised centre (a pediment) above the flat roof

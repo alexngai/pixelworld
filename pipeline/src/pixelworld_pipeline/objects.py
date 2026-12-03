@@ -23,6 +23,9 @@ Region spec (all sections optional):
         - { group: tree.palm, roads: [primary], name: Las Vegas Boulevard, spacing: 60, offset: 16 }
         # or on the verge past the drawn asphalt, where the canopy map has trees
         - { group: tree.street, roads: [residential], canopy: 3, spacing: 12, kerb: 2 }
+        # or where the city's inventory records one (sources.trees, D-214), as its kind
+        - { group: tree.street, roads: [residential], records: true, spacing: 8, kerb: 1.2,
+            species: [{ group: tree.palm, genus: [Phoenix, Washingtonia] }] }
       streetProps:  # street furniture: rows as streetTrees, or at junctions
         - { group: prop.streetlight, roads: [primary], spacing: 40, offset: 9 }
         - { group: prop.signal, roads: [primary], at: junctions, offset: 10 }
@@ -30,6 +33,12 @@ Region spec (all sections optional):
         # the stretch of a named street inside a lon/lat box
         - { group: prop.lanterns, roads: [tertiary], name: Grant Avenue, across: true,
             spacing: 14, bounds: [-122.4075, 37.7900, -122.4040, 37.7985] }
+        # only at junctions where the city records a signal (D-215)
+        - { group: prop.signal, roads: [primary, residential], at: junctions,
+            records: signals, types: [SIGNAL] }
+      recordedProps:  # where the props source records them (D-215)
+        - { group: prop.bench, layer: park-assets, types: [Bench] }
+        - { group: prop.shelter, layer: transit-stops, types: [Shelter], street: true }
       landmarks:
         - { group: landmark.tower.lookout, lon: -111.8261, lat: 36.0441, hm: 60, clear: 20 }
       pools:        # the map's water areas as objects on their own outlines (D-138)
@@ -542,8 +551,10 @@ def sidewalk_trees(
     canopy,
     water: np.ndarray | None = None,
     tag: str = "",
+    records: TreeRecords | None = None,
 ) -> list[dict]:
-    """Street trees where the canopy height map (WRI/Meta, 1 m) has them: rows
+    """Street trees where the canopy height map (WRI/Meta, 1 m) has them, or
+    where a city's inventory records one (`records`, D-214): rows
     along the straight stretches of drawn roads of the given classes, on the
     verge just past the asphalt (`kerb` metres past its drawn half-width, and
     at least `offset` metres from its centre line), `spacing` metres apart.
@@ -552,7 +563,9 @@ def sidewalk_trees(
     parks and backyards; these stand on a road cell's own verge. A spot is
     kept where the map shows a tree at least `canopy` metres tall within
     `search` metres of the same place beside the real road, out of buildings
-    (as drawn) and landmarks' clear zones."""
+    (as drawn) and landmarks' clear zones. With `records`, a spot is kept where
+    an unclaimed recorded tree stands within `search` metres of that place,
+    which it claims; it is drawn as that tree's kind and seeded by its id."""
     classes = set(rule["roads"])
     spacing = float(rule.get("spacing", 12))
     kerb = float(rule.get("kerb", 2.0))
@@ -599,7 +612,7 @@ def sidewalk_trees(
     keep_roll = rng.uniform(size=ax.size)
     seeds = rng.integers(0, 2**31, size=ax.size)
     rots = rng.integers(0, 4, size=ax.size)
-    ok = p.inside(ax, ay) & (keep_roll < density)
+    ok = p.inside(ax, ay) & ((keep_roll < density) if records is None else True)
     if water is not None:
         ix = np.clip(ax.astype(np.int64), 0, p.cx - 1)
         iy = np.clip(ay.astype(np.int64), 0, p.cy - 1)
@@ -608,7 +621,25 @@ def sidewalk_trees(
     ok[k] = ~in_building(ax[k], ay[k]) & (roads.clearance(ax[k], ay[k]) >= 0.5 * kerb / m)
     k = np.nonzero(ok)[0]
     tall = np.zeros(ax.size, dtype=bool)
-    if canopy is not None and len(k):
+    claimed: dict[int, int] = {}  # spot → the recorded tree standing there
+    if records is not None and len(k):
+        # beside the real line the road was drawn from: a recorded tree on this
+        # side of it, out to the drawn verge and `search` beyond (the real
+        # street is narrower than the drawn one), within half a spacing along it
+        off = roads.line_offset(ox[k], oy[k])
+        across = off[:, 0] * nx[k] + off[:, 1] * ny[k]
+        x, y = p.from_cells(ax[k] + across * nx[k], ay[k] + across * ny[k])
+        lx, ly = p.from_cells(ox[k] + off[:, 0], oy[k] + off[:, 1])
+        reach = np.hypot(ax[k] - ox[k], ay[k] - oy[k]) * m + search
+        clear = ~in_clear_zone(x, y)
+        got = records.claim_beside(
+            lx[clear], ly[clear], nx[k][clear], -ny[k][clear], reach[clear], 0.5 * spacing
+        )
+        for j, t in zip(k[clear].tolist(), got.tolist(), strict=True):
+            if t >= 0:
+                claimed[j] = t
+        tall[list(claimed)] = True
+    elif canopy is not None and len(k):
         # the same place beside the line the road was drawn from (half a cell
         # off the drawn axis at most), in real metres
         off = roads.line_offset(ox[k], oy[k])
@@ -625,6 +656,12 @@ def sidewalk_trees(
                 h = np.maximum(h, canopy.sample(sx, sy, p.region.crs))
         tall[k] = h >= float(rule["canopy"])
     ok &= tall
+    if records is not None:
+        return [
+            records.instance(claimed[j], float(ax[j]), float(ay[j]), rule)
+            for j in sorted(claimed)
+            if ok[j]
+        ]
     return [
         {
             "g": rule["group"],
@@ -635,6 +672,147 @@ def sidewalk_trees(
         }
         for j in np.nonzero(ok)[0]
     ]
+
+
+class TreeRecords:
+    """A city's recorded trees (`sources.trees`, D-214) in projected metres,
+    each claimed by at most one spot. Order is the source's (by id), so claims
+    are deterministic."""
+
+    def __init__(self, rows: list[dict], crs):
+        from scipy.spatial import cKDTree
+
+        self.ids = [str(r["id"]) for r in rows]
+        self.species = [str(r.get("species") or "") for r in rows]
+        if rows:
+            xs, ys = transform_points(
+                "EPSG:4326", crs, [r["lon"] for r in rows], [r["lat"] for r in rows]
+            )
+            self.x, self.y = np.asarray(xs, dtype=float), np.asarray(ys, dtype=float)
+        else:
+            self.x = self.y = np.zeros(0)
+        self.kd = cKDTree(np.column_stack([self.x, self.y])) if rows else None
+        self.used = np.zeros(len(rows), dtype=bool)
+
+    def __len__(self) -> int:
+        return len(self.ids)
+
+    def claim_beside(
+        self,
+        bx: np.ndarray,
+        by: np.ndarray,
+        nx: np.ndarray,
+        ny: np.ndarray,
+        across: np.ndarray,
+        along: float,
+    ) -> np.ndarray:
+        """For each spot in order, beside a point (bx, by) of a road's line with
+        (nx, ny) the unit normal toward the spot's side (metres, y north): the
+        unclaimed tree on that side, at most `across` metres out and `along`
+        metres along the line, nearest along it (claimed now), or -1."""
+        out = np.full(len(bx), -1, dtype=np.int64)
+        if self.kd is None or not len(bx):
+            return out
+        reach = float(np.hypot(np.max(across), along))
+        near = self.kd.query_ball_point(np.column_stack([bx, by]), r=reach)
+        for i, cand in enumerate(near):
+            best, best_along = -1, math.inf
+            for t in sorted(cand):
+                if self.used[t]:
+                    continue
+                vx, vy = self.x[t] - bx[i], self.y[t] - by[i]
+                out_to = vx * nx[i] + vy * ny[i]
+                aside = abs(vy * nx[i] - vx * ny[i])
+                if 0.0 <= out_to <= across[i] and aside <= along and aside < best_along:
+                    best, best_along = t, aside
+            if best >= 0:
+                self.used[best] = True
+                out[i] = best
+        return out
+
+    def unclaimed(self) -> np.ndarray:
+        return np.flatnonzero(~self.used)
+
+    def group(self, t: int, rule: dict[str, Any]) -> str:
+        """The group a tree is drawn as: the first species rule listing its genus."""
+        genus = (self.species[t].split() or [""])[0].casefold()
+        for sp in rule.get("species") or []:
+            if genus and genus in {str(g).casefold() for g in sp["genus"]}:
+                return str(sp["group"])
+        return str(rule["group"])
+
+    def instance(self, t: int, cx: float, cy: float, rule: dict[str, Any]) -> dict:
+        seed = _stable_int(f"tree|{self.ids[t]}")
+        return {"g": self.group(t, rule), "x": cx, "y": cy, "s": seed % 2**31, "r": seed % 4}
+
+
+def free_trees(
+    p: Placement,
+    rule: dict[str, Any],
+    records: TreeRecords,
+    roads: DrawnRoads,
+    in_building,
+    in_clear_zone,
+    water: np.ndarray | None,
+    existing: list[dict],
+) -> tuple[list[dict], dict[str, int]]:
+    """The recorded trees no row took (medians, plazas, yards), each where it
+    is recorded (moved with its road, as buildings are), where that is clear:
+    inside the world, off water, buildings (as drawn), the drawn asphalt and
+    landmarks' clear zones, and not within half a `spacing` of another tree.
+    Returns the trees, and how many were left out by reason."""
+    idx = records.unclaimed()
+    if not len(idx):
+        return [], {}
+    m = p.m
+    kerb = float(rule.get("kerb", 2.0))
+    gap = 0.5 * float(rule.get("spacing", 12)) / m  # cells
+    x, y = records.x[idx], records.y[idx]
+    ax, ay = p.to_cells(x, y)
+    inside = p.inside(ax, ay)
+    left = {"outside the world": int((~inside).sum())}
+    ok = inside & ~in_clear_zone(x, y)
+    if water is not None:
+        ix = np.clip(ax.astype(np.int64), 0, p.cx - 1)
+        iy = np.clip(ay.astype(np.int64), 0, p.cy - 1)
+        wet = ok & water[iy, ix]
+        left["on water"] = int(wet.sum())
+        ok &= ~wet
+    k = np.flatnonzero(ok)
+    housed = in_building(ax[k], ay[k])
+    paved = roads.clearance(ax[k], ay[k]) < 0.5 * kerb / m
+    left["in a building"] = int(housed.sum())
+    left["on the asphalt"] = int((paved & ~housed).sum())
+    ok[k] = ~housed & ~paved
+    # one tree a bucket of `gap` cells at most near another: the trees already placed first
+    buckets: dict[tuple[int, int], list[tuple[float, float]]] = {}
+
+    def near(cx: float, cy: float) -> bool:
+        bx, by = int(cx // gap), int(cy // gap)
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for qx, qy in buckets.get((bx + dx, by + dy), ()):
+                    if (qx - cx) ** 2 + (qy - cy) ** 2 < gap * gap:
+                        return True
+        return False
+
+    def add(cx: float, cy: float) -> None:
+        buckets.setdefault((int(cx // gap), int(cy // gap)), []).append((cx, cy))
+
+    for inst in existing:
+        if str(inst.get("g", "")).startswith("tree"):
+            add(float(inst["x"]), float(inst["y"]))
+    out = []
+    for j in np.flatnonzero(ok):
+        cx, cy = float(ax[j]), float(ay[j])
+        if near(cx, cy):
+            continue
+        add(cx, cy)
+        records.used[idx[j]] = True
+        out.append(records.instance(int(idx[j]), cx, cy, rule))
+    left["beside another tree"] = int(ok.sum()) - len(out)
+    left["in a landmark's clear zone"] = len(idx) - len(out) - sum(left.values())
+    return out, {k: v for k, v in left.items() if v}
 
 
 def _in_footprints(instances: list[dict]):
@@ -899,10 +1077,17 @@ def wired_props(
 
 
 def junction_props(
-    p: Placement, rule: dict[str, Any], road_rows: list[dict], occupied, tag: str = ""
+    p: Placement,
+    rule: dict[str, Any],
+    road_rows: list[dict],
+    occupied,
+    tag: str = "",
+    near: tuple[np.ndarray, np.ndarray] | None = None,
 ) -> list[dict]:
     """Props at junctions where 3+ segments of the given road classes meet (traffic
-    signals): two per junction, on opposite corners `offset` metres out."""
+    signals): two per junction, on opposite corners `offset` metres out. Given
+    recorded points `near` (projected metres; a rule's `records`, D-215), only
+    at the junction nearest each, if one is within `search` metres."""
     classes = set(rule["roads"])
     offset = float(rule.get("offset", 12))
     where: dict[str, tuple[float, float]] = {}
@@ -920,12 +1105,29 @@ def junction_props(
             count[conn["connector_id"]] = count.get(conn["connector_id"], 0) + 1
     xs: list[float] = []
     ys: list[float] = []
-    for cid in sorted(c for c, n in count.items() if n >= 3):
-        lon, lat = where[cid]
-        (x,), (y,) = transform_points("EPSG:4326", p.region.crs, [lon], [lat])
-        for sx, sy in ((1, 1), (-1, -1)):
-            xs.append(x + sx * offset * 0.7071)
-            ys.append(y + sy * offset * 0.7071)
+    junctions = sorted(c for c, n in count.items() if n >= 3)
+    jx, jy = transform_points(
+        "EPSG:4326",
+        p.region.crs,
+        [where[c][0] for c in junctions] or [0.0],
+        [where[c][1] for c in junctions] or [0.0],
+    )
+    if near is not None:
+        junctions = _recorded_junctions(junctions, jx, jy, near, float(rule.get("search", 25)))
+        at = {c: k for k, c in enumerate(sorted(c for c, n in count.items() if n >= 3))}
+        jx = [jx[at[c]] for c in junctions]
+        jy = [jy[at[c]] for c in junctions]
+    # a recorded junction has its signals: where a corner is taken (a drawn road, a
+    # building), the other two corners, then both pairs half as far out again
+    pairs = [((1, 1), (-1, -1), 1.0)]
+    if near is not None:
+        pairs += [((1, -1), (-1, 1), 1.0), ((1, 1), (-1, -1), 1.5), ((1, -1), (-1, 1), 1.5)]
+    for k in range(len(junctions)):
+        x, y = jx[k], jy[k]
+        for a, b, f in pairs:
+            for sx, sy in (a, b):
+                xs.append(x + sx * f * offset * 0.7071)
+                ys.append(y + sy * f * offset * 0.7071)
     if not xs:
         return []
     ax, ay = np.asarray(xs), np.asarray(ys)
@@ -933,10 +1135,217 @@ def junction_props(
     ok = p.free(cx, cy) & ~occupied(ax, ay)
     rng = np.random.default_rng(_seed(p.region, f"junction|{tag}|{rule['group']}"))
     seeds = rng.integers(0, 2**31, size=ax.size)
+    per = 2 * len(pairs)
+    keep: list[int] = []
+    for j in range(len(junctions)):
+        tries = range(j * per, (j + 1) * per)
+        both = [(i, i + 1) for i in tries[::2] if ok[i] and ok[i + 1]]
+        if both:
+            keep += both[0]
+        else:
+            keep += [i for i in tries if ok[i]][:1]
     return [
         {"g": rule["group"], "x": float(cx[k]), "y": float(cy[k]), "s": int(seeds[k]), "r": 0}
-        for k in np.nonzero(ok)[0]
+        for k in keep
     ]
+
+
+def stair_flights(p: Placement, rule: dict[str, Any], rows: list[dict]) -> list[dict]:
+    """Stairways as flights (D-217): each line of the rule's path classes in
+    pieces of at most `segmentMeters`, each a line object (`ln` its ends, `lw`
+    its half-width, `fp` its outline, in cells as drawn) whose generator
+    climbs from the ground at one end to the ground at the other."""
+    seg = float(rule.get("segmentMeters", 6))
+    half = 0.5 * float(rule.get("width", 3)) / p.m
+    box = None
+    if "bounds" in rule:
+        w, s, e, n = (float(v) for v in rule["bounds"])
+        bx, by = transform_points("EPSG:4326", p.region.crs, [w, e], [s, n])
+        box = (min(bx), min(by), max(bx), max(by))
+    out: list[dict] = []
+    for row in sorted(rows, key=lambda r: r["id"]):
+        geom = p.project(shapely.from_wkt(row["geometry"]))
+        for k, line in enumerate(getattr(geom, "geoms", [geom])):
+            if line.is_empty or line.length <= 0:
+                continue
+            if box is not None:
+                mid = line.interpolate(0.5, normalized=True)
+                if not (box[0] <= mid.x <= box[2] and box[1] <= mid.y <= box[3]):
+                    continue
+            n = max(1, math.ceil(line.length / seg))
+            pts = shapely.line_interpolate_point(line, np.linspace(0, line.length, n + 1))
+            cx, cy = p.to_cells(shapely.get_x(pts), shapely.get_y(pts))
+            for j in range(n):
+                a, b = np.array([cx[j], cy[j]]), np.array([cx[j + 1], cy[j + 1]])
+                length = float(np.hypot(*(b - a)))
+                mid = 0.5 * (a + b)
+                if length < 1e-6 or not p.inside(mid[:1], mid[1:])[0]:
+                    continue
+                u = (b - a) / length
+                nrm = np.array([u[1], -u[0]]) * half
+                ring = [a + nrm, b + nrm, b - nrm, a - nrm]
+                out.append(
+                    {
+                        "g": rule["group"],
+                        "x": float(mid[0]),
+                        "y": float(mid[1]),
+                        "s": _stable_int(f"stairs|{row['id']}|{k}|{j}") % 2**31,
+                        "fp": [[round(float(x), 3), round(float(y), 3)] for x, y in ring],
+                        "ln": [round(float(v), 3) for v in (*a, *b)],
+                        "lw": round(half, 3),
+                    }
+                )
+    return out
+
+
+def _recorded_junctions(
+    junctions: list[str], jx, jy, near: tuple[np.ndarray, np.ndarray], search: float
+) -> list[str]:
+    """The junctions nearest to at least one recorded point within `search` metres."""
+    from scipy.spatial import cKDTree
+
+    if not junctions or not len(near[0]):
+        return []
+    dist, k = cKDTree(np.column_stack([jx, jy])).query(np.column_stack(near))
+    return [junctions[j] for j in sorted({int(j) for j in k[dist <= search]})]
+
+
+def project_records(rows: list[dict], crs) -> tuple[np.ndarray, np.ndarray]:
+    """Records' lon/lat as projected metres."""
+    if not rows:
+        return np.zeros(0), np.zeros(0)
+    xs, ys = transform_points("EPSG:4326", crs, [r["lon"] for r in rows], [r["lat"] for r in rows])
+    return np.asarray(xs, dtype=float), np.asarray(ys, dtype=float)
+
+
+def of_types(rows: list[dict], types: list[str] | None) -> list[dict]:
+    """The records whose type or subtype is one of `types` (any letter case; all if None)."""
+    if not types:
+        return list(rows)
+    want = {str(t).casefold() for t in types}
+    return [
+        r
+        for r in rows
+        if str(r.get("type") or "").casefold() in want
+        or str(r.get("subtype") or "").casefold() in want
+    ]
+
+
+def facing(dx: np.ndarray, dy: np.ndarray) -> np.ndarray:
+    """The quarter turn (`r`) that turns a model's front, drawn facing −y, toward
+    (dx, dy) in cells: a turn takes −y to +x, then +y, then −x."""
+    return np.where(np.abs(dx) > np.abs(dy), np.where(dx > 0, 1, 3), np.where(dy < 0, 0, 2)).astype(
+        np.int64
+    )
+
+
+def face_others(
+    ax: np.ndarray, ay: np.ndarray, x: np.ndarray, y: np.ndarray, within: float, turn: np.ndarray
+) -> np.ndarray:
+    """Each point's quarter turn toward the middle of the others within `within`
+    metres (x, y projected), in cells (ax, ay); `turn` where none is near or the
+    middle is the point itself. Of hoops at a court's two ends the middle is the
+    other end, and of courts side by side it lies down the courts, not across."""
+    from scipy.spatial import cKDTree
+
+    out = turn.copy()
+    tree = cKDTree(np.column_stack([x, y]))
+    for j, near in enumerate(tree.query_ball_point(np.column_stack([x, y]), within)):
+        others = [k for k in near if k != j]
+        if not others:
+            continue
+        dx = float(np.mean(ax[others]) - ax[j])
+        dy = float(np.mean(ay[others]) - ay[j])
+        if dx * dx + dy * dy > 1e-12:
+            out[j] = int(facing(np.array([dx]), np.array([dy]))[0])
+    return out
+
+
+def recorded_props(
+    p: Placement,
+    rule: dict[str, Any],
+    rows: list[dict],
+    roads: DrawnRoads,
+    in_building,
+    in_clear_zone,
+    water: np.ndarray | None,
+) -> tuple[list[dict], dict[str, int]]:
+    """Props where a city records them (`recordedProps`, D-215): each record of
+    the rule's types where it stands (moved with its road, as buildings are),
+    where that is clear: inside the world, off water, buildings (as drawn), the
+    drawn asphalt and landmarks' clear zones, and not within `spacing` of one
+    already placed. With `street`, a record within `reach` of a road's line is
+    first moved to `kerb` metres past its drawn asphalt and turned to face it
+    (bus shelters, recorded at the curb of a street drawn wider or narrower).
+    With `faceOthers`, each is turned to face the middle of the rule's other
+    records within that many metres (basketball hoops, D-220).
+    Returns the props, and how many were left out by reason."""
+    rows = of_types(rows, rule["types"])
+    if "bounds" in rule:
+        w, s, e, n = (float(v) for v in rule["bounds"])
+        rows = [r for r in rows if w <= r["lon"] <= e and s <= r["lat"] <= n]
+    if not rows:
+        return [], {}
+    m = p.m
+    x, y = project_records(rows, p.region.crs)
+    ax, ay = p.to_cells(x, y)
+    turn = np.array([_stable_int(f"prop|{r['id']}") % 4 for r in rows], dtype=np.int64)
+    if rule.get("faceOthers") and len(rows) > 1:
+        turn = face_others(ax, ay, x, y, float(rule["faceOthers"]), turn)
+    left: dict[str, int] = {}
+    ok = np.ones(len(rows), dtype=bool)
+    if rule.get("street"):
+        kerb = float(rule.get("kerb", 1.5)) / m
+        off = roads.line_offset(ax, ay, float(rule.get("reach", 25)) / m)
+        d = np.hypot(off[:, 0], off[:, 1])
+        far = d == 0
+        left["far from a street"] = int(far.sum())
+        ok &= ~far
+        nx, ny = -off[:, 0] / np.maximum(d, 1e-9), -off[:, 1] / np.maximum(d, 1e-9)
+        clear = roads.clearance(ax, ay)
+        lost = ok & ~np.isfinite(clear)  # a line within reach, but no asphalt drawn near
+        left["far from a street"] += int(lost.sum())
+        ok &= ~lost
+        move = np.where(ok, kerb - np.where(ok, clear, 0.0), 0.0)
+        ax, ay = ax + move * nx, ay + move * ny
+        turn = np.where(ok, facing(-nx, -ny), turn)
+    inside = p.inside(ax, ay)
+    left["outside the world"] = int((ok & ~inside).sum())
+    ok &= inside
+    zone = ok & in_clear_zone(x, y)
+    left["in a landmark's clear zone"] = int(zone.sum())
+    ok &= ~zone
+    if water is not None:
+        ix = np.clip(ax.astype(np.int64), 0, p.cx - 1)
+        iy = np.clip(ay.astype(np.int64), 0, p.cy - 1)
+        wet = ok & water[iy, ix]
+        left["on water"] = int(wet.sum())
+        ok &= ~wet
+    k = np.flatnonzero(ok)
+    housed = in_building(ax[k], ay[k])
+    paved = roads.clearance(ax[k], ay[k]) < 0.25 / m
+    left["in a building"] = int(housed.sum())
+    left["on the asphalt"] = int((paved & ~housed).sum())
+    ok[k] = ~housed & ~paved
+    gap = float(rule.get("spacing", 1.5)) / m
+    kept: dict[tuple[int, int], list[tuple[float, float]]] = {}
+    out = []
+    for j in np.flatnonzero(ok):
+        cx, cy = float(ax[j]), float(ay[j])
+        if gap > 0:
+            bx, by = int(cx // gap), int(cy // gap)
+            if any(
+                (qx - cx) ** 2 + (qy - cy) ** 2 < gap * gap
+                for dx in (-1, 0, 1)
+                for dy in (-1, 0, 1)
+                for qx, qy in kept.get((bx + dx, by + dy), ())
+            ):
+                left["beside another"] = left.get("beside another", 0) + 1
+                continue
+            kept.setdefault((bx, by), []).append((cx, cy))
+        seed = _stable_int(f"prop|{rows[j]['id']}")
+        out.append({"g": rule["group"], "x": cx, "y": cy, "s": seed % 2**31, "r": int(turn[j])})
+    return out, {k: v for k, v in left.items() if v}
 
 
 def _height(row: dict, kind: str) -> float:
@@ -1027,6 +1436,64 @@ def _hints(row: dict) -> dict:
     if row.get("facade_material"):
         out["fm"] = str(row["facade_material"])
     return out
+
+
+def ridge_turns(to_cells, centres: np.ndarray, axes: np.ndarray) -> np.ndarray:
+    """Ridges' directions in the world's cells (`rd`): 0-3 in 45° steps from +x,
+    y growing south (as `fr`, modulo a half turn: a ridge has no front). `centres`
+    and `axes` (unit vectors) are in projected metres."""
+    if not len(centres):
+        return np.zeros(0, dtype=np.int64)
+    x0, y0 = to_cells(centres[:, 0], centres[:, 1], shift=False)
+    x1, y1 = to_cells(centres[:, 0] + 5 * axes[:, 0], centres[:, 1] + 5 * axes[:, 1], shift=False)
+    ang = np.degrees(np.arctan2(np.asarray(y1) - y0, np.asarray(x1) - x0)) % 180.0
+    return (np.rint(ang / 45.0).astype(np.int64)) % 4
+
+
+def lidar_roof_shapes(
+    region: Region,
+    found: list[dict],
+    polys: list,
+    boxes: list,
+    spec: dict[str, Any],
+    to_cells=None,
+) -> list[dict]:
+    """Roof shapes fitted to the lidar returns off each footprint (D-219, roofs.py)
+    as the generator's hint (`rs`) where Overture names none, and with `to_cells`
+    (projected metres to cells) a gable's ridge direction (`rd`, D-220). `found`
+    and `polys` (projected footprints) run together."""
+    from . import roofs
+
+    heights = plugins.source(region, "heights")
+    depth, inset = int(spec.get("depth", 6)), float(spec.get("inset", 0.75))
+    todo = [i for i, inst in enumerate(found) if "rs" not in inst]
+    w = min(b[0] for b in boxes)
+    s = min(b[1] for b in boxes)
+    e = max(b[2] for b in boxes)
+    n = max(b[3] for b in boxes)
+    points = heights.roof_points((w, s, e, n), region.crs, [polys[i] for i in todo], depth, inset)
+    fits = roofs.fit_roofs(points, [polys[i] for i in todo])
+    counts: dict[str, int] = {}
+    ridged: list[tuple[int, Any, tuple[float, float]]] = []
+    for i, fit in zip(todo, fits, strict=True):
+        if fit is None:
+            continue
+        found[i]["rs"] = fit["shape"]
+        found[i]["_rsl"] = True  # fitted: the facts' shape, where they give one, before it
+        counts[fit["shape"]] = counts.get(fit["shape"], 0) + 1
+        if fit.get("axis") is not None:
+            ridged.append((i, polys[i], fit["axis"]))
+    if to_cells is not None and ridged:
+        centres = np.array([roofs.frame(poly)[0] for _, poly, _ in ridged])
+        turns = ridge_turns(to_cells, centres, np.array([a for _, _, a in ridged], dtype=float))
+        for (i, _, _), t in zip(ridged, turns, strict=True):
+            found[i]["rd"] = int(t)
+    shown = ", ".join(f"{k} {v}" for k, v in sorted(counts.items(), key=lambda kv: -kv[1]))
+    progress.log(
+        f"roof shapes: {sum(counts.values())} of {len(todo)} roofs Overture gives none "
+        f"({shown}), {heights.summary()} to depth {depth}"
+    )
+    return found
 
 
 def lidar_massing(
@@ -1319,9 +1786,16 @@ def type_buildings(
                 if found[i]["hm"] >= tower_m and found[i]["g"] in typology.GENERIC[:2]:
                     found[i]["g"] = "building.tower"
                 filled += 1
-            # the facts' roof shape as the generator's hint where Overture gives none (D-100)
-            if roof_hints and f and f.get("roof") in ROOF_SHAPES and "rs" not in found[i]:
+            # the facts' roof shape as the generator's hint where Overture gives none
+            # (D-100), before a shape fitted to lidar (D-219)
+            if (
+                roof_hints
+                and f
+                and f.get("roof") in ROOF_SHAPES
+                and ("rs" not in found[i] or found[i].pop("_rsl", False))
+            ):
                 found[i]["rs"] = f["roof"]
+                found[i].pop("rd", None)  # the fitted ridge went with the fitted shape
                 roofed += 1
         known = sum(f is not None for f in got)
         progress.log(
@@ -2013,6 +2487,22 @@ def place(
             stats=lidar_stats,
             parks=park_polygons(region, spec["buildings"], boxes),
         )
+        roof_spec = spec["buildings"].get("roofColors")
+        if roof_spec is not None:
+            # roofs as seen from above (D-216), where Overture names no colour
+            imagery = plugins.source(region, "imagery")
+            colours = imagery.colors(building_polys, region.crs, float(roof_spec.get("inset", 1)))
+            took = 0
+            for inst, colour in zip(found, colours, strict=True):
+                if colour and not inst.get("rc"):
+                    inst["rc"] = colour
+                    took += 1
+            progress.log(f"roof colours: {took} of {len(found)} roofs, {imagery.summary()}")
+        shapes_spec = spec["buildings"].get("roofShapes")
+        if shapes_spec is not None:
+            found = lidar_roof_shapes(
+                region, found, building_polys, boxes, shapes_spec, to_cells=p.to_cells
+            )
         dropped = lidar_stats.pop("implausible", 0)
         if dropped:
             progress.log(f"buildings: dropped {dropped} implausible footprints in parks")
@@ -2057,19 +2547,95 @@ def place(
     for i, rule in enumerate(spec.get("vegetation") or []):
         instances += scatter(p, rule, occupied, f"{i}", canopy)
     drawn = None
+    records: TreeRecords | None = None
+    free_rule = None
     for i, rule in enumerate(spec.get("streetTrees") or []):
-        if "canopy" not in rule:
+        if "canopy" not in rule and not rule.get("records"):
             instances += street_trees(p, rule, road_rows, occupied, f"{i}")
             continue
         if drawn is None:
             drawn = DrawnRoads(region, blocked.shape, streets or [], road_rows)
-        instances += sidewalk_trees(
-            p, rule, drawn, in_clear_zone, _in_footprints(instances), canopy, water, f"{i}"
+        if rule.get("records") and records is None:
+            # the city's own trees (D-214): one inventory, each tree claimed once
+            source = plugins.source(region, "trees")
+            records = TreeRecords(source.trees(region.lonlat_envelope(0.002)), region.crs)
+            progress.log(f"trees: {source.summary()}")
+        placed = sidewalk_trees(
+            p,
+            rule,
+            drawn,
+            in_clear_zone,
+            _in_footprints(instances),
+            canopy,
+            water,
+            f"{i}",
+            records=records if rule.get("records") else None,
+        )
+        instances += placed
+        if rule.get("records"):
+            progress.log(f"trees: {len(placed)} recorded trees in rows ({rule['group']})")
+            if free_rule is None and rule.get("free", True):
+                free_rule = rule
+    if records is not None and free_rule is not None:
+        freed, left = free_trees(
+            p,
+            free_rule,
+            records,
+            drawn,
+            _in_footprints(instances),
+            in_clear_zone,
+            water,
+            instances,
+        )
+        instances += freed
+        why = ", ".join(f"{n} {reason}" for reason, n in left.items()) or "none"
+        progress.log(f"trees: {len(freed)} recorded trees where recorded; left out: {why}")
+    # a city's records of its street and park furniture (D-215), read once a layer
+    props_source = None
+    layers: dict[str, list[dict]] = {}
+
+    def recorded(layer: str) -> list[dict]:
+        nonlocal props_source
+        if layer not in layers:
+            if props_source is None:
+                props_source = plugins.source(region, "props")
+            layers[layer] = props_source.points(layer, region.lonlat_envelope(0.002))
+            progress.log(f"props: {props_source.summary()}")
+        return layers[layer]
+
+    for rule in spec.get("recordedProps") or []:
+        if drawn is None:
+            drawn = DrawnRoads(region, blocked.shape, streets or [], road_rows)
+        placed, left = recorded_props(
+            p,
+            rule,
+            recorded(rule["layer"]),
+            drawn,
+            _in_footprints(instances),
+            in_clear_zone,
+            water,
+        )
+        instances += placed
+        why = ", ".join(f"{n} {reason}" for reason, n in left.items()) or "none"
+        progress.log(
+            f"props: {len(placed)} {rule['group']} where {rule['layer']} records them; "
+            f"left out: {why}"
         )
     # street furniture (M3): lights along roads, signals at major junctions
     for i, rule in enumerate(spec.get("streetProps") or []):
         if rule.get("at") == "junctions":
-            instances += junction_props(p, rule, road_rows, occupied, f"j{i}")
+            near = None
+            if rule.get("records"):
+                near = project_records(
+                    of_types(recorded(rule["records"]), rule.get("types")), region.crs
+                )
+            placed = junction_props(p, rule, road_rows, occupied, f"j{i}", near)
+            if near is not None:
+                progress.log(
+                    f"props: {len(placed)} {rule['group']} at junctions with one of "
+                    f"{len(near[0])} recorded {rule['records']}"
+                )
+            instances += placed
         elif rule.get("wires"):
             instances += wired_props(p, rule, road_rows, occupied, f"w{i}")
         else:
@@ -2085,6 +2651,13 @@ def place(
         walls = street_trees(p, line_rule, rows, occupied, f"w{i}")
         progress.log(f"walls: {len(walls)} {rule['group']} on {len(rows)} {rule['classes']} lines")
         instances += walls
+    stairs = spec.get("stairs")
+    if stairs:
+        classes = list(stairs.get("classes") or ["steps"])
+        rows = plugins.source(region, "features").paths(region.lonlat_envelope(), classes)
+        flights = stair_flights(p, stairs, rows)
+        progress.log(f"stairs: {len(flights)} flights on {len(rows)} {classes} lines")
+        instances += flights
     for k, lm in enumerate(landmarks):
         lx, ly, _ = clear_zones[k]
         cx, cy = p.to_cells(np.array([lx]), np.array([ly]), shift="line" not in lm)

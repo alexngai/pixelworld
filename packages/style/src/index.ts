@@ -243,6 +243,8 @@ export interface AssetStyle {
   generator: string;
   ramps: Record<string, string>;
   params?: Record<string, number | number[]>;
+  /** Ramps a roof measured from above (`rc`, D-216) may take, besides the `roof` roles. */
+  roofColors?: string[];
 }
 
 export interface NightStyle {
@@ -258,6 +260,23 @@ export interface NightStyle {
 }
 
 export type PaletteVariant = "day" | "night";
+
+/** sRGB (0–255) to OKLab: perceptual lightness L and opponent axes a, b. */
+export function oklab(r: number, g: number, b: number): [number, number, number] {
+  const lin = (v: number) => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  };
+  const [R, G, B] = [lin(r), lin(g), lin(b)];
+  const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B);
+  const m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B);
+  const s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ];
+}
 
 export function parseHex(hex: string): [number, number, number] {
   const m = /^#([0-9a-f]{6})$/i.exec(hex);
@@ -359,8 +378,10 @@ function referenceIssues(style: StylePack): StyleIssue[] {
         add(["scatter", surface, i, "group"], `no asset for ${JSON.stringify(r.group)}${suggest(r.group, groups)}`);
     });
   }
-  for (const [group, a] of Object.entries(style.assets ?? {}))
+  for (const [group, a] of Object.entries(style.assets ?? {})) {
     for (const [role, name] of Object.entries(a.ramps)) ramp(name, ["assets", group, "ramps", role]);
+    (a.roofColors ?? []).forEach((name, i) => ramp(name, ["assets", group, "roofColors", i]));
+  }
   for (const name of Object.keys(style.night?.emissive ?? {}))
     if (!has(style.ramps, name)) add(["night", "emissive", name], `glows, but there's no ramp named ${JSON.stringify(name)}${suggest(name, ramps)}`);
   const fog = style.atmosphere?.fog;

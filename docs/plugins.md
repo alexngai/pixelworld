@@ -34,10 +34,14 @@ sources:
 | `terrain` | `sources.dem` (and `micro.dem`, if micro-terrain reads another) | every build | `usgs-3dep-1arcsec`, `usgs-3dep-13arcsec` (United States); `copernicus-glo30`, `copernicus-glo30-ground` (worldwide, D-107); `ign-rgealti`, `ign-lidar-hd-mnt` (France, D-084); `gsi-dem` (Japan, D-089) |
 | `landcover` | `sources.landcover` | every build | `esa-worldcover-2021` |
 | `features` | `sources.features` | every build: roads, paths, rivers, rails, water, land use, barriers, buildings, transit | `overture` (option `release`, required) |
-| `facts` | `sources.facts` | `objects.typology` | `datasf` (San Francisco), `pluto` (New York), `apur` (Paris), `plateau` (Japan), `areas` (facts written in the spec, by neighbourhood box, D-107) |
+| `facts` | `sources.facts` | `objects.typology` | `datasf` (San Francisco), `pluto` (New York), `apur` (Paris), `plateau` (Japan), `areas` (facts written in the spec, by neighbourhood box, D-107), `file` (records in a GeoParquet, GeoPackage or GeoJSON file, by a field map, D-213) |
 | `canopy` | `sources.canopy` (default `meta-chm`) | `canopy:` rules, `ground.lawn.wooded` | `meta-chm` |
-| `heights` | `sources.heights` (default `usgs-3dep-lidar`) | `objects.buildings.lidar` | `usgs-3dep-lidar` (option `project`, required) |
+| `heights` | `sources.heights` (default `usgs-3dep-lidar`) | `objects.buildings.lidar`, `objects.buildings.roofShapes` (D-219) | `usgs-3dep-lidar` (option `project`, required) |
 | `importance` | `sources.importance` (default `wikidata`) | `warp.importance` (`pixelworld importance`) | `wikidata` |
+| `trees` | `sources.trees` | `streetTrees` rules with `records: true` (D-214) | `datasf-trees` (San Francisco's Street Tree Inventory) |
+| `props` | `sources.props` | `recordedProps` rules, `streetProps` rules with `records:` (D-215) | `datasf-props` (San Francisco's traffic signals, Rec and Park's park assets, Muni's stops) |
+| `imagery` | `sources.imagery` | `objects.buildings.roofColors` (D-216) | `naip` (the USDA's aerial survey, from Microsoft's Planetary Computer; option `year`) |
+| `sidewalks` | `sources.sidewalks` | sidewalk widths, wherever the world draws sidewalks (`widths`, D-218) | `datasf-sidewalks` (San Francisco's sidewalk widths: SFMTA, from a 2014 survey) |
 
 - **Options:** every key of the block but `kind` and the pipeline's own (`overview`, `resampling`) goes to the source. A source that declares its options has them checked by `pixelworld check` before anything is fetched; the others check them when opened.
 - **A role the spec doesn't use** isn't opened: a spec without `objects.typology` reads no facts, whatever `sources.facts` says.
@@ -90,7 +94,7 @@ A facts source (role `facts`) gives each building facts from public records, for
 **Contract** (`pixelworld_pipeline.facts.FactsSource`; any class with `role = "facts"` and `at` works):
 - `cls(region, options)`: called once per build. `region` is the `Region` (its CRS is `region.crs`, a transverse Mercator in metres), and `options` the spec's options. Fetch and index the data here.
 - `at(xs, ys) -> list[dict | None]`: the facts at each projected point, or None where the source has no record.
-- `attribution`, a class attribute: the manifest entry `{name, license, url}` (or a list of them). The build reads it from the class without opening the source.
+- `attribution`, a class attribute: the manifest entry `{name, license, url}` (or a list of them). The build reads it from the class without opening the source. A source whose data the spec names (the `file` source) defines a classmethod `attribution_for(options)` instead, which gives the entry from the spec's options. A source of several datasets (the `props` role's) defines `attribution_for_layers(layers)`, which gives the entries of the layers the spec uses (D-215).
 - `options_schema`, a class attribute: the options it takes, as `pixelworld_pipeline.schema.Key`s by name, for `pixelworld check` (optional).
 - `summary() -> str`: what was read (a dataset and its vintage), for the build log.
 
@@ -114,7 +118,26 @@ A facts source (role `facts`) gives each building facts from public records, for
 
 In most cities the iconic type is in the class code rather than in year plus use (see [second-region.md](second-region.md) §2), so map the source's native class to `class` unchanged and let the spec's rules name codes.
 
-**A minimal facts source.** A whole package: one module and one entry point. This one reads a GeoJSON file of lots whose properties already use the keys above:
+**Records in a file, no code** (D-213). Where a place publishes its building records as a file of polygons (footprints, lots or neighbourhoods) in GeoParquet, GeoPackage or GeoJSON, the built-in `file` source reads them with a field map:
+
+```yaml
+sources:
+  facts:
+    kind: file
+    path: data/lots.gpkg              # relative to the spec's directory
+    layer: lots                       # a GeoPackage's table, where it has several
+    fields: { year: YEAR_BUILT, stories: NUM_FLOORS, use: LAND_USE, class: BLDG_TYPE, hood: NBHD }
+    attribution: { name: "City of X, building lots (2026-05)", license: "CC BY 4.0", url: "https://…" }
+```
+
+- **The file:** `path`, or `url` with its `sha256` (required, so every build reads the same bytes; the download is kept in the cache under `files/`). It is read as what its bytes say it is, not its name, limited to the region's box: a GeoParquet's row groups by their bounding-box statistics, a GeoPackage's features by its R-tree. Its CRS comes from the file; `crs:` gives one where the file names none.
+- **The facts:** `fields` maps each fact (§3's table below) to a column. A value is left out where it is empty, not a number for a number, or not above 0.
+- **The lookup:** by point in polygon; where polygons overlap, the first in the file wins. Other geometries are left out, and the build log says how many.
+- **The licence:** `attribution` is required and goes into the manifest. Check the data's licence first, as for any source (§7).
+
+Your own source can read files the same way: `pixelworld_pipeline.sources.vector.read(path, bbox, layer=, crs=, columns=)` gives the features meeting a lon/lat box, in lon/lat, with their properties.
+
+**A minimal facts source.** When records need more than a field map (a join between datasets, a service to page), write a source. A whole package is one module and one entry point. This one reads a GeoJSON file of lots whose properties already use the keys above:
 
 ```toml
 # pyproject.toml
@@ -249,13 +272,17 @@ The vector map (`pixelworld_pipeline.sources.features.FeatureSource`, role `feat
 
 A method a source doesn't implement raises `NotImplementedError`, so a spec that needs it fails with the source's name. `attribution` covers the map; `buildings_attribution` is added when a world places buildings.
 
-### 4.3 Canopy, heights and importance
+### 4.3 Canopy, heights, importance, and a city's recorded trees, props and sidewalks
 
 | Role | Contract | Method |
 |---|---|---|
 | `canopy` | `sources/canopy.py` `CanopySource` | `grid(box)`: an object whose `sample(xs, ys, crs)` gives tree heights in metres at projected points, 0 where there are none |
-| `heights` | `sources/lidar.py` `HeightSource` | `height_grid(box, crs, res, max_depth) -> HeightGrid | None`: heights of buildings above the ground on a `res`-metre grid in the region's CRS, None where there is no data |
+| `heights` | `sources/lidar.py` `HeightSource` | `height_grid(box, crs, res, max_depth) -> HeightGrid | None`: heights of buildings above the ground on a `res`-metre grid in the region's CRS, None where there is no data. For roof shapes (optional): `roof_points(box, crs, polygons, max_depth, inset) -> list[array]`, per projected footprint the `(n, 3)` x, y, z of the above-ground returns `inset` metres inside it (D-219) |
 | `importance` | `importance.py` `ImportanceSource` | `places(region, min_links)`: `{id, label, lon, lat, sitelinks}` for famous places in the region, `sitelinks` scoring fame as Wikipedia's article count does |
+| `trees` | `sources/trees.py` `TreesSource` | `trees(box)`: a city's recorded trees in a lon/lat box, sorted by id: `{id, lon, lat, species, site}`, `species` the scientific name (`"Platanus x hispanica"`, `""` if unknown) and `site` where it stands in the source's words (`Median`, `Sidewalk`). A `streetTrees` rule with `records: true` puts each beside a drawn street in its row and draws it as its genus's group (`species:`); the rest stand where recorded where that's clear (D-214) |
+| `props` | `sources/props.py` `PropsSource` | `layers()`: the layers it has (`signals`, `park-assets`, `transit-stops`); `points(layer, box)`: a layer's records in a lon/lat box, sorted by id: `{id, lon, lat, type, subtype, street}`, `type` and `subtype` in the source's words (`Bench`, `Picnic Table`, `Shelter`). A `recordedProps` rule draws the records of its `types` as its group where they stand (or at the kerb, `street: true`); a `streetProps` rule `at: junctions` with `records:` puts its prop at the junctions nearest the records (D-215) |
+| `imagery` | `sources/imagery.py` `ImagerySource` | `colors(polygons, crs, inset) -> list[str | None]`: each projected polygon's colour as seen from above, `"#rrggbb"`, from its pixels `inset` metres inside it that aren't vegetation, between the 25% and 90% brightness quantiles; None where too few are clear (D-216) |
+| `sidewalks` | `sources/sidewalks.py` `SidewalksSource` | `widths(box)`: a city's sidewalk widths along its blocks, sorted by id: `{id, line, side, width}`, `line` the street's centre line in lon/lat, `side` the side measured (`N`, `SE`, …; `""` for both) and `width` in metres. Each sidewalk the world draws takes the width of the record beside it: the street running parallel to it, on its side (D-218) |
 
 ## 5. Stage hooks
 
@@ -275,9 +302,10 @@ The group `pixelworld.stages` is reserved for build hooks: code a package runs a
   - Pin what can change: a roll year, a dataset release, a tile index. Take it as an option, so the spec pins it.
   - Make every choice by a stable order (sort keys; break ties the same way every time).
 - **Cache downloads** under `pixelworld_pipeline.sources.http.cache_dir("<name>")`. That is `$PIXELWORLD_CACHE/<name>/` if set, else `pipeline/.cache/<name>/` in a checkout of this repository, else `~/.cache/pixelworld/<name>/` for an installed pipeline. Every checkout and worktree that links the cache then shares them. Name cache files by what they hold (dataset, vintage, columns), and change the name when the query changes, so an old file is never read for a new query.
-- **Fetch politely:** use `pixelworld_pipeline.sources.http.get` (the project's User-Agent, retries with backoff).
+- **Fetch politely:** use `pixelworld_pipeline.sources.http.get` (the project's User-Agent, retries with backoff), and `http.get_json` for JSON, which turns an HTML page or an XML exception report into an error that names your source.
+- **Read everything the server counts:** a server may send fewer records a page than asked for, so a short page is no sign of the end. Page with the shared pagers: `sources/arcgis.py` (ArcGIS REST), `sources/wfs.py` (WFS 2.0) and `sources/socrata.py` (Socrata). They check what they read against the server's own count and fail on less (D-212). Cache a result only once it is complete.
 - **Licences:** only openly licensed data, checked when integrated and recorded in [data-sources.md](data-sources.md). Credit it in `attribution`, which goes into every world that uses the source.
-- **No network in tests:** monkeypatch the fetchers, as `test_city_sf.py` does.
+- **No network in tests:** monkeypatch the fetchers, as `test_city_sf.py` does; `pipeline/tests/fake_services.py` has fake ArcGIS, WFS and Socrata servers that also cap, lose and repeat pages.
 - **Don't write into the package.** Sources return data; the pipeline writes the world package.
 
 ## 8. The Python API

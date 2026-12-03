@@ -158,6 +158,7 @@ function packSchema(): JsonSchema {
               generator: str,
               ramps: map(str),
               params: map({ anyOf: [{ type: "number" }, { type: "array", items: { type: "number" } }] }),
+              roofColors: { type: "array", items: str },
             },
             ["generator", "ramps"],
           ),

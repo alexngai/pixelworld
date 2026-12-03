@@ -216,6 +216,15 @@ Status values:
 | D-207 | A view's tiles baked ahead in another projection: a turned fight's view baked while its fight is made | Accepted |
 | D-208 | Stakes and pacing: more arrivals as a fight goes on, graded results, and no retries | Accepted |
 | D-211 | Progression: achievements that unlock their rewards, pressures on Mastery, pilots lost for good, cities' own invaders and bosses, a wider weapon library, campaigns through the cities | Accepted |
+| D-212 | Every record a server counts, or the build stops: shared pagers for ArcGIS, WFS and Socrata that check the server's count; JSON and range reads that check what came back | Accepted |
+| D-213 | Records in a file, no code: GeoParquet, GeoPackage and GeoJSON readers, and the `file` facts source with a field map | Accepted |
+| D-214 | San Francisco's own trees, towers and heights: street trees from the city's inventory, placed on the drawn streets as their kind; the Tall Building Inventory's years; the footprints' lidar heights where OSM has none | Accepted |
+| D-215 | Street and park furniture where the city records it: signals at the junctions that have them, park benches, tables, fountains, play structures and lamp posts, and Muni's shelters at the kerb | Accepted |
+| D-216 | Roof colours from aerial imagery: each roof drawn in the ramp nearest its colour seen from above | Accepted |
+| D-217 | Art for recorded furniture and stairways: benches, tables, fountains, play structures, shelters, park lamp posts, and stairs that climb from the ground at one end of a flight to the ground at the other | Accepted |
+| D-218 | Sidewalk widths from the city's survey: each sidewalk as wide as its block side measures | Accepted |
+| D-219 | Roof shapes from lidar: each roof flat, gabled, hipped or pyramidal from the survey's returns off it | Accepted |
+| D-220 | A measured gable's ridge drawn the way it runs; Rec and Park's bins, bollards, signs and basketball hoops; roofs fitted on every core | Accepted |
 
 ---
 
@@ -3081,3 +3090,175 @@ The point is more room for visual interest; both halves are wanted.
   - **Weapons:** the harpoon (a shot that drags what it strikes a cell back toward the rig, `Weapon.pull`), the slingshot (a lob 3–5 cells) and the fire axe (a melee blow that douses), each unlocked by an achievement, as are four of the existing ten.
   - **Campaigns (`campaign.ts`):** three cities (five once "World tour" is earned), the next chosen at each step from two not yet held, drawn by the campaign's seed and shown with their invader and boss. The squad goes on as it is (weapons, wallet, pilots); each city's trust is its own, its late waves a step harder for each city held; a city lost ends the campaign. Between cities the page loads again on the next, the campaign kept in localStorage.
 
+### D-212: Every record a server counts, or the build stops: shared pagers for ArcGIS, WFS and Socrata that check the server's count; JSON and range reads that check what came back (accepted)
+- **Why:** we read GeoLibre's ingestion code (opengeos/GeoLibre, MIT; its methods, nothing imported) beside our sources. Its ArcGIS loop keeps paging past a page the server capped and checks the layer's count; ours stopped at the first short page:
+  - APUR's loop asked 2,000 features a page and stopped at the first page with fewer, and BD TOPO's asked 5,000 (the Géoplateforme's CountDefault) the same way. A server that lowers its limit or caps a page (ArcGIS sets `exceededTransferLimit`; a WFS may send fewer than COUNT) would have left part of a layer, cached under its version and read by every later build.
+  - The Socrata loops (`pluto`, `datasf`, two copies of one function) never compared what they read with the portal's count.
+  - A server that ignores a Range header answers 200 with the whole file, which `HttpRangeFile` would have read as the slice it asked for.
+  - An HTML login page or an OGC exception report where JSON was expected surfaced as a JSON decode error, saying nothing of the server's message.
+- **What:**
+  - **ArcGIS (`sources/arcgis.py`, `query`):** the layer's metadata (object-id field, `maxRecordCount`, `supportsPagination`), then `returnCountOnly` with the query's own filter, then pages by `resultOffset` in object-id order until that many are read. Where the layer doesn't page, or ignores the offset (a page repeats ids), it walks the ids instead: `returnIdsOnly`, then runs by `where <oid> >= a AND <oid> <= b`, a run the server caps halved and asked again. Error envelopes (HTTP 200 with `error`) are FetchErrors with their message and details; transient ones (408, 429, 5xx, "Unable to perform query") are tried twice more first. The object-id field is added to `outFields` where it is missing. APUR's two layers read through it.
+  - **WFS 2.0 (`sources/wfs.py`, `features`):** pages by STARTINDEX until `numberMatched` (or GeoServer's `totalFeatures`) are read, or, where the server gives no count, to an empty page. BD TOPO reads through it.
+  - **Socrata (`sources/socrata.py`):** `count(*)` with the query's `$where`, then pages by `$offset` in `:id` order to it. It replaces the copies in `pluto.py` and `datasf.py`.
+  - **All three** fail with a FetchError unless they read every feature the server counts, each once. A result is cached only once complete, so a failed fetch leaves nothing to read next time. Every paging loop is capped (10,000 requests; Overture's S3 listing at 1,000 pages), so a server that never ends a listing stops the build rather than hangs it.
+  - **HTTP (`sources/http.py`):** `FetchError`. `get_json` parses JSON after any UTF-8 byte-order mark; an HTML page or an XML document is a FetchError naming the source, with an OGC `ExceptionText` where there is one. `get` retries 408 with 429 and 5xx. `get_range` (and so `HttpRangeFile`) fails on a 200 that ignored the range or a short answer.
+  - **Tests:** fake servers (`pipeline/tests/fake_services.py`) that cap pages, lose features, repeat pages and ignore offsets, error and recover; the city tests read through them.
+- **Unchanged:** the queries and their order. Each now adds one count request (and, for ArcGIS, one metadata request), so a complete fetch caches the same rows as before, and caches already made are read as they are.
+- **Rejected:**
+  - Trusting `exceededTransferLimit` alone: it says that more remain, not how many, so a lost page goes unseen, and a WFS has no such flag.
+  - A warning on a shortfall: it would scroll past in a build's log, and the partial layer would be cached.
+- **Not done:**
+  - Caches made before this weren't checked: the build environment couldn't reach APUR, the Géoplateforme or the NYC and SF portals. To check one, move its directory aside (`pipeline/.cache/paris/`, say) and build again; a short layer now stops the build.
+  - Also from the GeoLibre comparison, still to do:
+    - asserting a WFS answer's extent fits the box asked for (an axis-order swap);
+    - re-nesting ArcGIS rings that come back as separate polygons;
+    - generic GeoParquet, GeoPackage and FlatGeobuf feature sources;
+    - neighbourhood polygons from a file for `areas`;
+    - a command that finds a region's building-record datasets;
+    - pinned STAC items, COPC point clouds and WCS terrain.
+
+### D-213: Records in a file, no code: GeoParquet, GeoPackage and GeoJSON readers, and the `file` facts source with a field map (accepted)
+- **Why:** a place's building records reached the pipeline only through code written for it (`datasf`, `pluto`, `apur`, `plateau`). Many places publish theirs as a file instead (GeoJSON, GeoPackage, and more and more GeoParquet: formats GeoLibre reads) (opengeos/GeoLibre; we read its methods, nothing is imported). A file of lots with a year-built column should need a spec, not a plugin.
+- **What:**
+  - **Readers** (`sources/vector.py`, `geoparquet.py`, `gpkg.py`): `vector.read(path, bbox, layer=, crs=, columns=)` gives the features meeting a lon/lat box. They come back in lon/lat, in 2D, in file order, with their properties and an id stable for the file. A file is read as what its first bytes say it is, not its name. Only the pipeline's existing dependencies are used: pyarrow, shapely and rasterio's CRS and transforms, and the standard library's `sqlite3`. No GDAL vector driver is needed.
+    - **GeoParquet:** the geometry column is the `geo` metadata's primary column, else a Parquet GEOMETRY column, else a binary column with a known name. Only WKB and planar edges are read. Row groups are skipped by the statistics of the `covering.bbox` columns (GeoParquet 1.1), else by a GEOMETRY column's geospatial statistics; without either, every group is read and filtered. Overture's footer index now calls the same function for its statistics, and its output is unchanged (tested).
+    - **GeoPackage:** the GP header is stripped (flags, the envelope's size) and the rest read as WKB. The layer's CRS comes from `gpkg_spatial_ref_sys`. Its R-tree finds the box where `gpkg_extensions` lists one. The file is opened read-only and immutable.
+    - **GeoJSON:** lon/lat, or its legacy `crs` member.
+    - **CRS rules,** after GeoLibre's: an absent GeoParquet `crs` means OGC:CRS84 and an explicit null means unknown, and GeoPackage `srs_id` 0 and -1 are undefined. An unknown CRS needs the spec's `crs:`, and a spec's CRS that contradicts the file's is an error.
+  - **The `file` facts source** (`sources/file_facts.py`):
+    - **The file:** `path` (relative to the spec), or `url` with a required `sha256`.
+    - **Options:** `layer`, `crs`, `fields` (fact → column) and a required `attribution`.
+    - **Lookup:** by point in polygon; the first polygon in the file wins where they overlap.
+    - **Values:** a value that means nothing (empty, not a number, not above 0) is left out.
+  - **The region's spec directory:** a source reads a relative path from `Region.spec_dir`, which `load_region` sets. It isn't part of the spec, so it's left out of the digest: no package hash changes, as checked on all 30 specs in `worlds/`.
+  - **Attribution from the spec:** a source may define `attribution_for(options)`; `plugins.attribution` uses it in place of the class's `attribution`.
+  - **Tests:** the readers are tested against fixtures written by GDAL 3.12 (the GeoPackage and the GeoJSON) and geopandas 1.2 (the GeoParquet), in `pipeline/tests/data/vector/`, with the script that writes them. The edge cases (unknown or contradicting CRSs, files without an R-tree or a covering, GEOMETRY columns, refused encodings) are written in the tests.
+- **Rejected:**
+  - Reading through GDAL (pyogrio or fiona): one more binary dependency, with its own PROJ, for formats that pyarrow and sqlite3 already read.
+  - Guessing a CRS from coordinates that look like degrees: a file that names no CRS gets one from the spec, or none.
+- **Not done:** FlatGeobuf, Shapefile and CSV with coordinate columns (they are named in the error); range reads of a remote GeoParquet without downloading it (`overture` keeps its own); point records (an address point with a year built); facts joined by key rather than by place; a features source over these readers; neighbourhood polygons from a file for `areas`.
+
+### D-214: San Francisco's own trees, towers and heights: street trees from the city's inventory, placed on the drawn streets as their kind; the Tall Building Inventory's years; the footprints' lidar heights where OSM has none (accepted)
+- **Why:** we looked for open data that adds to the worlds already built (data-sources.md). San Francisco's portal answers from the build environment, and three of its datasets (all PDDL) fill gaps the world had:
+  - **Street trees:** they were guessed. The canopy map's crowns put generic trees in rows along every road where it saw trees, and none where it didn't (16th and Mission's plaza was bare). The city's Street Tree Inventory has each tree's position and species, palms included.
+  - **Towers:** those with no assessor year were given a style at random. The Tall Building Inventory dates 180 towers.
+  - **Heights:** OSM's San Francisco heights are the city's 2010 lidar (median difference 3 cm on 40,022 buildings in `sf-walk`), so the footprints only fill the 1,167 buildings OSM leaves without a height.
+- **What:**
+  - **A `trees` source role** (`sources/trees.py`): `trees(box)` gives a city's recorded trees, `{id, lon, lat, species, site}`. The built-in `datasf-trees` reads the inventory (`tkzw-k3nq`) through the counted Socrata pager (D-212), cached under its data date.
+  - **`streetTrees` rules with `records: true`** (`objects.py`):
+    - **Rows:** the rows are those of a `canopy` rule, on the drawn verge. Each slot takes the unclaimed recorded tree on its side of the real street line, from the line out to the drawn verge plus `search`, within half a `spacing` along it, nearest along it first. The drawn street is wider than the real one, and real trees rarely line up with slots, so a slot can't simply look for a tree at its own spot.
+    - **Kinds:** a tree is drawn as the first `species:` group listing its genus, else the rule's `group`, and seeded by its id, so it keeps its look across rebuilds.
+    - **The rest:** trees no row takes (medians, plazas, yards) stand where recorded, moved with their street as buildings are, where that's off water, buildings, the drawn asphalt and a landmark's clear zone, and not within half a spacing of another tree. The build log counts what it leaves out, by reason.
+  - **`datasf` options:**
+    - `tallBuildings`: the Tall Building Inventory's year, storeys, height and facade material replace the roll's for a building standing on one of its towers.
+    - `heights`: the Building Footprints' median lidar height, for buildings the features source gives no height or floors (D-084).
+    - Each adds its attribution only when on, through `attribution_for` (D-213).
+  - **San Francisco's specs:** both levels' street trees come from the inventory, with palms, cypress and eucalyptus by genus; the flying level has no street trees. The 2025 roll is pinned.
+- **Measured** (`sf-walk`, built here from live data, against `main`'s code and spec on the same downloads):
+  - **Trees:** 21,100 recorded trees in rows and 16,469 where recorded, 743 of them palms (Dolores Street's median and the plaza at 16th and Mission among them). Street trees went from 9,208 to 35,727, and trees overall from 29,438 to 57,799.
+  - **Trees left out:** of 64,618 read, 14,288 on the drawn asphalt (drawn 1.5× wider), 5,038 beside a tree already placed, 4,201 in a building, 3,431 outside the world and 91 on water.
+  - **Towers:** those with no style went from 61 to 43; slabs from 129 to 151, postmodern from 118 to 120.
+  - **Heights:** 1,029 buildings took a height from the facts.
+  - **Size:** objects went from 81,582 to 109,943, and the objects file from 2.35 to 2.73 MB (the package from 3.51 to 3.89 MB). The build took 200 s against 196 s.
+- **Rejected:**
+  - **Choosing a tower's style by its facade material.** The inventory calls One Embarcadero Center (1969) and the Hyatt Regency (1974) "glass", but their concrete frames are what reads: the rule drew them as blue glass towers. The material stays in the facts (`material`) for rules that can use it with care.
+  - **Placing every recorded tree where it stands.** Real sidewalk trees mostly fall on the drawn asphalt, which is drawn wider than the real street. The rows keep them on the drawn verge.
+- **Not done:**
+  - Tree sizes: the inventory has trunk diameters but no heights, so trees are drawn by kind, not size.
+  - Kinds the style pack lacks (planes, figs and magnolias are all `tree.street`).
+  - Other cities' inventories: Paris's "Les arbres" (ODbL, with heights) and New York's Forestry tree points could be sources of this role.
+  - Publishing: the levels are rebuilt and published through the Publish World workflow, and the golden images that draw San Francisco change with them.
+
+### D-215: Street and park furniture where the city records it: signals at the junctions that have them, park benches, tables, fountains, play structures and lamp posts, and Muni's shelters at the kerb (accepted)
+- **Why:** street props were placed by rule. Signals stood at junctions of the classes a rule named, whether or not the corner has one, and parks and bus stops had nothing. San Francisco records each of them: SFMTA's traffic signals (972 in and around the walking box), Recreation and Parks' assets (benches, picnic tables, drinking fountains, play structures, lamp posts), and Muni's stops (1,370), with whether each has a shelter. All three are PDDL.
+- **What:**
+  - **A `props` source role** (`sources/props.py`): `layers()` names its layers, and `points(layer, box)` gives a layer's records, `{id, lon, lat, type, subtype, street}`. The built-in `datasf-props` has three layers, `signals`, `park-assets` and `transit-stops`, each read through the counted Socrata pager (D-212) and cached under its data date (option `versions` pins them). Its attribution is that of the layers a spec uses (`attribution_for_layers`).
+  - **`recordedProps` rules** (`objects.py`): a group drawn at the records of a layer's `types` (a record's type or subtype, any case), seeded by its id. The checks are those of recorded trees (D-214): off water, buildings, the drawn asphalt and a landmark's clear zone, inside the world, and not within `spacing` of another; the log counts what each leaves out. With `street: true` a prop stands at the kerb of the street nearest it within `reach`, `kerb` metres in, facing it (a shelter's open side to the road).
+  - **`streetProps` rules `at: junctions` with `records:`**: the prop goes to the drawn junction nearest each record (within `search`), not to every junction. A recorded junction whose first pair of opposite corners is taken tries the other pair, then both half as far out again; failing a pair, it takes one free corner.
+  - **San Francisco's walking level:** signals from the records; park lamp posts, benches, picnic tables, drinking fountains and play structures (`prop.lamppost`, `prop.bench`, `prop.picnic`, `prop.fountain.drinking`, `prop.playground`) where Rec and Park records them; a shelter (`prop.shelter`) at each stop that has one.
+- **Measured** (`sf-walk`, built here from live data):
+  - **Signals:** 1,127 at the junctions nearest 889 recorded signals, a pair on opposite corners where both are free (448 before, at the junctions of the classes the rule named). Trying the other corners took them from 515.
+  - **Parks:** 1,180 benches, 610 lamp posts, 164 picnic tables, 70 play structures and 69 drinking fountains, of 3,564 Rec and Park records in the box. The rest (from 8% of picnic tables to 27% of fountains, 11 of those in a building) fall outside the world, in a building or on the drawn asphalt.
+  - **Shelters:** 366 of Muni's 522 sheltered stops in the box; 105 left out on the drawn asphalt (mostly at corners, where the drawn street is widest), 31 in a building, 15 far from a street.
+- **Rejected:**
+  - **A signal where it is recorded.** A signal's point is on the real corner, which falls in the drawn street (drawn wider than the real one): the prop goes to a drawn junction's corner instead.
+  - **Stops without shelters.** A bare pole every block or two reads as noise at a voxel of 0.6 m, and 848 of the 1,370 stops in the box have no shelter. Only shelters are drawn.
+- **Not done:**
+  - Rec and Park's other asset types (bins, bollards, signs, sports equipment): bins, bollards, signs and basketball hoops since D-220.
+  - Furniture outside parks: the city's sidewalk benches and bike racks are other datasets.
+
+### D-216: Roof colours from aerial imagery: each roof drawn in the ramp nearest its colour seen from above (accepted)
+- **Why:** a roof was drawn in its asset's roof ramp, so every roof of a kind was the same colour. From above San Francisco is tar, gravel and white membranes, with the red tile of the Marina and the hills, and Overture records a roof colour for a handful. NAIP photographs the whole of the US from above every two or three years (California in 2024), at 60 cm, public domain.
+- **What:**
+  - **An `imagery` source role** (`sources/imagery.py`): `colors(polygons, crs, inset)` gives each polygon's colour as seen from above. The built-in `naip` finds the year's images through Microsoft Planetary Computer's STAC API (option `year`, default the latest) and reads the cloud-optimised GeoTIFFs at their first overview (1.2 m: a row house's roof is a hundred pixels) over HTTP range reads, cached.
+  - **A roof's colour** (`label_colors`): the mean of its pixels `inset` metres inside its outline (no eaves, walls or shadows on the ground), less those green enough to be a tree's crown (NDVI over 0.12), between the 25% and 90% brightness quantiles (shade and glare out). None with fewer than four.
+  - **`objects.buildings.roofColors`**: the colour goes on the instance (`rc`) where Overture names none.
+  - **In the bake** (`roofRamp`, packages/generators): a roof with a colour is drawn in the ramp, of its asset's roof roles and `roofColors` list, whose lit shade is nearest it in OKLab. The engine passes each ramp's lit shade (`rampColors`). The palette stays the style pack's: a colour picks a ramp, it isn't drawn as itself.
+  - **The bay-area style pack:** each building asset allows `roof-flat`, `stucco`, `paint-white`, `roof-tile`, `roof-slate` and `sand`.
+- **Measured:** 43,473 of 43,645 roofs took a colour (NAIP 2024, two images; 60 had one from Overture). From above the rows turn from the asset's one roof ramp to the white membranes, grey gravel and red tile of the photograph.
+- **Rejected:**
+  - **Drawing the colour itself.** The style guide's palette is 42 ramps of six shades, shared by every world. A roof in its own colour would be a 43rd ramp per roof.
+  - **Sentinel-2.** Its 10 m pixels are wider than a row house.
+- **Not done:** facade colours (imagery sees roofs only); other countries' orthophotos as sources of this role (France's BD ORTHO, the Netherlands' PDOK).
+
+### D-217: Art for recorded furniture and stairways: benches, tables, fountains, play structures, shelters, park lamp posts, and stairs that climb from the ground at one end of a flight to the ground at the other (accepted)
+- **Why:** D-215 needed shapes for its props, and San Francisco's stairways (the Filbert and Vallejo steps among some 1,750 lines of steps in the walking box) were drawn as paths painted on the slope, the hill's voxels stepping under them at the terrain's resolution.
+- **What:**
+  - **Generators** (`packages/generators/src/furniture.ts`): `bench` (a seat and a back on two legs), `picnicTable`, `drinkingFountain`, `playStructure` (a deck on four posts under a peaked roof, rails and a slide; frame, slide and roof colours varied by seed), `busShelter` (a glass back and side wing under a flat roof, a lit advert at one end, open to the street), `lampPost` and `stairs`. Each is drawn with its front on −y, and the instance's quarter turn faces it to its street. At about 0.6 m a voxel a bench is three voxels long: the shapes read by silhouette.
+  - **Stairs:** `objects.stairs` cuts each line of its path classes (`steps`) into flights of at most `segmentMeters` (6), each a line object of the rule's `width`. The generator climbs from the ground under one end to the ground under the other, a voxel a tread, with cheek walls a voxel above the treads where the flight is wide enough and climbs three voxels or more. Where the ends are within a voxel of level it draws nothing: the path's paint is the stairway there.
+  - **The bay-area style pack:** an asset for each, in its existing ramps (bark for wood, roof-slate for iron, concrete treads between bridge-grey cheeks for stairs, the paint colours for play structures).
+- **Measured:** 2,829 flights on 1,752 lines of steps in `sf-walk`. A flight down from a street reads as stairs; short, gentle flights in parks are treads only.
+- **Rejected:** granite cheeks, and cheeks on every flight. On a short, gentle flight in a park the cheeks were all that stood above the path, in granite's red-brown: they read as logs lying on it.
+- **Not done:** handrails (thinner than a voxel); landings at a flight's turns.
+
+### D-218: Sidewalk widths from the city's survey: each sidewalk as wide as its block side measures (accepted)
+- **Why:** every sidewalk was drawn at its class's width (3 m), so Market Street's were as narrow as an alley's. San Francisco's Sidewalk Widths (2014) (SFMTA, from AECOM's survey on the city's centre lines, PDDL) gives each block side's width.
+- **What:**
+  - **A `sidewalks` source role** (`sources/sidewalks.py`): `widths(box)` gives `{id, line, side, width}` per record, `side` the side it measures (`N`, `SE` …, or both). The built-in `datasf-sidewalks` reads the dataset through the counted pager; a width of 0 or less is a code (unknown, or varying) and is left out. The width is text on the server, so the filter is the client's.
+  - **Matching** (`sidewalk_widths`): each of Overture's sidewalks takes the width of the record whose street is nearest its middle within 25 m, running within 25° of it, on the side the record measures; a record of one side before one of both.
+  - The widths go where the class widths went (`widths`), so a world without `sources.sidewalks` is unchanged.
+- **Measured:** 2,913 of the 5,623 sidewalks in `sf-walk` took a recorded width (4,277 block sides read); the rest keep their class's.
+- **Not done:** curb ramps and corner bulb-outs (the city records those too).
+
+### D-219: Roof shapes from lidar: each roof flat, gabled, hipped or pyramidal from the survey's returns off it (accepted)
+- **Why:** the generators drew a roof by seed: a late Victorian a Queen Anne gable three times in ten, a stucco house a storybook gable now and then, the generic house hipped. Overture records a roof shape for 164 of the 43,645 buildings in `sf-walk`, but USGS 3DEP flew the city in 2023 (`CA_SanFrancisco_1_B23`, public domain), about a return a square metre at the sixth level of its octree.
+- **What:**
+  - **The returns** (`lidar.roof_points`): the above-ground returns inside each footprint, 0.75 m in from its outline (walls and eaves out), read from the EPT nodes down to `depth` and kept as LAZ in the cache (about 19 bytes a return, against 32 decoded).
+  - **The fit** (`roofs.py`): in each footprint's own frame (its least rotated rectangle), only the main roof counts: the returns within a steep roof's drop of its top (2.5 to 6 m), not a light well, a lower rear wing (houses step down their slopes) or a yard the footprint takes in. A plane, a ridge along either axis (at five offsets from the middle) and a hip are each fitted by least trimmed squares and scored by the returns within 0.4 m of them. A gable must explain 1.3 times the plane's returns and 45% of the roof, rise a metre and pitch between 8.5° and 60°; a hip must explain 1.1 times the better gable's. A steep plane is a shed roof (`skillion`), a gentle one flat. A roof none explains gets no shape.
+  - **`objects.buildings.roofShapes`**: the shape as the generator's hint (`rs`) where Overture names none. A facts source's shape (`roofHints`, D-100) comes before it.
+  - **San Francisco's row houses** (`packages/city-sf` facades): a measured pitched roof is a gable running the whole depth back (a hip slopes to the back too), a measured flat one has none. The seed's draws are still taken, so the rest of a house (its bay, garage, paint) is unchanged, and a house with no measured roof is drawn as before.
+- **Checked:** on 1,380 footprints around Haight and Buena Vista, the fitted shapes laid over NAIP: the gables are the dark shingled roofs, their ridges along them, and the flat ones the pale tar and gravel.
+- **Measured:**
+  - **`sf-walk`:** shapes for 30,704 of the 43,481 roofs Overture gives none (71%): 24,944 flat, 5,085 gabled, 573 shed, 93 hipped, 9 pyramidal. Victorians are gabled on 43% of the roofs it classifies (the seed gave 30%), the stucco rows almost never (168 of the 6,300 it classifies).
+  - **Cost:** the 855 nodes to depth 6 are 608 MB of LAZ, downloaded once and decoded on each build. With them cached, the build took 358 s, against 264 s without roof shapes (and 200 s before D-215); fitting is about 2 ms a roof, on one core (on every core since D-220). Rebuilt, the package is the same (`packageHash` 18eaf198…).
+  - **Size** (D-215 to D-219 together): objects went from 109,943 to 115,910, the objects file from 2.73 to 3.16 MB and the package from 3.89 to 4.33 MB.
+- **Rejected:**
+  - **Fitting every return in the footprint.** A quarter to a third of a row house's returns are light wells, rear wings a storey down and gaps between houses: least squares straddled the two levels, and even trimmed to 80% it called most roofs nothing.
+  - **The ridge at the footprint's middle only.** A roof narrower than its footprint (a porch, a rear deck under the outline) put the ridge off the middle, and the fit missed it.
+- **Not done:**
+  - The ridge's direction as a hint: nearly all measured gables run along the footprint's long axis (front to back; 307 of 314 in the Haight sample), as the generators draw them; the few across it are drawn along it too. Drawn the way it runs since D-220.
+  - Dormers, towers and the Queen Anne's turrets.
+  - Other cities: any 3DEP project serves (`sources.heights`).
+
+### D-220: A measured gable's ridge drawn the way it runs; Rec and Park's bins, bollards, signs and basketball hoops; roofs fitted on every core (accepted)
+- **Why:** D-215 and D-219 left three things open. The fit knew which way each gable's ridge runs, but the generators ran every ridge back from the street. Rec and Park records trash cans, signs, bollards and athletic equipment that were not drawn (562, 137, 4 and 101 of them in the walking box). And the 43,000 roofs of `sf-walk` were fitted on one core.
+- **What:**
+  - **The ridge** (`rd`): a gable's ridge from D-219's fit, turned into the world's cells and put on the instance as 0–3 in 45° steps from +x with y growing south (as `fr`, modulo a half turn: a ridge has no front). A facts source's shape that replaces the fitted one (D-100) drops it. Generators get it as `hints.ridge`, turned with a view's yaw.
+    - **Only where the fit is sure:** a ridge across the footprint's long axis keeps its direction only where it explains 1.25 times the returns the best ridge along that axis does, at any pitch (`ACROSS_GAIN`). Otherwise the roof is still gabled but has no direction, and the generator's own choice stands. Most roofs run along their footprint, so a ridge along it needs no margin.
+    - **San Francisco's row houses** (`packages/city-sf`): where the ridge runs along the street (two 45° steps from the front's direction), a side gable. It slopes to the front and the back, its ridge halfway back and straight across the front whatever is recessed under it, its gable ends on the lot lines, at most 8 voxels high. A ridge from the street back, or at 45° to the front, is the front gable it was.
+    - **The built-in `building`:** a gable's ridge along x or y as measured; otherwise (or at 45°) along the longer side, as before.
+  - **Park furniture** (`packages/generators` furniture): `post`, a voxel square under a cap (a bin under its lid, dark metal or concrete by seed; a bollard), `parkSign` (a wooden board three voxels wide and two high on a post at each end) and `basketballHoop` (a backboard three wide and two high on a pole behind it, about 3 m up, the rim in front). The bay-area style pack has an asset for each (bins dark and signs brown: in green they were lost on the lawns, and grey bins on the plazas), and `sf-walk` has a `recordedProps` rule for each of `Trash Can`, `Bollard`, `Signage` and `Basketball Hoop`.
+  - **`faceOthers`** (`recordedProps`): each prop is turned to face the middle of the rule's other records within that many metres. San Francisco's 36 recorded hoops stand 9 to 10 m from their neighbour where courts lie side by side, and 17 to 27 m from the one across a court. The middle of the others within 35 m lies down the court either way. A hoop with none near (a half court) is turned by its seed.
+  - **Fitting on every core** (`roofs.fit_roofs`): the roofs are fitted in chunks on a pool of processes, one a core (at most 8), with their results in order. Each roof's fit is its own, so the results are the same. The workers are forked, so they share the returns (nothing is pickled) and don't run the main module again, as spawned ones would in a script that calls the pipeline without a `__main__` guard. Where forking isn't safe (off Linux, or with another Python thread running, as in the build server; native pools such as OpenBLAS's reset themselves across a fork) or the pool breaks, the fit runs in the build's own process.
+- **Measured** (`sf-walk`):
+  - **Ridges:** 4,998 of the 5,085 measured gables have a direction: 4,109 run back from the street, 730 along it (12 at 45° to it, 147 on buildings with no front). Of the row houses and houses, 520 are now side gables: 344 on lots whose long side faces the street (wide lots and corners) and 176 with the ridge across the footprint. Without the margin, 305 row houses and houses had a ridge across their footprint (240 of them side gables), and 40% of those fits beat a ridge along the footprint by less than a quarter.
+  - **Furniture:** 479 bins, 107 signs, 13 basketball hoops and the 4 bollards. Left out: of the bins, 40 on the drawn asphalt, 29 outside the world, 19 in a building, 22 beside another and 2 on water; of the signs, 19 on the asphalt, 8 in a building and 2 outside the world; 3 hoops on the asphalt.
+  - **Cost:** fitting `sf-walk`'s 43,640 footprints took 80 s on one core and 20 s on four (reading their returns, 33 s): about a minute off a build with its downloads cached (292 s with nothing else running, against 358 s). Rebuilt, the package is the same (`packageHash` d85154a1…).
+  - **Size:** 116,513 objects (603 more); the objects file 3.16 to 3.17 MB, the package 4.33 to 4.34 MB.
+- **Rejected:**
+  - **The ridge as along or across the footprint's long axis** (OSM's `roof:orientation`). On a near-square footprint the long axis of the fit's rectangle and of the generator's voxel mask can disagree, which would turn the ridge. A direction in the world's cells means the same to both.
+  - **Taking the better ridge, whichever axis.** Too many of the ridges across a footprint won by a few returns (above), against a prior the other way: the Haight sample (D-219) had 7 of 314 gables across their footprint.
+  - **Facing the nearest hoop.** For 12 of the 36 hoops the nearest is the one beside it, 9 to 10 m away, not the one across the court.
+- **Not done:**
+  - The 75 athletic accessories in the box with no recorded kind; bike racks (53), game tables (20) and flag poles (14).
+  - A shed roof's fall and a hip's ridge: only gables carry a direction.
