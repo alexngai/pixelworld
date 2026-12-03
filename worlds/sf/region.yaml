@@ -110,9 +110,9 @@ objects:
       # and granite slabs of the 1960s and 70s; the stone towers with sculpted
       # tops of the 1985 Downtown Plan; the glass towers south of Market.
       # A tower in parts takes its building's year; towers with no record take
-      # a kind by seed. Towers the Tall Building Inventory lists take its year,
-      # and the glass-clad ones from 1960 on are glass towers (D-211).
-      - { group: building.tower.glass, from: [building.tower, building.tower.hotel], materials: [glass], year: [1960, 2100] }
+      # a kind by seed. Towers the Tall Building Inventory lists take its year
+      # (D-211). Not its facade material: it calls One Embarcadero Center and
+      # the Hyatt Regency glass, whose concrete frames are what reads.
       - { group: building.tower.deco, from: [building.tower, building.tower.hotel], year: [1906, 1950], maxHeight: 140 }
       - { group: building.tower.slab, from: [building.tower, building.tower.hotel], year: [1950, 1983] }
       - { group: building.tower.postmodern, from: [building.tower, building.tower.hotel], year: [1983, 2000] }

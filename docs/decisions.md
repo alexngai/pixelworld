@@ -217,6 +217,7 @@ Status values:
 | D-208 | Stakes and pacing: more arrivals as a fight goes on, graded results, and no retries | Accepted |
 | D-209 | Every record a server counts, or the build stops: shared pagers for ArcGIS, WFS and Socrata that check the server's count; JSON and range reads that check what came back | Accepted |
 | D-210 | Records in a file, no code: GeoParquet, GeoPackage and GeoJSON readers, and the `file` facts source with a field map | Accepted |
+| D-211 | San Francisco's own trees, towers and heights: street trees from the city's inventory, placed on the drawn streets as their kind; the Tall Building Inventory's years; the footprints' lidar heights where OSM has none | Accepted |
 
 ---
 
@@ -3102,3 +3103,34 @@ The point is more room for visual interest; both halves are wanted.
   - Reading through GDAL (pyogrio or fiona): one more binary dependency, with its own PROJ, for formats that pyarrow and sqlite3 already read.
   - Guessing a CRS from coordinates that look like degrees: a file that names no CRS gets one from the spec, or none.
 - **Not done:** FlatGeobuf, Shapefile and CSV with coordinate columns (they are named in the error); range reads of a remote GeoParquet without downloading it (`overture` keeps its own); point records (an address point with a year built); facts joined by key rather than by place; a features source over these readers; neighbourhood polygons from a file for `areas`.
+
+### D-211: San Francisco's own trees, towers and heights: street trees from the city's inventory, placed on the drawn streets as their kind; the Tall Building Inventory's years; the footprints' lidar heights where OSM has none (accepted)
+- **Why:** we looked for open data that adds to the worlds already built (data-sources.md). San Francisco's portal answers from the build environment, and three of its datasets (all PDDL) fill gaps the world had:
+  - **Street trees:** they were guessed. The canopy map's crowns put generic trees in rows along every road where it saw trees, and none where it didn't (16th and Mission's plaza was bare). The city's Street Tree Inventory has each tree's position and species, palms included.
+  - **Towers:** those with no assessor year were given a style at random. The Tall Building Inventory dates 180 towers.
+  - **Heights:** OSM's San Francisco heights are the city's 2010 lidar (median difference 3 cm on 40,022 buildings in `sf-walk`), so the footprints only fill the 1,167 buildings OSM leaves without a height.
+- **What:**
+  - **A `trees` source role** (`sources/trees.py`): `trees(box)` gives a city's recorded trees, `{id, lon, lat, species, site}`. The built-in `datasf-trees` reads the inventory (`tkzw-k3nq`) through the counted Socrata pager (D-209), cached under its data date.
+  - **`streetTrees` rules with `records: true`** (`objects.py`):
+    - **Rows:** the rows are those of a `canopy` rule, on the drawn verge. Each slot takes the unclaimed recorded tree on its side of the real street line, from the line out to the drawn verge plus `search`, within half a `spacing` along it, nearest along it first. The drawn street is wider than the real one, and real trees rarely line up with slots, so a slot can't simply look for a tree at its own spot.
+    - **Kinds:** a tree is drawn as the first `species:` group listing its genus, else the rule's `group`, and seeded by its id, so it keeps its look across rebuilds.
+    - **The rest:** trees no row takes (medians, plazas, yards) stand where recorded, moved with their street as buildings are, where that's off water, buildings, the drawn asphalt and a landmark's clear zone, and not within half a spacing of another tree. The build log counts what it leaves out, by reason.
+  - **`datasf` options:**
+    - `tallBuildings`: the Tall Building Inventory's year, storeys, height and facade material replace the roll's for a building standing on one of its towers.
+    - `heights`: the Building Footprints' median lidar height, for buildings the features source gives no height or floors (D-084).
+    - Each adds its attribution only when on, through `attribution_for` (D-210).
+  - **San Francisco's specs:** both levels' street trees come from the inventory, with palms, cypress and eucalyptus by genus; the flying level has no street trees. The 2025 roll is pinned.
+- **Measured** (`sf-walk`, built here from live data, against `main`'s code and spec on the same downloads):
+  - **Trees:** 21,100 recorded trees in rows and 16,469 where recorded, 743 of them palms (Dolores Street's median and the plaza at 16th and Mission among them). Street trees went from 9,208 to 35,727, and trees overall from 29,438 to 57,799.
+  - **Trees left out:** of 64,618 read, 14,288 on the drawn asphalt (drawn 1.5× wider), 5,038 beside a tree already placed, 4,201 in a building, 3,431 outside the world and 91 on water.
+  - **Towers:** those with no style went from 61 to 43; slabs from 129 to 151, postmodern from 118 to 120.
+  - **Heights:** 1,029 buildings took a height from the facts.
+  - **Size:** objects went from 81,582 to 109,943, and the objects file from 2.35 to 2.73 MB (the package from 3.51 to 3.89 MB). The build took 200 s against 196 s.
+- **Rejected:**
+  - **Choosing a tower's style by its facade material.** The inventory calls One Embarcadero Center (1969) and the Hyatt Regency (1974) "glass", but their concrete frames are what reads: the rule drew them as blue glass towers. The material stays in the facts (`material`) for rules that can use it with care.
+  - **Placing every recorded tree where it stands.** Real sidewalk trees mostly fall on the drawn asphalt, which is drawn wider than the real street. The rows keep them on the drawn verge.
+- **Not done:**
+  - Tree sizes: the inventory has trunk diameters but no heights, so trees are drawn by kind, not size.
+  - Kinds the style pack lacks (planes, figs and magnolias are all `tree.street`).
+  - Other cities' inventories: Paris's "Les arbres" (ODbL, with heights) and New York's Forestry tree points could be sources of this role.
+  - Publishing: the levels are rebuilt and published through the Publish World workflow, and the golden images that draw San Francisco change with them.
