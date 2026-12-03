@@ -673,6 +673,15 @@ SOURCES = Map(
             ),
             "Aerial imagery, for colours seen from above.",
         ),
+        "sidewalks": Key(
+            source_ref(
+                "sidewalks",
+                "Recorded sidewalk widths (D-218): each of Overture's sidewalks drawn as wide as "
+                "the record beside it says (`widths` must be on): `datasf-sidewalks` (San "
+                "Francisco Public Works), or an installed source.",
+            ),
+            "A city's survey of its sidewalks' widths.",
+        ),
         "importance": Key(
             source_ref(
                 "importance",
@@ -1454,6 +1463,27 @@ OBJECTS = Map(
         "streetTrees": Key(ListOf(STREET_TREE_RULE), "Rows of trees along roads."),
         "streetProps": Key(
             ListOf(STREET_PROP_RULE), "Street lights and signals: rows, or at junctions."
+        ),
+        "stairs": Key(
+            Map(
+                {
+                    "group": Key(Str(), "The group of a flight.", required=True),
+                    "classes": Key(
+                        ListOf(Str(path_classes), min_items=1),
+                        "The path classes drawn as flights.",
+                        "`[steps]`",
+                    ),
+                    "segmentMeters": Key(
+                        Num(0, lo_open=True, unit="m"),
+                        "A flight's length: each line in pieces of at most this.",
+                        "6",
+                    ),
+                    "width": Key(Num(0, lo_open=True, unit="m"), "A flight's width.", "3"),
+                    "bounds": Key(BBOX, "Only lines whose middle lies in this box."),
+                }
+            ),
+            "Stairways drawn as flights of steps on their lines (D-217): each piece climbs "
+            "from the ground at one end to the ground at the other.",
         ),
         "recordedProps": Key(
             ListOf(RECORDED_PROP_RULE),

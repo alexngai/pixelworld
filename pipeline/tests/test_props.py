@@ -203,3 +203,25 @@ def test_pixelworld_check_reads_the_rules():
     errors = " | ".join(str(i) for i in issues if i.level == "error")
     assert "applies with `at: junctions`" in errors
     assert "only applies with `street: true`" in errors and "types" in errors
+
+
+def test_stairways_go_in_flights_along_their_lines():
+    region = Region.from_dict(SPEC)
+    cx, cy = region.cells
+    p = objects.Placement(region, np.zeros((cy, cx), dtype=bool))
+    # a stairway about 44 m north, and one outside the rule's box
+    rows = [
+        {"id": "s1", "geometry": "LINESTRING (-115.195 36.003, -115.195 36.0034)"},
+        {"id": "s0", "geometry": "LINESTRING (-115.199 36.009, -115.199 36.0092)"},
+    ]
+    rule = {"group": "prop.stairs", "segmentMeters": 10, "width": 4}
+    flights = objects.stair_flights(p, rule, rows)
+    ours = [f for f in flights if f["s"] == objects._stable_int("stairs|s1|0|0") % 2**31]
+    assert len(ours) == 1 and len(flights) == 5 + 3  # ⌈44.4 / 10⌉ and ⌈22.2 / 10⌉
+    f = ours[0]
+    ax, ay, bx, by = f["ln"]
+    # 10 m pieces along the line (cells of 20 m), 2 m either side of it
+    assert abs(np.hypot(bx - ax, by - ay) - 44.4 / 5 / 20) < 0.01 and f["lw"] == 0.1
+    assert len(f["fp"]) == 4 and abs(f["fp"][0][0] - ax) == pytest.approx(0.1, abs=1e-3)
+    boxed = objects.stair_flights(p, rule | {"bounds": [-115.196, 36.0, -115.194, 36.005]}, rows)
+    assert len(boxed) == 5

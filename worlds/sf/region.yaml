@@ -183,6 +183,12 @@ sources:
   facts: { kind: datasf, rollYear: "2025", tallBuildings: true, heights: true }
   # the city's street trees, each where it stands with its species (D-214)
   trees: { kind: datasf-trees }
+  # the city's signals, park furniture and Muni stops, where they stand (D-215)
+  props: { kind: datasf-props }
+  # roofs as seen from above: NAIP's 2024 survey (D-216)
+  imagery: { kind: naip, year: 2024 }
+  # each sidewalk as wide as Public Works measured its block side (D-218)
+  sidewalks: { kind: datasf-sidewalks }
   roads:
     classes: [motorway, trunk, primary, secondary, tertiary, residential, unclassified, living_street]
   rivers:

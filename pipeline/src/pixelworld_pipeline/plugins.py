@@ -27,6 +27,7 @@ Each role has a contract, a base class in the module that consumes it:
 | trees | `sources.trees` | sources/trees.py `TreesSource` |
 | props | `sources.props` | sources/props.py `PropsSource` |
 | imagery | `sources.imagery` | sources/imagery.py `ImagerySource` |
+| sidewalks | `sources.sidewalks` | sources/sidewalks.py `SidewalksSource` |
 
 A name stands for an instance of one of them, used as it is, or a class,
 which the pipeline calls as `cls(region, options)`: `options` is the spec
@@ -71,6 +72,7 @@ ROLES: dict[str, tuple[str, str | None]] = {
     "trees": ("trees", None),
     "props": ("props", None),
     "imagery": ("imagery", None),
+    "sidewalks": ("sidewalks", None),
 }
 # keys of a spec block that are the pipeline's, not the source's options
 PIPELINE_KEYS = ("kind", "overview", "resampling")
@@ -107,6 +109,8 @@ BUILTIN: dict[str, dict[str, str]] = {
         "datasf-props": f"{_P}.sources.props:DataSFProps",
         # imagery
         "naip": f"{_P}.sources.imagery:NAIP",
+        # sidewalks
+        "datasf-sidewalks": f"{_P}.sources.sidewalks:DataSFSidewalks",
     },
     STAGES: {},
 }

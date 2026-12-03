@@ -15,7 +15,6 @@ from __future__ import annotations
 import hashlib
 import io
 import json
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -27,7 +26,8 @@ from rasterio.warp import transform as transform_points
 from ..plugins import Source
 from ..region import RegionError
 from ..schema import Key, Str
-from .http import CACHE_ROOT, SSL_CONTEXT
+from . import http
+from .http import CACHE_ROOT
 
 BUCKET = "https://usgs-lidar-public.s3.amazonaws.com/"
 GROUND = 2
@@ -39,9 +39,7 @@ STRUCTURE = (1, 6)
 def _get(url: str, path: Path) -> bytes:
     if path.exists():
         return path.read_bytes()
-    req = urllib.request.Request(url, headers={"User-Agent": "pixelworld-pipeline"})
-    with urllib.request.urlopen(req, timeout=120, context=SSL_CONTEXT) as r:
-        data = r.read()
+    data = http.get(url)  # retried: S3 drops a connection now and then
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
     return data
@@ -111,6 +109,78 @@ def read_node(project: str, key: str) -> np.ndarray:
     np.save(cache, pts)
     (CACHE_ROOT / "lidar" / project / "laz" / f"{key}.laz").unlink(missing_ok=True)
     return pts
+
+
+def read_node_laz(project: str, key: str) -> np.ndarray:
+    """As read_node, the node's LAZ kept as it is in the cache (a fifth of the
+    size of its points), decoded on each read: for wide reads (roof shapes)."""
+    import laspy
+
+    data = _get(
+        f"{BUCKET}{project}/ept-data/{key}.laz",
+        CACHE_ROOT / "lidar" / project / "ept-laz" / f"{key}.laz",
+    )
+    las = laspy.read(io.BytesIO(data))
+    return np.column_stack([las.x, las.y, las.z, np.asarray(las.classification, dtype=np.float64)])
+
+
+def roof_points(
+    project: str,
+    lonlat_box: tuple[float, float, float, float],
+    crs,
+    polygons: list,
+    max_depth: int = 6,
+    inset: float = 0.75,
+) -> list[np.ndarray]:
+    """For each polygon (projected metres in `crs`), the (n, 3) x, y, z of the
+    survey's above-ground returns (STRUCTURE classes) inside it, `inset` metres
+    in from its edge (its walls and eaves out), read down to `max_depth`."""
+    import shapely
+    from rasterio import features
+
+    out = [np.zeros((0, 3)) for _ in polygons]
+    if not polygons:
+        return out
+    x0, y0, x1, y1 = shapely.total_bounds(polygons)
+    # a label raster of the polygons, the smallest drawn last: at most 40 M cells
+    res = max(0.5, float(np.sqrt((x1 - x0) * (y1 - y0) / 4e7)))
+    cols, rows = int(np.ceil((x1 - x0) / res)) + 1, int(np.ceil((y1 - y0) / res)) + 1
+    tr = Affine(res, 0, x0, 0, -res, y1)
+    shapes = []
+    for k in sorted(range(len(polygons)), key=lambda k: -polygons[k].area):
+        inner = polygons[k].buffer(-inset)
+        shapes.append((inner if not inner.is_empty else polygons[k], k + 1))
+    labels = features.rasterize(shapes, out_shape=(rows, cols), transform=tr, fill=0, dtype="int32")
+    w, s, e, n = lonlat_box
+    mx, my = transform_points("EPSG:4326", "EPSG:3857", [w, e], [s, n])
+    keys = nodes(project, (min(mx), min(my), max(mx), max(my)), max_depth)
+
+    def take(key: str) -> np.ndarray:
+        pts = read_node_laz(project, key)
+        pts = pts[np.isin(pts[:, 3].astype(np.int64), STRUCTURE)]
+        if not len(pts):
+            return np.zeros((0, 4))
+        px, py = transform_points("EPSG:3857", crs, pts[:, 0], pts[:, 1])
+        px, py = np.asarray(px), np.asarray(py)
+        c = ((px - x0) / res).astype(np.int64)
+        r = ((y1 - py) / res).astype(np.int64)
+        inside = (c >= 0) & (c < cols) & (r >= 0) & (r < rows)
+        lab = np.zeros(len(px), dtype=np.int64)
+        lab[inside] = labels[r[inside], c[inside]]
+        k = lab > 0
+        return np.column_stack([lab[k], px[k], py[k], pts[k, 2]])
+
+    with ThreadPoolExecutor(8) as pool:
+        parts = [p for p in pool.map(take, keys) if len(p)]
+    if not parts:
+        return out
+    got = np.concatenate(parts)
+    got = got[np.argsort(got[:, 0], kind="stable")]
+    lab = got[:, 0].astype(np.int64)
+    starts = np.searchsorted(lab, np.arange(1, len(polygons) + 2))
+    for k in range(len(polygons)):
+        out[k] = got[starts[k] : starts[k + 1], 1:]
+    return out
 
 
 @dataclass
@@ -219,6 +289,13 @@ class HeightSource(Source):
         may ignore it)."""
         raise NotImplementedError
 
+    def roof_points(
+        self, lonlat_box, crs, polygons: list, max_depth: int, inset: float
+    ) -> list[np.ndarray]:
+        """For roof shapes (`objects.buildings.roofShapes`, D-219), optional: per
+        polygon (projected, `crs`), the (n, 3) x, y, z of the returns off its roof."""
+        raise NotImplementedError(f"{type(self).__name__} has no points for roof shapes")
+
 
 class USGSLidar(HeightSource):
     """USGS 3DEP lidar (EPT on AWS). Option `project` (required): the EPT
@@ -249,6 +326,9 @@ class USGSLidar(HeightSource):
 
     def height_grid(self, lonlat_box, crs, res, max_depth):
         return height_grid(self.project, lonlat_box, crs, res, max_depth)
+
+    def roof_points(self, lonlat_box, crs, polygons, max_depth, inset):
+        return roof_points(self.project, lonlat_box, crs, polygons, max_depth, inset)
 
     def summary(self) -> str:
         return f"USGS 3DEP lidar {self.project}"

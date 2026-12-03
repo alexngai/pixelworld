@@ -1117,11 +1117,17 @@ def junction_props(
         at = {c: k for k, c in enumerate(sorted(c for c, n in count.items() if n >= 3))}
         jx = [jx[at[c]] for c in junctions]
         jy = [jy[at[c]] for c in junctions]
+    # a recorded junction has its signals: where a corner is taken (a drawn road, a
+    # building), the other two corners, then both pairs half as far out again
+    pairs = [((1, 1), (-1, -1), 1.0)]
+    if near is not None:
+        pairs += [((1, -1), (-1, 1), 1.0), ((1, 1), (-1, -1), 1.5), ((1, -1), (-1, 1), 1.5)]
     for k in range(len(junctions)):
         x, y = jx[k], jy[k]
-        for sx, sy in ((1, 1), (-1, -1)):
-            xs.append(x + sx * offset * 0.7071)
-            ys.append(y + sy * offset * 0.7071)
+        for a, b, f in pairs:
+            for sx, sy in (a, b):
+                xs.append(x + sx * f * offset * 0.7071)
+                ys.append(y + sy * f * offset * 0.7071)
     if not xs:
         return []
     ax, ay = np.asarray(xs), np.asarray(ys)
@@ -1129,10 +1135,67 @@ def junction_props(
     ok = p.free(cx, cy) & ~occupied(ax, ay)
     rng = np.random.default_rng(_seed(p.region, f"junction|{tag}|{rule['group']}"))
     seeds = rng.integers(0, 2**31, size=ax.size)
+    per = 2 * len(pairs)
+    keep: list[int] = []
+    for j in range(len(junctions)):
+        tries = range(j * per, (j + 1) * per)
+        both = [(i, i + 1) for i in tries[::2] if ok[i] and ok[i + 1]]
+        if both:
+            keep += both[0]
+        else:
+            keep += [i for i in tries if ok[i]][:1]
     return [
         {"g": rule["group"], "x": float(cx[k]), "y": float(cy[k]), "s": int(seeds[k]), "r": 0}
-        for k in np.nonzero(ok)[0]
+        for k in keep
     ]
+
+
+def stair_flights(p: Placement, rule: dict[str, Any], rows: list[dict]) -> list[dict]:
+    """Stairways as flights (D-217): each line of the rule's path classes in
+    pieces of at most `segmentMeters`, each a line object (`ln` its ends, `lw`
+    its half-width, `fp` its outline, in cells as drawn) whose generator
+    climbs from the ground at one end to the ground at the other."""
+    seg = float(rule.get("segmentMeters", 6))
+    half = 0.5 * float(rule.get("width", 3)) / p.m
+    box = None
+    if "bounds" in rule:
+        w, s, e, n = (float(v) for v in rule["bounds"])
+        bx, by = transform_points("EPSG:4326", p.region.crs, [w, e], [s, n])
+        box = (min(bx), min(by), max(bx), max(by))
+    out: list[dict] = []
+    for row in sorted(rows, key=lambda r: r["id"]):
+        geom = p.project(shapely.from_wkt(row["geometry"]))
+        for k, line in enumerate(getattr(geom, "geoms", [geom])):
+            if line.is_empty or line.length <= 0:
+                continue
+            if box is not None:
+                mid = line.interpolate(0.5, normalized=True)
+                if not (box[0] <= mid.x <= box[2] and box[1] <= mid.y <= box[3]):
+                    continue
+            n = max(1, math.ceil(line.length / seg))
+            pts = shapely.line_interpolate_point(line, np.linspace(0, line.length, n + 1))
+            cx, cy = p.to_cells(shapely.get_x(pts), shapely.get_y(pts))
+            for j in range(n):
+                a, b = np.array([cx[j], cy[j]]), np.array([cx[j + 1], cy[j + 1]])
+                length = float(np.hypot(*(b - a)))
+                mid = 0.5 * (a + b)
+                if length < 1e-6 or not p.inside(mid[:1], mid[1:])[0]:
+                    continue
+                u = (b - a) / length
+                nrm = np.array([u[1], -u[0]]) * half
+                ring = [a + nrm, b + nrm, b - nrm, a - nrm]
+                out.append(
+                    {
+                        "g": rule["group"],
+                        "x": float(mid[0]),
+                        "y": float(mid[1]),
+                        "s": _stable_int(f"stairs|{row['id']}|{k}|{j}") % 2**31,
+                        "fp": [[round(float(x), 3), round(float(y), 3)] for x, y in ring],
+                        "ln": [round(float(v), 3) for v in (*a, *b)],
+                        "lw": round(half, 3),
+                    }
+                )
+    return out
 
 
 def _recorded_junctions(
@@ -1213,7 +1276,11 @@ def recorded_props(
         left["far from a street"] = int(far.sum())
         ok &= ~far
         nx, ny = -off[:, 0] / np.maximum(d, 1e-9), -off[:, 1] / np.maximum(d, 1e-9)
-        move = np.where(ok, kerb - np.where(ok, roads.clearance(ax, ay), 0.0), 0.0)
+        clear = roads.clearance(ax, ay)
+        lost = ok & ~np.isfinite(clear)  # a line within reach, but no asphalt drawn near
+        left["far from a street"] += int(lost.sum())
+        ok &= ~lost
+        move = np.where(ok, kerb - np.where(ok, clear, 0.0), 0.0)
         ax, ay = ax + move * nx, ay + move * ny
         turn = np.where(ok, facing(-nx, -ny), turn)
     inside = p.inside(ax, ay)
@@ -2488,6 +2555,13 @@ def place(
         walls = street_trees(p, line_rule, rows, occupied, f"w{i}")
         progress.log(f"walls: {len(walls)} {rule['group']} on {len(rows)} {rule['classes']} lines")
         instances += walls
+    stairs = spec.get("stairs")
+    if stairs:
+        classes = list(stairs.get("classes") or ["steps"])
+        rows = plugins.source(region, "features").paths(region.lonlat_envelope(), classes)
+        flights = stair_flights(p, stairs, rows)
+        progress.log(f"stairs: {len(flights)} flights on {len(rows)} {classes} lines")
+        instances += flights
     for k, lm in enumerate(landmarks):
         lx, ly, _ = clear_zones[k]
         cx, cy = p.to_cells(np.array([lx]), np.array([ly]), shift="line" not in lm)

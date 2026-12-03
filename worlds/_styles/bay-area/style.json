@@ -166,21 +166,25 @@
     "rock.boulder": { "generator": "boulder", "ramps": { "rock": "franciscan" } },
     "building.residential": {
       "generator": "building",
+      "roofColors": ["roof-flat", "stucco", "paint-white", "roof-tile", "roof-slate", "sand"],
       "ramps": { "wall": "stucco", "wall.cream": "paint-cream", "wall.white": "paint-white", "wall.sky": "paint-sky", "wall.butter": "paint-butter", "roof": "roof-flat", "window": "glass" },
       "params": { "style": 0 }
     },
     "building.commercial": {
       "generator": "building",
+      "roofColors": ["roof-flat", "stucco", "paint-white", "roof-tile", "roof-slate", "sand"],
       "ramps": { "wall": "stucco", "wall.white": "tower-white", "wall.brick": "brick", "roof": "roof-flat", "window": "glass", "lit": "lit" },
       "params": { "style": 1, "litFraction": 0.5 }
     },
     "building.parking": {
       "generator": "building",
+      "roofColors": ["roof-flat", "stucco", "paint-white", "roof-tile", "roof-slate", "sand"],
       "ramps": { "wall": "concrete", "roof": "concrete", "window": "glass" },
       "params": { "style": 1, "litFraction": 0 }
     },
     "building.tower": {
       "generator": "sfTower",
+      "roofColors": ["roof-flat", "stucco", "paint-white", "roof-tile", "roof-slate", "sand"],
       "ramps": {
         "roof": "roof-flat", "window": "glass", "lit": "lit", "lit.cool": "lit-cool",
         "deco:wall": "terracotta", "deco:wall.cream": "paint-cream", "deco:wall.white": "tower-white", "deco:wall.zbuff": "terracotta",
@@ -199,6 +203,7 @@
     },
     "building.tower.hotel": {
       "generator": "sfTower",
+      "roofColors": ["roof-flat", "stucco", "paint-white", "roof-tile", "roof-slate", "sand"],
       "ramps": {
         "roof": "roof-flat", "window": "glass", "lit": "lit", "lit.cool": "lit-cool",
         "deco:wall": "terracotta", "deco:wall.cream": "paint-cream", "deco:spandrel": "bark", "deco:spandrel.cream": "terracotta",
@@ -214,6 +219,7 @@
     },
     "building.rowhouse.victorian": {
       "generator": "rowhouse",
+      "roofColors": ["roof-flat", "stucco", "paint-white", "roof-tile", "roof-slate", "sand"],
       "ramps": {
         "wall": "paint-slate", "trim": "paint-cream", "accent": "brick",
         "wall.butter": "paint-butter", "trim.butter": "paint-white", "accent.butter": "paint-sage",
@@ -235,6 +241,7 @@
     },
     "building.rowhouse.victorian.pale": {
       "generator": "rowhouse",
+      "roofColors": ["roof-flat", "stucco", "paint-white", "roof-tile", "roof-slate", "sand"],
       "ramps": {
         "wall": "paint-white", "trim": "paint-cream", "accent": "paint-slate",
         "wall.blue": "paint-slate", "trim.blue": "paint-white", "accent.blue": "paint-cream",
@@ -254,6 +261,7 @@
     },
     "building.rowhouse.edwardian": {
       "generator": "rowhouse",
+      "roofColors": ["roof-flat", "stucco", "paint-white", "roof-tile", "roof-slate", "sand"],
       "ramps": {
         "wall": "paint-cream", "trim": "paint-white", "accent": "paint-sage",
         "wall.butter": "paint-butter", "trim.butter": "paint-white", "accent.butter": "paint-slate",
@@ -275,6 +283,7 @@
     },
     "building.rowhouse.edwardian.painted": {
       "generator": "rowhouse",
+      "roofColors": ["roof-flat", "stucco", "paint-white", "roof-tile", "roof-slate", "sand"],
       "ramps": {
         "wall": "paint-cream", "trim": "paint-white", "accent": "paint-sage",
         "wall.blue": "paint-slate", "trim.blue": "paint-white", "accent.blue": "tower-gold",
@@ -294,6 +303,7 @@
     },
     "building.rowhouse.stucco": {
       "generator": "rowhouse",
+      "roofColors": ["roof-flat", "stucco", "paint-white", "roof-tile", "roof-slate", "sand"],
       "ramps": {
         "wall": "stucco", "trim": "paint-white",
         "wall.butter": "paint-butter", "trim.butter": "paint-white",
@@ -321,6 +331,7 @@
     },
     "building.house": {
       "generator": "rowhouse",
+      "roofColors": ["roof-flat", "stucco", "paint-white", "roof-tile", "roof-slate", "sand"],
       "ramps": {
         "wall": "stucco", "trim": "paint-white", "accent": "brick",
         "wall.butter": "paint-butter", "trim.butter": "paint-white", "accent.butter": "bark",
@@ -342,6 +353,7 @@
     },
     "building.apartment.bay": {
       "generator": "block",
+      "roofColors": ["roof-flat", "stucco", "paint-white", "roof-tile", "roof-slate", "sand"],
       "ramps": {
         "wall": "paint-cream", "trim": "paint-white",
         "wall.brick": "brick", "trim.brick": "paint-cream",
@@ -358,11 +370,13 @@
     },
     "building.apartment.modern": {
       "generator": "block",
+      "roofColors": ["roof-flat", "stucco", "paint-white", "roof-tile", "roof-slate", "sand"],
       "ramps": { "wall": "stucco", "wall.white": "paint-white", "wall.white2": "paint-white", "wall.concrete": "concrete", "roof": "roof-flat", "roof.gravel": "stucco", "window": "glass", "lit": "lit" },
       "params": { "type": 5, "litFraction": 0.4 }
     },
     "building.chinatown": {
       "generator": "block",
+      "roofColors": ["roof-flat", "stucco", "paint-white", "roof-tile", "roof-slate", "sand"],
       "ramps": {
         "wall": "paint-cream", "wall.brick": "brick", "wall.butter": "paint-butter", "wall.green": "paint-sage", "wall.mint": "paint-mint", "wall.white": "paint-white",
         "trim": "chinatown-red", "accent": "tower-gold", "eave": "jade", "sign": "chinatown-red", "sign.gold": "tower-gold",
@@ -372,6 +386,7 @@
     },
     "building.commercial.historic": {
       "generator": "block",
+      "roofColors": ["roof-flat", "stucco", "paint-white", "roof-tile", "roof-slate", "sand"],
       "ramps": {
         "wall": "terracotta", "trim": "paint-white",
         "wall.brick": "brick", "trim.brick": "paint-cream",
@@ -386,16 +401,19 @@
     },
     "building.industrial": {
       "generator": "block",
+      "roofColors": ["roof-flat", "stucco", "paint-white", "roof-tile", "roof-slate", "sand"],
       "ramps": { "wall": "brick", "wall.concrete": "concrete", "wall.cream": "paint-cream", "roof": "roof-flat", "window": "glass" },
       "params": { "type": 4, "litFraction": 0.1 }
     },
     "building.pier": {
       "generator": "block",
+      "roofColors": ["roof-flat", "stucco", "paint-white", "roof-tile", "roof-slate", "sand"],
       "ramps": { "wall": "paint-cream", "wall.grey": "concrete", "wall.sage": "paint-sage", "trim": "paint-white", "accent": "bridge-grey", "roof": "roof-flat", "window": "glass" },
       "params": { "type": 3, "litFraction": 0.1 }
     },
     "building.tower.deco": {
       "generator": "decoTower",
+      "roofColors": ["roof-flat", "stucco", "paint-white", "roof-tile", "roof-slate", "sand"],
       "ramps": {
         "wall": "terracotta", "wall.cream": "paint-cream", "wall.granite": "granite", "wall.white": "tower-white", "wall.zbuff": "terracotta", "wall.zcream": "paint-cream",
         "spandrel": "bark", "spandrel.cream": "terracotta", "spandrel.granite": "roof-slate", "spandrel.white": "concrete", "spandrel.zbuff": "brick", "spandrel.zcream": "bark",
@@ -407,6 +425,7 @@
     },
     "building.tower.slab": {
       "generator": "sfTower",
+      "roofColors": ["roof-flat", "stucco", "paint-white", "roof-tile", "roof-slate", "sand"],
       "ramps": {
         "wall": "tower-white", "wall.concrete": "concrete", "wall.granite": "granite", "wall.white": "paint-white", "wall.zwhite": "tower-white", "wall.zwhite2": "tower-white",
         "spandrel": "tower-white", "spandrel.concrete": "concrete", "spandrel.granite": "granite", "spandrel.white": "tower-white", "spandrel.zwhite": "concrete", "spandrel.zwhite2": "tower-white",
@@ -416,6 +435,7 @@
     },
     "building.tower.postmodern": {
       "generator": "sfTower",
+      "roofColors": ["roof-flat", "stucco", "paint-white", "roof-tile", "roof-slate", "sand"],
       "ramps": {
         "wall": "paint-cream", "wall.buff": "terracotta", "wall.stone": "stucco", "wall.white": "tower-white",
         "trim": "terracotta", "trim.buff": "paint-cream", "trim.stone": "paint-white", "trim.white": "concrete",
@@ -426,6 +446,7 @@
     },
     "building.tower.glass": {
       "generator": "sfTower",
+      "roofColors": ["roof-flat", "stucco", "paint-white", "roof-tile", "roof-slate", "sand"],
       "ramps": {
         "wall": "tower-white", "wall.grey": "concrete", "reflect": "paint-sky", "reflect.grey": "bridge-grey",
         "roof": "roof-flat", "window": "glass", "lit": "lit", "lit.cool": "lit-cool"
@@ -522,6 +543,17 @@
       "ramps": { "pole": "concrete", "head": "asphalt", "light": "marker" },
       "params": { "height": 12, "lines": 1, "reach": 5 }
     },
+    "prop.lamppost": { "generator": "lampPost", "ramps": { "pole": "roof-slate", "lamp": "lit" }, "params": { "height": 6 } },
+    "prop.bench": { "generator": "bench", "ramps": { "seat": "bark", "frame": "roof-slate" } },
+    "prop.picnic": { "generator": "picnicTable", "ramps": { "top": "bark", "seat": "bark" } },
+    "prop.fountain.drinking": { "generator": "drinkingFountain", "ramps": { "body": "concrete", "basin": "paint-white" } },
+    "prop.playground": {
+      "generator": "playStructure",
+      "ramps": { "frame": "paint-sky", "frame.red": "marker", "frame.green": "jade", "deck": "bark",
+        "slide": "paint-butter", "slide.red": "marker", "roof": "marker", "roof.blue": "paint-sky", "roof.green": "jade" }
+    },
+    "prop.shelter": { "generator": "busShelter", "ramps": { "glass": "glass", "roof": "bridge-grey", "frame": "bridge-grey", "ad": "lit" } },
+    "prop.stairs": { "generator": "stairs", "ramps": { "tread": "concrete", "cheek": "granite" } },
     "prop.cablecar": {
       "generator": "cableCar",
       "ramps": { "body": "chinatown-red", "trim": "paint-cream", "accent": "tower-gold", "roof": "roof-slate", "wood": "bark", "window": "glass", "frame": "asphalt",

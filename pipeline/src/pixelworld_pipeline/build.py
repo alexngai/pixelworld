@@ -567,6 +567,32 @@ def provinces(region: Region, layout=None) -> tuple[np.ndarray, dict[int, str]]:
     return geo, names
 
 
+def recorded_sidewalks(region: Region, path_rows: list[dict]) -> dict[str, float]:
+    """Sidewalks' recorded widths (D-218), by segment id: each Overture sidewalk
+    the width the sidewalks source records beside it."""
+    from rasterio.warp import transform as transform_points
+
+    from .sources.sidewalks import sidewalk_widths
+
+    source = plugins.source(region, "sidewalks")
+    records = source.widths(region.lonlat_envelope(0.002))
+    walks = []
+    for r in sorted(path_rows, key=lambda r: r["id"]):
+        if features.path_class(r) != "sidewalk":
+            continue
+        line = shapely.from_wkt(r["geometry"])
+        if line.geom_type != "LineString":
+            continue
+        lon, lat = np.asarray(line.coords).T
+        xs, ys = transform_points("EPSG:4326", region.crs, lon.tolist(), lat.tolist())
+        walks.append((r["id"], shapely.LineString(np.column_stack([xs, ys]))))
+    got = sidewalk_widths(walks, records, region.crs)
+    progress.log(
+        f"sidewalks: {len(got)} of {len(walks)} at their recorded widths ({source.summary()})"
+    )
+    return got
+
+
 def kept_ways(rows: list[dict], rules: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     """The roads and paths that keep their real geometry when the network is
     straightened (`snap.roads.keep`, D-049), by id, each with the rule that
@@ -912,6 +938,8 @@ def build(
         pw = PATH_WIDTH_M | {k: float(v) for k, v in (widths.get("paths") or {}).items()}
         road_w, lane_counts = way_widths(road_rows, rw, way_rules)
         path_w = {r["id"]: pw[features.path_class(r)] for r in path_rows}
+        if region.sources.get("sidewalks"):
+            path_w.update(recorded_sidewalks(region, path_rows))
         # a kept road may be drawn narrower than its class (a crooked street's one lane)
         for seg_id in road_w.keys() & keep.keys():
             if "width" in keep[seg_id]:
@@ -1222,6 +1250,8 @@ def build(
     }
     if layers:
         attribution += plugins.attribution(region, "props", layers)  # its furniture (D-215)
+    if region.sources.get("sidewalks") and region.widths is not None:
+        attribution += plugins.attribution(region, "sidewalks")  # sidewalk widths (D-218)
     if (objects.get("buildings") or {}).get("roofColors") is not None:
         attribution += plugins.attribution(region, "imagery")  # roofs from above (D-216)
     # a source may name another's data it reads (GLO-30's ground reads WorldCover): once each
