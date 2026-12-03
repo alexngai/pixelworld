@@ -84,6 +84,12 @@ describe("stairs", () => {
     expect([ramp(up, 3, 0, 2), ramp(up, 3, 3, 2), ramp(up, 3, 2, 2)]).toEqual([2, 2, 0]);
   });
 
+  it("leaves a short flight's cheeks off: they would read as rails on the path", () => {
+    const short = generateModel(catalog, rampIds, "prop.stairs", { seed: 1, mask, frame: frame([0, 2]) });
+    expect(heights(short, 2)).toEqual([1, 1, 1, 1, 2, 2, 2, 2]);
+    expect([ramp(short, 3, 0, 1), ramp(short, 3, 3, 1)]).toEqual([0, 0]);
+  });
+
   it("draws nothing on the level: the path's paint is the stairway there", () => {
     expect(generateModel(catalog, rampIds, "prop.stairs", { seed: 1, mask, frame: frame([0.3, 0.6]) }).count()).toBe(0);
   });

@@ -138,8 +138,9 @@ export const FURNITURE_GENERATORS: Record<string, Generator> = {
    * Stairs (D-217): a flight up a stairway's line, from the ground at one end
    * to the ground at the other (`frame.line.rise`), a voxel a tread, with a
    * cheek wall a voxel above the treads on either side where the flight is wide
-   * enough. Nothing where its ends are within a voxel of level: the path's
-   * paint is the stairway there.
+   * enough and climbs three voxels or more (on a shorter one a cheek reads as a
+   * rail lying on the path). Nothing where its ends are within a voxel of
+   * level: the path's paint is the stairway there.
    * roles: tread, cheek (default the tread's).
    */
   stairs: ({ ramp, ramps, mask, frame }) => {
@@ -167,7 +168,7 @@ export const FURNITURE_GENERATORS: Record<string, Generator> = {
         const up = ra <= rb ? t : 1 - t; // from the low end
         const top = low + Math.min(rise - 1, Math.floor(up * rise)) + 1;
         m.fill(x, y, 0, x + 1, y + 1, top, tread);
-        if (half >= 1.5 && across > half - 1) m.set(x, y, top, cheek);
+        if (rise >= 3 && half >= 1.5 && across > half - 1) m.set(x, y, top, cheek);
       }
     return m;
   },

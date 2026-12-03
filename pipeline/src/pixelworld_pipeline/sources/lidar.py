@@ -113,8 +113,9 @@ def read_node(project: str, key: str) -> np.ndarray:
 
 
 def read_node_laz(project: str, key: str) -> np.ndarray:
-    """As read_node, the node's LAZ kept as it is in the cache (a fifth of the
-    size of its points), decoded on each read: for wide reads (roof shapes)."""
+    """As read_node, the node's LAZ kept as it is in the cache (about 19 bytes a
+    return, against 32 decoded), decoded on each read: for wide reads (roof
+    shapes)."""
     import laspy
 
     data = _get(

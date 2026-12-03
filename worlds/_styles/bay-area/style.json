@@ -553,7 +553,7 @@
         "slide": "paint-butter", "slide.red": "marker", "roof": "marker", "roof.blue": "paint-sky", "roof.green": "jade" }
     },
     "prop.shelter": { "generator": "busShelter", "ramps": { "glass": "glass", "roof": "bridge-grey", "frame": "bridge-grey", "ad": "lit" } },
-    "prop.stairs": { "generator": "stairs", "ramps": { "tread": "concrete", "cheek": "granite" } },
+    "prop.stairs": { "generator": "stairs", "ramps": { "tread": "concrete", "cheek": "bridge-grey" } },
     "prop.cablecar": {
       "generator": "cableCar",
       "ramps": { "body": "chinatown-red", "trim": "paint-cream", "accent": "tower-gold", "roof": "roof-slate", "wood": "bark", "window": "glass", "frame": "asphalt",
