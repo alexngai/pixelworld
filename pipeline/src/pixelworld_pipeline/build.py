@@ -1233,7 +1233,8 @@ def build(
     objects = region.objects or {}
     if objects.get("buildings") is not None:
         attribution += plugins.entries(feats.buildings_attribution)
-        if objects["buildings"].get("lidar") is not None:
+        b = objects["buildings"]
+        if b.get("lidar") is not None or b.get("roofShapes") is not None:  # D-219
             attribution += plugins.attribution(region, "heights")
     if objects.get("typology"):
         attribution += plugins.attribution(region, "facts")

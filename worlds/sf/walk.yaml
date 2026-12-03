@@ -66,6 +66,9 @@ objects:
     # each roof in the ramp nearest its colour from above (NAIP, D-216): tar,
     # gravel, white membranes and the Spanish tile of the Marina and the hills
     roofColors: { inset: 1 }
+    # and in its shape from the 2023 lidar (D-219): the Queen Annes' gables
+    # running back from the street, the flat roofs behind the false fronts
+    roofShapes: {}
   vegetation:
     # street and park trees where the canopy height map (WRI/Meta, 1 m) shows
     # 3 m or more; on tree-covered land, the park's cypress and eucalyptus

@@ -102,6 +102,48 @@ describe("facade paint and roofs", () => {
     expect(dark / tops).toBeLessThan(0.1);
   });
 
+  it("follows a measured roof (D-219): a gable the whole depth over a pitched one, none over a flat one", () => {
+    // a 25-foot lot at the walking scale, 9 voxels wide and 30 deep, its front at y = 0
+    const mask = rect(9, 30);
+    const make = (seed: number, roof?: string) =>
+      generateModel(style.assets, rampIds, "building.rowhouse.victorian", {
+        seed,
+        mask,
+        heightVox: 14,
+        hints: { front: 6, year: 1895, floors: 3, ...(roof ? { roof } : {}) },
+      });
+    const top = (m: VoxelModel, x: number, y: number) => {
+      for (let z = m.sz - 1; z >= 0; z--) if (m.get(x, y, z)) return z;
+      return -1;
+    };
+    let seeded = 0;
+    for (let seed = 1; seed <= 24; seed++) {
+      const gabled = make(seed, "gabled");
+      const flat = make(seed, "flat");
+      const hipped = make(seed, "hipped");
+      // the ridge down the middle, two thirds of the way back: above the flat roof there
+      expect(top(gabled, 4, 20), `seed ${seed}`).toBeGreaterThanOrEqual(top(flat, 4, 20) + 3);
+      expect(top(gabled, 4, 29)).toBe(top(gabled, 4, 20));
+      // a hip slopes down to the back
+      expect(top(hipped, 4, 29)).toBeLessThan(top(hipped, 4, 20));
+      // where the seed drew a Queen Anne gable anyway, the front of the house is the same
+      const own = make(seed);
+      if (top(own, 4, 3) >= top(flat, 4, 3) + 2) {
+        seeded++;
+        for (let y = 0; y < 4; y++)
+          for (let x = 0; x < 9; x++)
+            for (let z = 0; z < own.sz; z++) expect(gabled.get(x, y, z), `seed ${seed} at ${x} ${y} ${z}`).toBe(own.get(x, y, z));
+      }
+    }
+    expect(seeded).toBeGreaterThan(0);
+    // the stucco rows too: a pitched roof measured over a Sunset house is a gable, never a flat roof
+    for (let seed = 1; seed <= 12; seed++) {
+      const stucco = (roof: string) =>
+        generateModel(style.assets, rampIds, "building.rowhouse.stucco", { seed, mask, heightVox: 11, hints: { front: 6, year: 1938, floors: 2, roof } });
+      expect(top(stucco("gabled"), 4, 20)).toBeGreaterThanOrEqual(top(stucco("flat"), 4, 20) + 2);
+    }
+  });
+
   it("sets each house in a row off with a parapet on one lot line", () => {
     // a lot facing -y: seen from the street, along runs toward -x, so along 0 is x = 4
     expect(facadeOf(rect(5, 19), 6).along[4]).toBe(0);

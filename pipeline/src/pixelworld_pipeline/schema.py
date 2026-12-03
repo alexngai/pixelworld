@@ -1109,6 +1109,26 @@ BUILDINGS = Map(
             "records none, drawn in the nearest of the ramps its asset allows "
             "(`roofColors` in the style pack). `{}` for the defaults.",
         ),
+        "roofShapes": Key(
+            Map(
+                {
+                    "depth": Key(
+                        Num(1, 12, integer=True),
+                        "How deep in the survey's octree to read: each level about four "
+                        "times the returns (6 is about one a square metre).",
+                        "6",
+                    ),
+                    "inset": Key(
+                        Num(0, unit="m"),
+                        "How far inside its outline a roof's returns are taken (walls, eaves).",
+                        "0.75",
+                    ),
+                }
+            ),
+            "Each roof's shape (flat, gabled, hipped, pyramidal or skillion) fitted to the "
+            "lidar returns off it (`sources.heights`, D-219), where Overture and the facts "
+            "name none: the hint the building generators draw a roof by. `{}` for the defaults.",
+        ),
     }
 )
 

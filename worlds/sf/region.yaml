@@ -189,6 +189,8 @@ sources:
   imagery: { kind: naip, year: 2024 }
   # each sidewalk as wide as Public Works measured its block side (D-218)
   sidewalks: { kind: datasf-sidewalks }
+  # the 2023 survey's lidar: the roof shapes it shows (D-219)
+  heights: { kind: usgs-3dep-lidar, project: CA_SanFrancisco_1_B23 }
   roads:
     classes: [motorway, trunk, primary, secondary, tertiary, residential, unclassified, living_street]
   rivers:

@@ -1412,6 +1412,38 @@ def _hints(row: dict) -> dict:
     return out
 
 
+def lidar_roof_shapes(
+    region: Region, found: list[dict], polys: list, boxes: list, spec: dict[str, Any]
+) -> list[dict]:
+    """Roof shapes fitted to the lidar returns off each footprint (D-219, roofs.py)
+    as the generator's hint (`rs`) where Overture names none. `found` and
+    `polys` (projected footprints) run together."""
+    from . import roofs
+
+    heights = plugins.source(region, "heights")
+    depth, inset = int(spec.get("depth", 6)), float(spec.get("inset", 0.75))
+    todo = [i for i, inst in enumerate(found) if "rs" not in inst]
+    w = min(b[0] for b in boxes)
+    s = min(b[1] for b in boxes)
+    e = max(b[2] for b in boxes)
+    n = max(b[3] for b in boxes)
+    points = heights.roof_points((w, s, e, n), region.crs, [polys[i] for i in todo], depth, inset)
+    counts: dict[str, int] = {}
+    for i, pts in zip(todo, points, strict=True):
+        fit = roofs.fit_roof(pts, polys[i])
+        if fit is None:
+            continue
+        found[i]["rs"] = fit["shape"]
+        found[i]["_rsl"] = True  # fitted: the facts' shape, where they give one, before it
+        counts[fit["shape"]] = counts.get(fit["shape"], 0) + 1
+    shown = ", ".join(f"{k} {v}" for k, v in sorted(counts.items(), key=lambda kv: -kv[1]))
+    progress.log(
+        f"roof shapes: {sum(counts.values())} of {len(todo)} roofs Overture gives none "
+        f"({shown}), {heights.summary()} to depth {depth}"
+    )
+    return found
+
+
 def lidar_massing(
     geom, grid, overture_height: float | None, spec: dict[str, Any]
 ) -> tuple[float, list] | None:
@@ -1702,8 +1734,14 @@ def type_buildings(
                 if found[i]["hm"] >= tower_m and found[i]["g"] in typology.GENERIC[:2]:
                     found[i]["g"] = "building.tower"
                 filled += 1
-            # the facts' roof shape as the generator's hint where Overture gives none (D-100)
-            if roof_hints and f and f.get("roof") in ROOF_SHAPES and "rs" not in found[i]:
+            # the facts' roof shape as the generator's hint where Overture gives none
+            # (D-100), before a shape fitted to lidar (D-219)
+            if (
+                roof_hints
+                and f
+                and f.get("roof") in ROOF_SHAPES
+                and ("rs" not in found[i] or found[i].pop("_rsl", False))
+            ):
                 found[i]["rs"] = f["roof"]
                 roofed += 1
         known = sum(f is not None for f in got)
@@ -2407,6 +2445,9 @@ def place(
                     inst["rc"] = colour
                     took += 1
             progress.log(f"roof colours: {took} of {len(found)} roofs, {imagery.summary()}")
+        shapes_spec = spec["buildings"].get("roofShapes")
+        if shapes_spec is not None:
+            found = lidar_roof_shapes(region, found, building_polys, boxes, shapes_spec)
         dropped = lidar_stats.pop("implausible", 0)
         if dropped:
             progress.log(f"buildings: dropped {dropped} implausible footprints in parks")
