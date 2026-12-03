@@ -749,27 +749,35 @@ def free_trees(
     in_clear_zone,
     water: np.ndarray | None,
     existing: list[dict],
-) -> tuple[list[dict], int]:
+) -> tuple[list[dict], dict[str, int]]:
     """The recorded trees no row took (medians, plazas, yards), each where it
     is recorded (moved with its road, as buildings are), where that is clear:
     inside the world, off water, buildings (as drawn), the drawn asphalt and
     landmarks' clear zones, and not within half a `spacing` of another tree.
-    Returns the trees and how many were left out."""
+    Returns the trees, and how many were left out by reason."""
     idx = records.unclaimed()
     if not len(idx):
-        return [], 0
+        return [], {}
     m = p.m
     kerb = float(rule.get("kerb", 2.0))
     gap = 0.5 * float(rule.get("spacing", 12)) / m  # cells
     x, y = records.x[idx], records.y[idx]
     ax, ay = p.to_cells(x, y)
-    ok = p.inside(ax, ay) & ~in_clear_zone(x, y)
+    inside = p.inside(ax, ay)
+    left = {"outside the world": int((~inside).sum())}
+    ok = inside & ~in_clear_zone(x, y)
     if water is not None:
         ix = np.clip(ax.astype(np.int64), 0, p.cx - 1)
         iy = np.clip(ay.astype(np.int64), 0, p.cy - 1)
-        ok &= ~water[iy, ix]
+        wet = ok & water[iy, ix]
+        left["on water"] = int(wet.sum())
+        ok &= ~wet
     k = np.flatnonzero(ok)
-    ok[k] = ~in_building(ax[k], ay[k]) & (roads.clearance(ax[k], ay[k]) >= 0.5 * kerb / m)
+    housed = in_building(ax[k], ay[k])
+    paved = roads.clearance(ax[k], ay[k]) < 0.5 * kerb / m
+    left["in a building"] = int(housed.sum())
+    left["on the asphalt"] = int((paved & ~housed).sum())
+    ok[k] = ~housed & ~paved
     # one tree a bucket of `gap` cells at most near another: the trees already placed first
     buckets: dict[tuple[int, int], list[tuple[float, float]]] = {}
 
@@ -796,7 +804,9 @@ def free_trees(
         add(cx, cy)
         records.used[idx[j]] = True
         out.append(records.instance(int(idx[j]), cx, cy, rule))
-    return out, int(len(idx) - len(out))
+    left["beside another tree"] = int(ok.sum()) - len(out)
+    left["in a landmark's clear zone"] = len(idx) - len(out) - sum(left.values())
+    return out, {k: v for k, v in left.items() if v}
 
 
 def _in_footprints(instances: list[dict]):
@@ -2230,7 +2240,7 @@ def place(
         if rule.get("records") and records is None:
             # the city's own trees (D-211): one inventory, each tree claimed once
             source = plugins.source(region, "trees")
-            records = TreeRecords(source.trees(region.lonlat_envelope()), region.crs)
+            records = TreeRecords(source.trees(region.lonlat_envelope(0.002)), region.crs)
             progress.log(f"trees: {source.summary()}")
         placed = sidewalk_trees(
             p,
@@ -2260,10 +2270,8 @@ def place(
             instances,
         )
         instances += freed
-        progress.log(
-            f"trees: {len(freed)} recorded trees where recorded, {left} of {len(records)} "
-            "left out (on asphalt, in buildings or beside another tree)"
-        )
+        why = ", ".join(f"{n} {reason}" for reason, n in left.items()) or "none"
+        progress.log(f"trees: {len(freed)} recorded trees where recorded; left out: {why}")
     # street furniture (M3): lights along roads, signals at major junctions
     for i, rule in enumerate(spec.get("streetProps") or []):
         if rule.get("at") == "junctions":

@@ -123,7 +123,8 @@ def test_trees_no_row_takes_stand_where_recorded_where_that_is_clear():
 
     out, left = objects.free_trees(p, rule, recs, roads, in_building, _none, None, existing)
     assert [(i["g"], round(i["x"]), round(i["y"])) for i in out] == [("tree.palm", 25, 12)]
-    assert left == 4 and recs.used.tolist() == [True, False, False, False, False]
+    assert left == {"in a building": 1, "on the asphalt": 1, "beside another tree": 2}
+    assert recs.used.tolist() == [True, False, False, False, False]
 
 
 def test_tree_records_claim_the_nearest_unclaimed_tree_within_reach():
