@@ -488,6 +488,11 @@ kbd {
   width: 6px;
   height: 8px;
 }
+/* an invader's segments are teeth, a rig's blocks: told apart by shape as well as by red and green */
+.label.invader .hpbar i,
+.fight .threat .hpbar i {
+  clip-path: polygon(0 0, 100% 0, 100% 60%, 50% 100%, 0 60%);
+}
 .label.rig.done {
   opacity: 0.6;
 }
@@ -594,6 +599,35 @@ kbd {
 .squad-card em {
   color: var(--warn);
   font-style: normal;
+}
+/* the run's difficulty, chosen beside the squad: three settings, the one chosen outlined */
+.difficulty {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.difficulty button {
+  display: grid;
+  gap: 2px;
+  margin: 0 !important;
+  padding: 6px 9px;
+  text-align: left;
+}
+.difficulty button small {
+  color: var(--dim);
+  font-size: 11px;
+}
+.difficulty button.on {
+  border-color: var(--warn);
+}
+.difficulty button.on b {
+  color: var(--warn);
+}
+@media (max-width: 540px) {
+  .difficulty {
+    grid-template-columns: 1fr;
+  }
 }
 .squad-foot {
   margin-top: 10px;
@@ -765,6 +799,10 @@ kbd {
 .front-panel .threats small {
   display: block;
   color: var(--dim);
+}
+/* what leaving it does: pressed harder, or (red) overrun */
+.front-panel .threats small.left.bad {
+  color: var(--enemy);
 }
 /* what scouting found there: the people at stake and the invaders */
 .front-panel .threats small.scout {
@@ -984,4 +1022,94 @@ kbd {
   border: 2px solid #14121f;
   border-radius: 0;
   box-shadow: 1px 1px 0 #14121f;
+}
+
+/* the achievements (D-211): each with what it takes and what it unlocks, the earned ones lit */
+.achievements {
+  list-style: none;
+  margin: 8px 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  max-height: 60vh;
+  overflow-y: auto;
+  text-align: left;
+}
+.achievements li {
+  display: grid;
+  gap: 1px;
+  padding: 6px 8px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  opacity: 0.72;
+}
+.achievements li.got {
+  opacity: 1;
+  border-color: var(--good);
+}
+.achievements li.got b {
+  color: var(--good);
+}
+.achievements span {
+  font-size: 12px;
+}
+.achievements small {
+  color: var(--warn);
+  font-size: 11px;
+}
+/* the rigs' paint, chosen beside the squad */
+.paints {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--dim);
+  font-size: 12px;
+}
+.paints button {
+  margin: 0 !important;
+}
+.paints button.on {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+/* the pressures on Mastery (D-211): toggled, each with its points */
+.pressures {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pressures p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.pressures button {
+  margin: 0 !important;
+  font-size: 12px;
+}
+.pressures button small {
+  color: var(--dim);
+}
+.pressures button.on {
+  border-color: var(--enemy);
+  color: var(--enemy);
+}
+/* the pilots (D-211): on the squad screen, on a rig's card, and one lost said in red */
+.roster {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+.fight .card small.pilot {
+  color: var(--dim);
+  font-size: 10px;
+}
+.lost-pilot {
+  color: var(--enemy);
+}
+/* a boss's crown over its hit points (D-211) */
+.label .crown {
+  margin-right: 2px;
+  color: var(--warn);
 }

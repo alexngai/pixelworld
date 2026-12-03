@@ -1,4 +1,4 @@
-import { OVERRUN, PRESSURE, choosing, resultGrade, type Front } from "@pixelworlds/tactics";
+import { FRONT, OVERRUN, PRESSURE, choosing, resultGrade, type Front } from "@pixelworlds/tactics";
 import type { CityMap } from "./cityMap";
 import type { Campaign } from "./coop";
 import { GRADE_WORDS } from "./runs";
@@ -132,6 +132,12 @@ export function drawFront(g: CanvasRenderingContext2D, at: (x: number, y: number
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+/** What leaving a block's district alone this wave does to it: pressed harder, or overrun, which costs trust and spreads. */
+const leftAlone = (p: number): string =>
+  p + 1 >= OVERRUN
+    ? `<small class="left bad">Left alone: overrun, trust −${FRONT.overrunCost}, and it spreads</small>`
+    : `<small class="left">Left alone: ${PRESSURE[p + 1]}</small>`;
+
 function panel(f: Front, c: Campaign, pool: readonly Block[], city: string): string {
   const mine = f.threats.find((t) => t.by === c.me || t.with === c.me);
   const crewOf = (id: string) => c.crews[id] ?? { name: "A squad that left", squad: "" };
@@ -167,7 +173,7 @@ function panel(f: Front, c: Campaign, pool: readonly Block[], city: string): str
         const dist = siteName === distName ? "" : `${distName} · `;
         return `<li data-at="${t.site}" class="${t.by === c.me || t.with === c.me ? "mine" : ""}${t.joint ? " joint" : ""}">
           <span class="pin" style="background:${t.result ? "#3a3650" : TINT[f.pressure[t.district]!]}">${n + 1}</span>
-          <div><b>${siteName}</b><small>${t.joint ? "The finale, for two squads · " : ""}${dist}${PRESSURE[f.pressure[t.district]!]}</small>${t.result || t.by ? "" : `<small class="scout" data-scout="${t.site}"></small>`}</div>
+          <div><b>${siteName}</b><small>${t.joint ? "The finale, for two squads · " : ""}${dist}${PRESSURE[f.pressure[t.district]!]}</small>${t.result || t.by ? "" : `<small class="scout" data-scout="${t.site}"></small>${leftAlone(f.pressure[t.district]!)}`}</div>
           ${status(t)}
         </li>`;
       })

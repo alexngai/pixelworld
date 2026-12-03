@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FEW_LOST, INVADERS, SQUAD, aimOf, gradeOf, cloneCombat, fromWire, joinSquad, reinforce, loadoutOf, moveUnit, strikeCell, teamOf, newCombat, planInvaders, replayFight, resolveInvaders, endRound, solveTurn, strike, toWire, type Action, type Arena, type Combat } from "../src/index";
+import { FEW_LOST, INVADERS, MINOR_LOST, SQUAD, aimOf, gradeOf, cloneCombat, fromWire, joinSquad, reinforce, loadoutOf, moveUnit, strikeCell, teamOf, newCombat, planInvaders, replayFight, resolveInvaders, endRound, solveTurn, strike, toWire, type Action, type Arena, type Combat } from "../src/index";
 
 /** A small arena: open ground, `#` a low building (1 hp, 100 people). */
 function arena(rows: string[]): Arena {
@@ -118,10 +118,16 @@ describe("a round held (D-202)", () => {
 
 describe("a fight's grade (D-208)", () => {
   it("is held with nobody lost, held with losses while the squad stands and a few are lost, else lost", () => {
-    expect(gradeOf({ held: true, squadDown: false, lost: 0 }, 200)).toBe("held");
-    expect(gradeOf({ held: false, squadDown: false, lost: 0 }, 200)).toBe("losses"); // a rig down, nobody lost
-    expect(gradeOf({ held: false, squadDown: false, lost: FEW_LOST * 200 }, 200)).toBe("losses");
-    expect(gradeOf({ held: false, squadDown: false, lost: FEW_LOST * 200 + 1 }, 200)).toBe("lost");
-    expect(gradeOf({ held: false, squadDown: true, lost: 0 }, 200)).toBe("lost");
+    expect(gradeOf({ held: true, squadDown: false, lost: 0, rigsDown: 0 }, 200)).toBe("held");
+    expect(gradeOf({ held: false, squadDown: false, lost: 0, rigsDown: 1 }, 200)).toBe("losses"); // a rig down, nobody lost
+    expect(gradeOf({ held: false, squadDown: false, lost: FEW_LOST * 200, rigsDown: 0 }, 200)).toBe("losses");
+    expect(gradeOf({ held: false, squadDown: false, lost: FEW_LOST * 200 + 1, rigsDown: 0 }, 200)).toBe("lost");
+    expect(gradeOf({ held: false, squadDown: true, lost: 0, rigsDown: 3 }, 200)).toBe("lost");
+  });
+
+  it("is held when a fiftieth of the people at stake or fewer are lost and every rig stands", () => {
+    expect(gradeOf({ held: false, squadDown: false, lost: MINOR_LOST * 200, rigsDown: 0 }, 200)).toBe("held");
+    expect(gradeOf({ held: false, squadDown: false, lost: MINOR_LOST * 200 + 1, rigsDown: 0 }, 200)).toBe("losses");
+    expect(gradeOf({ held: false, squadDown: false, lost: 1, rigsDown: 1 }, 200)).toBe("losses"); // a rig down costs the clean hold
   });
 });
