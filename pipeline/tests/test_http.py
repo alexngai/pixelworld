@@ -1,6 +1,7 @@
 """The HTTP helpers (D-212): JSON that is JSON, retries, and range reads that
 check the server honoured the range."""
 
+import http.client as http_client
 import io
 import urllib.error
 
@@ -58,6 +59,22 @@ def test_a_request_timeout_and_too_many_requests_are_tried_again(monkeypatch):
     _server(monkeypatch, [_status(404)])
     with pytest.raises(urllib.error.HTTPError):
         http.get("https://example.org/x")
+
+
+def test_a_body_cut_off_is_tried_again(monkeypatch):
+    class Cut(_Answer):
+        def read(self, *a):
+            raise http_client.IncompleteRead(b"ab", 10)
+
+    answers = [Cut(200, b""), (200, b"whole")]
+
+    def urlopen(req, timeout, context):
+        a = answers.pop(0)
+        return a if isinstance(a, _Answer) else _Answer(*a)
+
+    monkeypatch.setattr(http.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(http.time, "sleep", lambda s: None)
+    assert http.get("https://example.org/x") == b"whole"
 
 
 def test_a_range_read_checks_the_server_honoured_the_range(monkeypatch):

@@ -13,6 +13,7 @@ import ssl
 import time
 import urllib.error
 import urllib.request
+from http.client import HTTPException
 from pathlib import Path
 from typing import Any
 
@@ -76,7 +77,8 @@ def _fetch(
                 context=SSL_CONTEXT,
             ) as r:
                 return r.status, r.read()
-        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+        # HTTPException: a body cut off (IncompleteRead), a connection closed early
+        except (urllib.error.URLError, TimeoutError, ConnectionError, HTTPException) as e:
             code = getattr(e, "code", None)
             if code is not None and code < 500 and code not in RETRY_STATUS:
                 raise
