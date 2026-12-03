@@ -23,7 +23,7 @@ Region spec (all sections optional):
         - { group: tree.palm, roads: [primary], name: Las Vegas Boulevard, spacing: 60, offset: 16 }
         # or on the verge past the drawn asphalt, where the canopy map has trees
         - { group: tree.street, roads: [residential], canopy: 3, spacing: 12, kerb: 2 }
-        # or where the city's inventory records one (sources.trees, D-211), as its kind
+        # or where the city's inventory records one (sources.trees, D-214), as its kind
         - { group: tree.street, roads: [residential], records: true, spacing: 8, kerb: 1.2,
             species: [{ group: tree.palm, genus: [Phoenix, Washingtonia] }] }
       streetProps:  # street furniture: rows as streetTrees, or at junctions
@@ -548,7 +548,7 @@ def sidewalk_trees(
     records: TreeRecords | None = None,
 ) -> list[dict]:
     """Street trees where the canopy height map (WRI/Meta, 1 m) has them, or
-    where a city's inventory records one (`records`, D-211): rows
+    where a city's inventory records one (`records`, D-214): rows
     along the straight stretches of drawn roads of the given classes, on the
     verge just past the asphalt (`kerb` metres past its drawn half-width, and
     at least `offset` metres from its centre line), `spacing` metres apart.
@@ -669,7 +669,7 @@ def sidewalk_trees(
 
 
 class TreeRecords:
-    """A city's recorded trees (`sources.trees`, D-211) in projected metres,
+    """A city's recorded trees (`sources.trees`, D-214) in projected metres,
     each claimed by at most one spot. Order is the source's (by id), so claims
     are deterministic."""
 
@@ -2238,7 +2238,7 @@ def place(
         if drawn is None:
             drawn = DrawnRoads(region, blocked.shape, streets or [], road_rows)
         if rule.get("records") and records is None:
-            # the city's own trees (D-211): one inventory, each tree claimed once
+            # the city's own trees (D-214): one inventory, each tree claimed once
             source = plugins.source(region, "trees")
             records = TreeRecords(source.trees(region.lonlat_envelope(0.002)), region.crs)
             progress.log(f"trees: {source.summary()}")

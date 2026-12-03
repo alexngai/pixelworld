@@ -427,7 +427,7 @@
    },
    "cutObjects": [],
    "zone": 1,
-   "name": "by the Arc De Triomphe",
+   "name": "by the Arc de Triomphe",
    "lon": 2.297,
    "lat": 48.873
   },
@@ -2387,7 +2387,7 @@
     20476
    ],
    "zone": 1,
-   "name": "by the Arc De Triomphe",
+   "name": "by the Arc de Triomphe",
    "lon": 2.296,
    "lat": 48.875
   },
@@ -3702,7 +3702,7 @@
     23786
    ],
    "zone": 1,
-   "name": "by the Arc De Triomphe",
+   "name": "by the Arc de Triomphe",
    "lon": 2.293,
    "lat": 48.875,
    "sample": true
@@ -4497,7 +4497,7 @@
     12677
    ],
    "zone": 1,
-   "name": "by the Arc De Triomphe",
+   "name": "by the Arc de Triomphe",
    "lon": 2.294,
    "lat": 48.875,
    "sample": true

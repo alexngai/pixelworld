@@ -43,7 +43,8 @@ export class CityMap {
     private readonly places: readonly Place[],
     private readonly board: () => Rect | null,
   ) {
-    this.top = new TopDownMap(view, { tile: 64, px: 4 });
+    // four at a time: the city map is mostly looked at between fights, when the view behind it bakes little
+    this.top = new TopDownMap(view, { tile: 64, px: 4, concurrency: 4 });
     this.el = document.createElement("div");
     this.el.className = "citymap";
     this.el.hidden = true;

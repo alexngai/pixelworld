@@ -16,15 +16,15 @@ Options:
   more download, cached) rather than its definition ("Dwelling", "Flats &
   Duplex", …), so `classes:` rules can match codes and their prefixes. The
   definition is kept as `classDefinition`.
-- tallBuildings (D-211): the Tall Building Inventory's 180 towers (2018–19):
+- tallBuildings (D-214): the Tall Building Inventory's 180 towers (2018–19):
   where a building stands on one, its year, storeys, height and facade
   material (`material`: glass, concrete, stone, terra cotta, metal or brick,
   the first the inventory names) replace the roll's.
-- heights (D-211): the Building Footprints' lidar heights (2010; `hgt_median_m`),
+- heights (D-214): the Building Footprints' lidar heights (2010; `hgt_median_m`),
   for buildings the features source gives no height or floors (D-084).
 
 Datasets are read through the Socrata API, paged, checked against the
-portal's own count (D-209), and cached in the shared download cache under
+portal's own count (D-212), and cached in the shared download cache under
 datasf/ as gzipped JSON.
 """
 
@@ -106,7 +106,7 @@ ASSESSOR_COLUMNS = [
 
 
 def _soql(dataset: str, params: dict[str, str], name: str) -> list[dict]:
-    """Every row of a SoQL query, paged and counted (D-209); cached by name."""
+    """Every row of a SoQL query, paged and counted (D-212); cached by name."""
     return socrata.cached_rows(
         BASE, dataset, params, cache="datasf", name=name, label=f"DataSF {dataset}", page=PAGE
     )
@@ -330,12 +330,12 @@ class DataSFFacts(FactsSource):
         "tallBuildings": Key(
             Bool(),
             "The Tall Building Inventory's year, storeys, height and facade material for the "
-            "180 towers it lists (D-211).",
+            "180 towers it lists (D-214).",
         ),
         "heights": Key(
             Bool(),
             "The Building Footprints' lidar heights (2010) for buildings the features source "
-            "gives no height or floors (D-211).",
+            "gives no height or floors (D-214).",
         ),
     }
 
@@ -343,7 +343,7 @@ class DataSFFacts(FactsSource):
 
     @classmethod
     def attribution_for(cls, options: dict[str, Any]) -> list[dict]:
-        """The roll and parcels, and the datasets the options turn on (D-210)."""
+        """The roll and parcels, and the datasets the options turn on (D-213)."""
         out = [ATTRIBUTION]
         if options.get("tallBuildings"):
             out.append(TALL_ATTRIBUTION)
@@ -382,7 +382,7 @@ class DataSFFacts(FactsSource):
 
     def at(self, xs: np.ndarray, ys: np.ndarray) -> list[dict | None]:
         """The roll's facts per lot; a tall building's replace them where one
-        stands (D-211); a footprint's lidar height where they give none."""
+        stands (D-214); a footprint's lidar height where they give none."""
         out = self.parcels.at(xs, ys)
         if self.tall is not None:
             for i, f in enumerate(self.tall.at(xs, ys)):

@@ -1,4 +1,4 @@
-"""The record services' pagers (D-209): every feature a server counts, or an error
+"""The record services' pagers (D-212): every feature a server counts, or an error
 that says what's missing, whatever the server caps, repeats or loses."""
 
 import json

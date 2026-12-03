@@ -109,7 +109,7 @@ function mulberry(seed: number): () => number {
 
 // ---------------------------------------------------------------- units
 
-const UNITS = {
+const BASE = {
   /** A pumper: a fire engine with a water cannon on its back. */
   pumper: (): Vox[] => [
     ...wheels(),
@@ -232,6 +232,95 @@ const UNITS = {
     ...line([-1.5, 0, 10.5], [4.5, 0, 18], 2.2, "alienDark"),
     [3.3, -1.2, 17.5, 5.7, 1.2, 19.2, "glow"],
   ],
+  // a city's own invaders (D-211)
+  /** A burrower: a segmented worm rearing out of the dug-up street, mandibles open. */
+  burrower: (): Vox[] => [
+    [-6, -4, 0, 6, 4, 0.6, "rubbleDark"],
+    [-7, -3, 0, -2, 3, 2.5, "alienDark"],
+    [-3, -2.5, 0, 2, 2.5, 4.5, "alien"],
+    [1, -2.2, 2, 5, 2.2, 7, "alien"],
+    [4.5, -2, 5, 7, 2, 8.5, "alienDark"],
+    [6.8, -1.6, 6, 7.6, -0.6, 7, "glow"],
+    [6.8, 0.6, 6, 7.6, 1.6, 7, "glow"],
+    ...line([6.5, -1.8, 6], [8.5, -2.6, 4.5], 0.8, "alienDark"),
+    ...line([6.5, 1.8, 6], [8.5, 2.6, 4.5], 0.8, "alienDark"),
+  ],
+  /** A sniper: a tripod stalk with a long barrel and a glowing eye. */
+  sniper: (): Vox[] => [
+    ...[-1, 1].flatMap((sy) => line([-1, sy * 1.5, 7], [-3, sy * 4, 0.5], 0.8, "alienDark")),
+    ...line([1, 0, 7], [3, 0, 0.5], 0.8, "alienDark"),
+    [-2, -1.8, 7, 2, 1.8, 11, "alien"],
+    [1.5, -1.2, 9, 4, 1.2, 11.5, "alienDark"],
+    ...line([3, 0, 10.5], [10, 0, 11.5], 0.9, "alienDark"),
+    [9.6, -0.5, 11, 10.6, 0.5, 12, "glow"],
+    [2.8, -1, 11.2, 3.8, 1, 12.2, "glow"],
+  ],
+  /** A shover: a squat crab behind a broad plate it pushes with. */
+  shover: (): Vox[] => [
+    ...[-3, 0.5, 3].flatMap((x) => [-1, 1].flatMap((sy) => line([x, sy * 2.5, 3], [x + 0.5, sy * 6, 0.5], 0.9, "alienDark"))),
+    [-5, -3.5, 2.5, 3, 3.5, 7, "alien"],
+    [3, -5, 1, 5, 5, 9, "alienDark"],
+    [5, -4, 3, 5.6, 4, 8, "glow"],
+    [-2, -1, 7, 1, 1, 8.5, "glow"],
+  ],
+  /** An ember: a sac on three legs with a flame burning out of its top. */
+  ember: (): Vox[] => [
+    ...line([-2, 0, 5], [-4, -3, 0.5], 0.8, "alienDark"),
+    ...line([-2, 0, 5], [-4, 3, 0.5], 0.8, "alienDark"),
+    ...line([2, 0, 5], [4, 0, 0.5], 0.8, "alienDark"),
+    [-3, -2.5, 5, 3, 2.5, 10, "alien"],
+    [-2, -2, 10, 2, 2, 12, "fire"],
+    [-1, -1, 12, 1, 1, 14, "flame"],
+    [2.8, -1.2, 7, 3.5, -0.2, 8, "glow"],
+    [2.8, 0.2, 7, 3.5, 1.2, 8, "glow"],
+  ],
+  /** A leaper: a frog-shaped invader on great hind legs, made for jumping roof to roof. */
+  leaper: (): Vox[] => [
+    ...[-1, 1].flatMap((sy) => [...line([-3, sy * 2.5, 4], [-6, sy * 4, 7], 1.4, "alienDark"), ...line([-6, sy * 4, 7], [-5, sy * 4.5, 0.5], 1.2, "alienDark")]),
+    ...[-1, 1].flatMap((sy) => line([3, sy * 2, 4], [5, sy * 3, 0.5], 0.9, "alienDark")),
+    [-4, -3, 3.5, 4, 3, 8, "alien"],
+    [3, -2.5, 5, 7, 2.5, 9, "alien"],
+    [6.6, -2, 7, 7.4, -0.8, 8.2, "glow"],
+    [6.6, 0.8, 7, 7.4, 2, 8.2, "glow"],
+  ],
+  /** Swarmers: three small bugs together. */
+  swarmer: (): Vox[] =>
+    (
+      [
+        [-3, -3],
+        [2, 0],
+        [-3, 3],
+      ] as const
+    ).flatMap(([x, y]): Vox[] => [
+      [x - 2, y - 1.5, 1, x + 2, y + 1.5, 3.5, "alien"],
+      [x + 1.6, y - 0.6, 2.4, x + 2.4, y + 0.6, 3.2, "glow"],
+      ...line([x, y, 2], [x + 1, y + 2.5, 0.3], 0.5, "alienDark"),
+      ...line([x, y, 2], [x + 1, y - 2.5, 0.3], 0.5, "alienDark"),
+    ]),
+} as const;
+
+/** A boss (D-211): a base invader drawn larger than its cell, with a crown of glowing spikes over it. */
+function boss(base: Vox[], s: number, extra: Vox[] = []): Vox[] {
+  const big = base.map(([x0, y0, z0, x1, y1, z1, r]): Vox => [x0 * s, y0 * s, z0 * s, x1 * s, y1 * s, z1 * s, r]);
+  const top = Math.max(...big.map((v) => v[5]));
+  const crown = [-2.5, 0, 2.5].map((y): Vox => [-1, y - 0.6, top, 1, y + 0.6, top + 2.5 + (y === 0 ? 1.5 : 0), "glow"]);
+  return [...big, ...crown, ...extra];
+}
+
+const UNITS = {
+  ...BASE,
+  /** Gridlock: New York's boss, a brute the size of a bus. */
+  titan: (): Vox[] => boss(BASE.brute(), 1.35, [[-6, -6, 0, 6, 6, 0.8, "rubbleDark"]]),
+  /** Fogbank: San Francisco's, a mortar wrapped in its own fog. */
+  fogbank: (): Vox[] => boss(BASE.mortar(), 1.45, [[-9, -7, 9, -3, 7, 14, "smoke"], [-5, -8, 12, 3, -4, 16, "smoke"]]),
+  /** The Gargoyle: Paris's, a winged thing off a cathedral's roof. */
+  gargoyle: (): Vox[] => boss(BASE.flyer(), 1.4, [[-3, -2, 10, 2, 2, 14, "rubble"]]),
+  /** The Oni: Kyoto's, a horned brute with a burning club. */
+  oni: (): Vox[] => boss(BASE.brute(), 1.3, [...line([5, -7, 14], [10, -7, 4], 1.6, "dark"), [8.5, -8.5, 2, 11, -5.5, 6, "fire"]]),
+  /** The Typhoon: Hong Kong's, a storm-winged flyer. */
+  typhoon: (): Vox[] => boss(BASE.flyer(), 1.55, [[-8, -1, 21, 8, 1, 22, "white"], [-1, -8, 23, 1, 8, 24, "white"]]),
+  /** The Kaiju: Tokyo's, a brute grown huge, spines down its back. */
+  kaiju: (): Vox[] => boss(BASE.brute(), 1.5, [-4, -1.5, 1].map((x): Vox => [x - 0.8, -0.8, 31, x + 0.8, 0.8, 36, "glow"])),
 } as const;
 
 export type UnitKind = keyof typeof UNITS;

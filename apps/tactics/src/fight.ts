@@ -26,6 +26,10 @@ import {
   outcome,
   atStake,
   gradeOf,
+  MINOR_LOST,
+  noFeats,
+  tallyFeats,
+  type Feats,
   planInvaders,
   rampsFor,
   resolveInvaders,
@@ -112,6 +116,12 @@ export interface FightSetup {
   rounds: number;
   resets: number;
   hints: number;
+  /** The share of the people at stake the block may lose and still be held (`gradeOf`, the run's difficulty). */
+  minorLost?: number;
+  /** Each squad unit's pilot, said with its rank (D-211), or none. */
+  pilots?: (string | null)[];
+  /** The rigs' paint (D-211): their bodies in this colour role, not yellow. */
+  paint?: keyof ReturnType<typeof rampsFor>;
 }
 
 export interface FightOutcome {
@@ -125,6 +135,16 @@ export interface FightOutcome {
   /** People in the board's buildings when it began. */
   atStake: number;
   squadDown: boolean;
+  /** The squad's rigs down at the end: what costs a block a clean hold though nobody's lost. */
+  rigsDown: number;
+  /** Which (their places in the roster: the squad's first, in the run's order): their pilots are lost with them (D-211). */
+  rigsLost: number[];
+  /** What its turns did that achievements count (D-211); none for a fight a reload replayed. */
+  feats: Feats;
+  /** Every invader that landed down at the end. */
+  routed: boolean;
+  /** A boss led it (D-211). */
+  boss: boolean;
   roundsHeld: number;
   rounds: number;
   invadersDown: number;
@@ -231,6 +251,7 @@ export class Fight {
   private readonly rounds: number;
   private readonly title: string;
   private readonly ramps: ReturnType<typeof rampsFor>;
+  private readonly rigRamps: ReturnType<typeof rampsFor>;
   private c: Combat;
   private readonly start: Combat;
   private turnStart: Combat;
@@ -247,6 +268,11 @@ export class Fight {
   private phase: Phase = "pick";
   private resets: number;
   private hints: number;
+  private readonly minorLost: number;
+  /** Each squad unit's pilot, said (D-211). */
+  private readonly pilots: (string | null)[];
+  /** What the fight's turns did that achievements count (D-211). */
+  private readonly feats: Feats = noFeats();
   private outlook: Outlook | "checking" = "checking";
   private outlookToken = 0;
   private assist = true;
@@ -344,7 +370,11 @@ export class Fight {
     this.title = s.title;
     this.resets = s.resets;
     this.hints = s.hints;
+    this.minorLost = s.minorLost ?? MINOR_LOST;
+    this.pilots = s.pilots ?? [];
     this.ramps = rampsFor(s.view.world.palette.rampIds);
+    // the squad's rigs in their paint: their yellow in another of the city's colours
+    this.rigRamps = s.paint ? { ...this.ramps, yellow: this.ramps[s.paint] } : this.ramps;
     this.save = s.save ?? null;
     this.c = cloneCombat(s.puzzle.combat);
     this.start = cloneCombat(this.c);
@@ -438,7 +468,7 @@ export class Fight {
     const rs = this.view.world.renderScale;
     const px = (TacticalMap.SMALL * (window.devicePixelRatio || 1)) / (this.board.cell * rs);
     for (const kind of Object.keys(FIGHTERS) as (keyof typeof FIGHTERS)[]) {
-      const model = entityModel(kind, this.ramps, { scale: this.board.cell, renderScale: rs });
+      const model = entityModel(kind, FIGHTERS[kind].team === SQUAD ? this.rigRamps : this.ramps, { scale: this.board.cell, renderScale: rs });
       if (!("boxes" in model)) continue;
       void this.view.bakeSpriteTopDown(model.boxes, { px, sun: TOP_SUN }).then((img) => {
         if (img && this.phase !== "over") this.map.setUnitArt(kind, img.rgba, img.width, img.height, img.left, img.top);
@@ -759,7 +789,7 @@ export class Fight {
     const k = this.c.pos[u]!;
     const p = this.centre(k);
     this.entities[u] = this.view.entities.add({
-      model: entityModel(this.c.roster[u]!, this.ramps, { scale: this.board.cell, renderScale: this.view.world.renderScale }),
+      model: entityModel(this.c.roster[u]!, teamOf(this.c, u) === SQUAD ? this.rigRamps : this.ramps, { scale: this.board.cell, renderScale: this.view.world.renderScale }),
       x: p.x,
       y: p.y,
       h: h ?? standAt(this.c, k),
@@ -1345,9 +1375,8 @@ export class Fight {
       const id = `unit-${u}`;
       if (shown.hp[u]! <= 0) continue;
       keep.add(id);
-      const f = FIGHTERS[shown.roster[u]!];
       const n = order.get(u);
-      this.label(id, shown.pos[u]!, `${n ? `<b class="order">${n}</b>` : ""}${pips(shown.hp[u]!, f.hp)}`, teamOf(shown, u) === SQUAD ? (this.acted.has(u) ? "rig done" : "rig") : u === this.striking ? "invader striking" : "invader");
+      this.label(id, shown.pos[u]!, `${FIGHTERS[shown.roster[u]!].boss ? `<b class="crown" title="a boss">♛</b>` : ""}${n ? `<b class="order">${n}</b>` : ""}${pips(shown.hp[u]!, this.maxHp(u))}`, teamOf(shown, u) === SQUAD ? (this.acted.has(u) ? "rig done" : "rig") : u === this.striking ? "invader striking" : "invader");
     }
     arriving(shown).forEach(({ at }, i) => {
       keep.add(`arrive-${i}`);
@@ -1444,14 +1473,14 @@ export class Fight {
           .join("");
         // a joint finale (D-187): the other squad's rigs named as theirs
         const theirs = this.joint && !this.joint.mine.has(u) ? ` <small class="theirs">${this.joint.partner}</small>` : "";
-        return `<div class="card ${state}${theirs ? " partner" : ""}" data-rig="${u}"><b>${f.name}</b>${theirs} <span class="hp">${pips(c.hp[u]!, f.hp)}</span> ${roof}<div class="weapons">${weapons}</div></div>`;
+        return `<div class="card ${state}${theirs ? " partner" : ""}" data-rig="${u}"><b>${f.name}</b>${this.pilots[u] ? ` <small class="pilot">${this.pilots[u]}</small>` : ""}${theirs} <span class="hp">${pips(c.hp[u]!, this.maxHp(u))}</span> ${roof}<div class="weapons">${weapons}</div></div>`;
       })
       .join("");
     const said = this.strikesSaid(c);
     const threats = [...this.order(c).entries()]
       .map(([u, n]) => {
         const f = FIGHTERS[c.roster[u]!];
-        return `<div class="threat"><b>${n}</b> ${f.name} <span class="hp">${pips(c.hp[u]!, f.hp)}</span> → ${weaponsOf(c, u)[0]!.name} ${this.arrowOf(c.aim[u]!)} ${said.get(u)}</div>`;
+        return `<div class="threat"><b>${n}</b> ${f.name} <span class="hp">${pips(c.hp[u]!, this.maxHp(u))}</span> → ${weaponsOf(c, u)[0]!.name} ${this.arrowOf(c.aim[u]!)} ${said.get(u)}</div>`;
       })
       .join("");
     const arrivals = arriving(c)
@@ -1512,7 +1541,9 @@ export class Fight {
                   <dt>Heights</dt><dd>Roof borders show height: <b>≤6 m</b> low · <b>≤15 m</b> rigs climb · <b>≤40 m</b> mid-rise · <b>40+</b> towers. Attacking from <b>${HIGH_GROUND_M} m+</b> above deals <b>+1</b> damage.</dd>
                   <dt>Hazards</dt><dd><b>Red stripes</b> mark invader strikes · <b>Water</b> drowns walkers · <b>Chasms</b> (dark rooftop gaps) drop walkers · <b>Fire</b> burns units &amp; spreads on grass/trees · <b>Tall towers</b> topple when destroyed, crushing cells in line.</dd>
                   <dt>Evacuate</dt><dd>Empties an adjacent building <b>after invaders strike</b> at round's end — safe from casualties in later rounds.</dd>
-                  <dt>Arrivals</dt><dd><b>▼</b> beacons land at round's end. Stand on one to block it (takes 1 damage).</dd>
+                  <dt>Arrivals</dt><dd><b>▼</b> beacons land at round's end. Anyone standing on one blocks it (and takes 1 damage): a rig, or an invader you hoist there.</dd>
+                  <dt>Bosses</dt><dd><b>♛</b> A city's finale is led by its boss: hard to bring down, too heavy to hoist, and neither drowned nor hurt by a fall. Push it off its target, or block it.</dd>
+                  <dt>Tricks</dt><dd>A <b>shot</b> flies over a building no taller than where it's fired from: from a roof, over the roofs. A <b>charge</b> drives over roofs of one height as over the street. <b>Melee</b> reaches about ${Math.round(this.c.arena.reach * this.c.arena.metersPerStep)} m up or down; beyond that it hits nothing.</dd>
                 </dl>
                 <button data-act="help">Close <kbd>?</kbd></button>
               </div>
@@ -1696,7 +1727,7 @@ export class Fight {
     if (u >= 0) {
       const f = FIGHTERS[c.roster[u]!];
       const squad = teamOf(c, u) === SQUAD;
-      lines.push(`<b class="${squad ? "rig" : "invader"}">${f.name}</b> ${pips(c.hp[u]!, f.hp)}${squad && this.acted.has(u) ? " · done" : ""}`);
+      lines.push(`<b class="${squad ? "rig" : "invader"}">${f.name}</b> ${pips(c.hp[u]!, this.maxHp(u))}${squad && this.pilots[u] ? ` · ${this.pilots[u]}` : ""}${squad && this.acted.has(u) ? " · done" : ""}`);
       lines.push(`moves ${f.move} · ${f.flying ? "flies" : f.climb >= 1e3 ? "climbs any wall" : `climbs ${f.climb} m`}${f.leaps ? " · leaps roof to roof" : ""}`);
       const arms = weaponsOf(c, u);
       for (const w of squad ? arms : arms.slice(0, 1)) lines.push(`· ${w.name}: ${weaponWhat(w)}`);
@@ -1842,7 +1873,7 @@ export class Fight {
       if (e.t === "evacuate") tags.push({ k: d.arena.structures[e.id]!.cells[0]!, text: "evacuate", cls: "good" });
     }
     const hurt = d.arena.structures.flatMap((_, id) => (d.structHp[id]! < c.structHp[id]! ? [id] : []));
-    const text = this.consequences(c, d, log);
+    const text = this.consequences(c, d, log, s, k);
     this.preview = { state: d, arrows, tags, hurt, slides, text, key };
     this.say(this.tapped === k ? `${text} Tap it again to strike.` : text);
     this.paint();
@@ -1852,7 +1883,7 @@ export class Fight {
    * What a strike does, in words (D-191): each unit it hurts, downs or moves, each building it hurts or brings down and the people
    * lost there; then the round's end if nothing else acts, with the people it loses against those lost without the strike.
    */
-  private consequences(c: Combat, d: Combat, log: readonly CombatEvent[]): string {
+  private consequences(c: Combat, d: Combat, log: readonly CombatEvent[], s: Strike, k: number): string {
     const name = (u: number) => FIGHTERS[c.roster[u]!].name;
     const said: string[] = [];
     for (let u = 0; u < c.roster.length; u++) {
@@ -1876,16 +1907,52 @@ export class Fight {
         said.push(`${what} evacuates at round's end (after invaders strike)`);
       }
     // the round played out from here, the invaders striking where they now aim
-    const lostBy = (from: Combat) => {
+    const after = (from: Combat) => {
       const e = cloneCombat(from);
       resolveInvaders(e);
       endRound(e);
-      return Math.round(e.lost - c.lost);
+      return e;
     };
-    const withIt = lostBy(d);
-    const without = lostBy(c);
+    const e = after(d);
+    const withIt = Math.round(e.lost - c.lost);
+    const without = Math.round(after(c).lost - c.lost);
     const end = withIt === without ? `the round ends with ${withIt} people lost, as without it` : `the round ends with ${withIt} people lost (${without} without it)`;
-    return `${said.length ? `${said.join(" · ")}. ` : "It hits nothing. "}If nothing else acts, ${end}.`;
+    // and the squad's own losses then (struck, burnt where it stands): what costs the block a clean hold though nobody's lost
+    const rigs = c.roster.flatMap((kind, u) =>
+      teamOf(c, u) === SQUAD && d.hp[u]! > 0 && e.hp[u]! < d.hp[u]! ? [`your ${FIGHTERS[kind].name.toLowerCase()} ${e.hp[u]! <= 0 ? "goes down" : `takes ${d.hp[u]! - e.hp[u]!}`}`] : [],
+    );
+    const nothing = this.outOfReach(c, s, k) ?? "It hits nothing.";
+    return `${said.length ? `${said.join(" · ")}.` : nothing} If nothing else acts, ${end}${rigs.length ? `, and ${rigs.join(" and ")}` : ""}.`;
+  }
+
+  /**
+   * The trick a hint's strike turns on, named so it's learnt, not only followed: a shot over a building (no taller than where it's
+   * fired from), a charge across the roofs, a unit hoisted onto a landing (it blocks it).
+   */
+  private trickOf(c: Combat, u: number, s: Strike, t: number): string {
+    const w = weaponsOf(c, u)[s.weapon]!;
+    if (w.kind === "hoist") return s.to !== undefined && arriving(c).some((x) => x.at === s.to) ? " onto the landing (it blocks it)" : "";
+    if (w.kind !== "shot" && w.kind !== "charge") return "";
+    const between: number[] = [];
+    for (let k = step(c.arena, c.pos[u]!, s.dir); k >= 0 && k !== t; k = step(c.arena, k, s.dir)) between.push(k);
+    if (!between.some((k) => structureAt(c, k) >= 0)) return "";
+    return w.kind === "shot" ? " over the building" : " across the roofs";
+  }
+
+  /** A unit's most hit points: its kind's, or more as it began (a pilot's plating, D-211). */
+  private maxHp(u: number): number {
+    return Math.max(FIGHTERS[this.c.roster[u]!].hp, this.start.hp[u] ?? 0);
+  }
+
+  /** Why a melee strike or a charge at a unit does nothing: it stands too far above or below to reach (`arena.reach`). */
+  private outOfReach(c: Combat, s: Strike, k: number): string | null {
+    const u = this.selected;
+    const v = k >= 0 ? c.occ[k]! : -1;
+    const w = weaponsOf(c, u)[s.weapon]!;
+    if (v < 0 || v === u || (w.kind !== "melee" && w.kind !== "charge") || strikeTarget(c, u, s, k).unit >= 0) return null;
+    const mps = c.arena.metersPerStep;
+    const m = Math.round((standAt(c, k) - standAt(c, c.pos[u]!)) * mps);
+    return `Out of reach: the ${FIGHTERS[c.roster[v]!].name.toLowerCase()} is ${Math.abs(m)} m ${m < 0 ? "below" : "above"}, and the ${w.name} reaches ${Math.round(c.arena.reach * mps)} m.`;
   }
 
   /**
@@ -2028,7 +2095,7 @@ export class Fight {
     if ((civilianLoss > 0 || rigLost || wasted) && this.confirmStrike !== k) {
       this.confirmStrike = k;
       const why = civilianLoss > 0 ? `loses ${civilianLoss} people` : "downs one of your rigs";
-      this.say(wasted ? "That strike hits nothing. Click again to strike anyway, X to hold fire, or right-click to take the move back." : `Careful: that strike directly ${why}! Click again to confirm, or right-click to cancel.`);
+      this.say(wasted ? `${this.outOfReach(c, s, k) ?? "That strike hits nothing."} Click again to strike anyway, X to hold fire, or right-click to take the move back.` : `Careful: that strike directly ${why}! Click again to confirm, or right-click to cancel.`);
       return this.paint();
     }
     this.confirmStrike = -1;
@@ -2043,6 +2110,7 @@ export class Fight {
     this.turns[this.turns.length - 1]!.push(a);
     this.joint?.act(a);
     if (s) strike(this.c, u, s, log);
+    tallyFeats(this.feats, this.c, log, false);
     this.acted.add(u);
     this.selected = -1;
     this.preview = null;
@@ -2187,7 +2255,7 @@ export class Fight {
           if (x.strike && w) {
             const { unit: v, structure: sid } = strikeTarget(d, x.unit, x.strike, t);
             const who = v >= 0 ? `${teamOf(d, v) === SQUAD ? "your " : "the "}${FIGHTERS[d.roster[v]!].name.toLowerCase()}` : sid >= 0 ? "the building" : "";
-            what = `${w.name} ${this.arrowOf(x.strike.dir)}${who ? ` ${who}` : ""}`;
+            what = `${w.name} ${this.arrowOf(x.strike.dir)}${who ? ` ${who}` : ""}${this.trickOf(d, x.unit, x.strike, t)}`;
           }
           const word = `${n + 1}. ${f.name}${moved ? " moves," : ""} ${what}`;
           words.push(word);
@@ -2258,6 +2326,7 @@ export class Fight {
     const log: CombatEvent[] = [];
     if (a.dest !== this.c.pos[a.unit]) moveUnit(this.c, a.unit, a.dest, log);
     if (a.strike) strike(this.c, a.unit, a.strike, log);
+    tallyFeats(this.feats, this.c, log, false);
     this.acted.add(a.unit);
     this.turns[this.turns.length - 1]!.push(a);
     void this.steps(this.animate(log)).then(() => {
@@ -2295,6 +2364,7 @@ export class Fight {
       await this.steps([{ ms: 380 }]);
       const log: CombatEvent[] = [];
       strike(this.c, u, aimOf(this.c, u), log);
+      tallyFeats(this.feats, this.c, log, true);
       await this.steps([...this.animate(log), { ms: 250 }]);
       this.striking = -1;
       this.struck.add(u);
@@ -2303,6 +2373,7 @@ export class Fight {
     }
     const log: CombatEvent[] = [];
     endRound(this.c, log);
+    tallyFeats(this.feats, this.c, log, false);
     await this.steps(this.animate(log));
     this.sync();
     // a round held: nobody lost from the turn's start, the squad's own blows counted too (as the room's replay counts it, D-186)
@@ -2341,7 +2412,12 @@ export class Fight {
     const people = atStake(this.start);
     const result: FightOutcome = {
       held,
-      grade: gradeOf({ held, squadDown: !squad, lost: o.lost }, people),
+      grade: gradeOf({ held, squadDown: !squad, lost: o.lost, rigsDown: o.rigsDown }, people, this.minorLost),
+      rigsDown: o.rigsDown,
+      rigsLost: this.c.roster.flatMap((_, u) => (teamOf(this.c, u) === SQUAD && this.start.hp[u]! > 0 && this.c.hp[u]! <= 0 ? [u] : [])),
+      feats: { ...this.feats },
+      routed: !this.c.roster.some((_, u) => teamOf(this.c, u) === INVADERS && this.c.hp[u]! > 0),
+      boss: this.start.roster.some((k) => FIGHTERS[k].boss),
       bonuses: (this.puzzle.objectives ?? []).map((ob) => ({ text: objectiveText(ob, this.start), met: objectiveMet(ob, this.start, this.c) })),
       lost: o.lost,
       atStake: people,
@@ -2384,7 +2460,7 @@ export function weaponWhat(w: Weapon): string {
   const where = w.range ? `${w.range[0]}–${w.range[1]} cells, over what's between` : w.kind === "shot" ? "first thing in line" : w.kind === "charge" ? "drives into the first unit in line" : "next cell";
   // a lob's push is round where it lands, not the cell hit (`strike`)
   const push = !w.push ? "" : w.kind === "lob" ? ", pushes the 4 cells round where it lands outward (not the cell hit)" : ", pushes";
-  return `${w.damage ? `${w.damage} damage` : "no damage"}, ${where}${push}${w.ignites ? ", sets alight" : ""}${w.douses ? ", douses" : ""}`;
+  return `${w.damage ? `${w.damage} damage` : "no damage"}, ${where}${push}${w.pull ? ", pulls it a cell toward you" : ""}${w.ignites ? ", sets alight" : ""}${w.douses ? ", douses" : ""}`;
 }
 
 /** What a weapon does, in a few marks for its card: damage, a push, where it reaches. */
@@ -2392,7 +2468,7 @@ export function weaponShort(w: Weapon): string {
   if (w.kind === "hoist") return "lift ⤴ 2";
   if (w.kind === "evacuate") return "empty a building";
   const where = w.range ? `${w.range[0]}–${w.range[1]}` : w.kind === "shot" ? "line" : w.kind === "charge" ? "charge" : "1";
-  return [w.damage ? Array(w.damage).fill("■").join("\u2009") : "0", w.push ? (w.kind === "lob" ? "push round" : "push") : "", `↦ ${where}`, w.ignites ? "fire" : "", w.douses ? "water" : ""].filter(Boolean).join(" · ");
+  return [w.damage ? Array(w.damage).fill("■").join("\u2009") : "0", w.push ? (w.kind === "lob" ? "push round" : "push") : "", w.pull ? "pull" : "", `↦ ${where}`, w.ignites ? "fire" : "", w.douses ? "water" : ""].filter(Boolean).join(" · ");
 }
 
 /** What a strike's log does, in short, for the strike list: each unit hurt, knocked or downed, each building hit and the people lost. */
@@ -2400,7 +2476,9 @@ export function strikeWords(c: Combat, log: readonly CombatEvent[]): string {
   const units = new Map<number, { dmg: number; moved: boolean; end: string }>();
   const at = (u: number) => units.get(u) ?? units.set(u, { dmg: 0, moved: false, end: "" }).get(u)!;
   const hit = new Map<number, { dmg: number; people: number; down: boolean }>();
+  let alight = false;
   for (const e of log) {
+    if (e.t === "ignite") alight = true;
     if (e.t === "damage") at(e.unit).dmg += e.amount;
     else if (e.t === "push" || e.t === "bump") at(e.unit).moved = true;
     else if (e.t === "down") at(e.unit).end = e.drowned ? "drowns" : "down";
@@ -2415,7 +2493,9 @@ export function strikeWords(c: Combat, log: readonly CombatEvent[]): string {
   return [
     ...[...units].map(([u, x]) => `${FIGHTERS[c.roster[u]!].name} ${x.moved ? ICON.knocked : ""}${x.end ? end(x.end) : x.dmg ? `−${x.dmg}` : ""}`),
     ...[...hit].map(([id, b]) => `<span class="ppl">${icon(c.arena.structures[id]!.name.replace(/^building\./, "").replace(/\./g, " "), BUILDING)}${b.people >= 0.5 ? peopleMark(b.people, "−") : `−${b.dmg}`}${b.down ? icon("comes down", CROSS) : ""}</span>`),
-  ].join(" · ");
+  ]
+    .join(" · ")
+    .concat(alight ? ` ${ICON.fire}` : "");
 }
 
 /** A mark in the text's colour, its meaning on hover. */
@@ -2425,6 +2505,7 @@ const CROSS = "M0 1.5L1 .5l2.5 2.5L6 .5l1 1L4.5 4 7 6.5l-1 1L3.5 5 1 7.5l-1-1L2.
 const ICON = {
   knocked: icon("knocked", "M0 1l3 3-3 3zm4 0l3 3-3 3z"),
   falls: icon("falls", "M2.5 0h2v4H7L3.5 8 0 4h2.5z"),
+  fire: icon("sets a fire: it burns who stands there at the round's end", "M3.5 0C5 2 7 3.5 7 5.5 7 7 5.5 8 3.5 8S0 7 0 5.5C0 4 1.5 3.5 2 2c.5 1 1 1.5 1.5 1.5C3.5 2.5 3 1 3.5 0z"),
 };
 
 function manhattan(w: number, p: number, q: number): number {

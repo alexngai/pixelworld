@@ -1,4 +1,4 @@
-"""GeoPackage feature tables for `vector.read` (D-210), with the standard library's
+"""GeoPackage feature tables for `vector.read` (D-213), with the standard library's
 sqlite3 and no GDAL.
 
 A GeoPackage is a SQLite database. Its feature tables are listed in

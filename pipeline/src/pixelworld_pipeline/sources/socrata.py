@@ -1,5 +1,5 @@
 """Every row of a Socrata (SODA) query, paged and checked against the portal's
-own count (D-209), for the city sources that read open data portals (`pluto`,
+own count (D-212), for the city sources that read open data portals (`pluto`,
 `datasf`).
 
 `rows` asks the portal how many rows the query's `$where` matches

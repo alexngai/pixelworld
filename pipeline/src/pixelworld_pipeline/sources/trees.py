@@ -1,4 +1,4 @@
-"""Recorded trees (D-211): a city's own inventory of its trees, each where it
+"""Recorded trees (D-214): a city's own inventory of its trees, each where it
 stands with its species, for `streetTrees` rules with `records: true`
 (objects.py), so trees stand where the city has them and are drawn as their
 kind (a palm where there is a palm) rather than wherever the canopy map
@@ -56,7 +56,7 @@ def scientific_name(species: str | None) -> str:
 
 class DataSFTrees(TreesSource):
     """The `datasf-trees` source: San Francisco's Street Tree Inventory, read
-    through the Socrata API (counted, D-209) and cached under datasf/."""
+    through the Socrata API (counted, D-212) and cached under datasf/."""
 
     attribution = ATTRIBUTION
     options_schema = {

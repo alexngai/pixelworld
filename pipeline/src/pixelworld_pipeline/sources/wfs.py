@@ -1,5 +1,5 @@
 """Every feature of a WFS 2.0 GetFeature query, as GeoJSON, checked against the
-server's own count (D-209).
+server's own count (D-212).
 
 A server may cap a page below the COUNT asked for (its own CountDefault), so a
 short page is no sign of the end. `features` pages by STARTINDEX until it has

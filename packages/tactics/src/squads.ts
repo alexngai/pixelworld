@@ -38,6 +38,10 @@ export const WEAPONS = {
   pileDriver: { weapon: { name: "pile driver", kind: "melee", damage: 3, push: false }, about: "A heavy blow to the next cell; it pushes nothing.", cost: 3, upgrades: [HARDER, SHOVES] },
   wreckingBall: { weapon: { name: "wrecking ball", kind: "lob", damage: 2, push: true, range: [2, 3] }, about: "Swings onto a cell along a line, over what's between; what stands round it is knocked away.", cost: 3, upgrades: [HARDER, FURTHER] },
   flare: { weapon: { name: "flare", kind: "shot", damage: 1, push: false, ignites: true }, about: "Shoots the first thing along a line and sets lawns and woods there alight.", cost: 2, upgrades: [HARDER] },
+  // the library grown (D-211), each opened by an achievement
+  harpoon: { weapon: { name: "harpoon", kind: "shot", damage: 1, push: false, pull: true }, about: "Shoots the first thing along a line and drags it a cell back toward the rig.", cost: 3, upgrades: [HARDER] },
+  slingshot: { weapon: { name: "slingshot", kind: "lob", damage: 1, push: true, range: [3, 5] }, about: "Lobs a load far along a line, over what's between; what stands round it is pushed out.", cost: 3, upgrades: [HARDER] },
+  fireAxe: { weapon: { name: "fire axe", kind: "melee", damage: 2, push: true, douses: true }, about: "Strikes the next cell, pushes what's there on, and puts out fire there.", cost: 3, upgrades: [HARDER] },
 } satisfies Record<string, WeaponDef>;
 
 export type WeaponId = keyof typeof WEAPONS;
@@ -60,8 +64,6 @@ export interface Squad {
   name: string;
   about: string;
   rigs: readonly SquadRig[];
-  /** What unlocks it: blocks held over every run, or cities held to their last wave. None: open from the start. */
-  unlock?: { blocksHeld?: number; operationsHeld?: number };
 }
 
 export const SQUADS: readonly Squad[] = [
@@ -84,8 +86,6 @@ export const SQUADS: readonly Squad[] = [
       { kind: "ladder", slots: ["deluge", null] },
       { kind: "dozer", slots: ["blade", null] },
     ],
-    // a run's worth of blocks: the first run, held well, or most of two
-    unlock: { blocksHeld: 4 },
   },
   {
     id: "heavy",
@@ -96,8 +96,6 @@ export const SQUADS: readonly Squad[] = [
       { kind: "crane", slots: ["wreckingBall", "hoist"] },
       { kind: "dozer", slots: ["blade", null] },
     ],
-    // a second city held: one run doesn't open every squad
-    unlock: { operationsHeld: 2 },
   },
 ];
 

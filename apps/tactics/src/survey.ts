@@ -813,7 +813,9 @@ export const titleOf = (id: string) =>
   id
     .replace(/-(north|south|east|west)$/, "")
     .replace(/(^|-)(\w)/g, (_, s: string, c: string) => `${s ? " " : ""}${c.toUpperCase()}`)
-    .replace(/\b(Ntt|Icc|Sf)\b/g, (x) => x.toUpperCase());
+    .replace(/\b(Ntt|Icc|Sf)\b/g, (x) => x.toUpperCase())
+    // the small words inside a name as it writes them: "Arc de Triomphe", "Musée du Louvre"
+    .replace(/ (De|Du|Des|La|Le|Les|Of|The|And|Di|Del|Da)(?= )/g, (x) => x.toLowerCase());
 
 /** A building group as a kind of place: `building.brownstone` → "brownstone blocks". */
 export const typologyOf = (g: string) => {

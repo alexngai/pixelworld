@@ -319,7 +319,7 @@ Other keys here are the source's options.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `kind` | string | **required** | Per-building facts (year built, storeys, use) for `objects.typology`: `datasf`, `pluto`, `apur`, `plateau`, `areas`, `file` (a file of records: GeoParquet, GeoPackage or GeoJSON, D-210), or an installed source. |
+| `kind` | string | **required** | Per-building facts (year built, storeys, use) for `objects.typology`: `datasf`, `pluto`, `apur`, `plateau`, `areas`, `file` (a file of records: GeoParquet, GeoPackage or GeoJSON, D-213), or an installed source. |
 
 <a id="spec-sources-canopy"></a>
 #### `sources.canopy`
@@ -346,7 +346,7 @@ Other keys here are the source's options.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `kind` | string | **required** | Recorded trees for `streetTrees` rules with `records` (D-211): `datasf-trees` (San Francisco's Street Tree Inventory), or an installed source. |
+| `kind` | string | **required** | Recorded trees for `streetTrees` rules with `records` (D-214): `datasf-trees` (San Francisco's Street Tree Inventory), or an installed source. |
 
 <a id="spec-sources-importance"></a>
 #### `sources.importance`

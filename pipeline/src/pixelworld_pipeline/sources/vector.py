@@ -1,4 +1,4 @@
-"""Vector features from files (D-210): GeoParquet, GeoPackage and GeoJSON, read
+"""Vector features from files (D-213): GeoParquet, GeoPackage and GeoJSON, read
 as what their bytes say they are (not their names), limited to a lon/lat box,
 and given back in lon/lat.
 

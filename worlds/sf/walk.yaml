@@ -67,7 +67,7 @@ objects:
     # street and park trees where the canopy height map (WRI/Meta, 1 m) shows
     # 3 m or more; on tree-covered land, the park's cypress and eucalyptus
     - { group: tree, canopy: 3, spacing: 8, density: 0.9, byLandcover: { tree: [tree.cypress, tree.eucalyptus, tree.cypress] } }
-  # the city's street trees, as on the driving level (D-211): in rows on the
+  # the city's street trees, as on the driving level (D-214): in rows on the
   # sidewalk just past the drawn asphalt, a slot every 8 m taking the recorded
   # tree within 4 m of it, and the rest where recorded (medians, plazas,
   # yards) where that's clear, each as its kind

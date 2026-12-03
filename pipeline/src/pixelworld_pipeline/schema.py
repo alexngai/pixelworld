@@ -627,7 +627,7 @@ SOURCES = Map(
                 "facts",
                 "Per-building facts (year built, storeys, use) for `objects.typology`: `datasf`, "
                 "`pluto`, `apur`, `plateau`, `areas`, `file` (a file of records: GeoParquet, "
-                "GeoPackage or GeoJSON, D-210), or an installed source.",
+                "GeoPackage or GeoJSON, D-213), or an installed source.",
             ),
             "Building facts (D-055).",
         ),
@@ -651,7 +651,7 @@ SOURCES = Map(
         "trees": Key(
             source_ref(
                 "trees",
-                "Recorded trees for `streetTrees` rules with `records` (D-211): `datasf-trees` "
+                "Recorded trees for `streetTrees` rules with `records` (D-214): `datasf-trees` "
                 "(San Francisco's Street Tree Inventory), or an installed source.",
             ),
             "A city's own inventory of its trees.",
@@ -1241,7 +1241,7 @@ TREE_SPECIES = Map(
     },
     name="species rule",
 )
-# street trees from a city's inventory (`sources.trees`, D-211)
+# street trees from a city's inventory (`sources.trees`, D-214)
 TREE_RECORD_KEYS = {
     "records": Key(
         Bool(),

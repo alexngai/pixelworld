@@ -1,4 +1,4 @@
-"""Writes the vector fixtures the readers are tested on (D-210), with the tools
+"""Writes the vector fixtures the readers are tested on (D-213), with the tools
 that write such files in the wild: GDAL (through pyogrio) for the GeoPackage
 and the GeoJSON, geopandas for the GeoParquet. They aren't pipeline
 dependencies, so run it in a throwaway environment, from pipeline/:

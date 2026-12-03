@@ -1,4 +1,4 @@
-"""The HTTP helpers (D-209): JSON that is JSON, retries, and range reads that
+"""The HTTP helpers (D-212): JSON that is JSON, retries, and range reads that
 check the server honoured the range."""
 
 import io

@@ -19,7 +19,7 @@ Options:
 Facts are looked up by point in footprint. PLUTO's lot polygons aren't served
 by the API (its `geom` column is empty), so lots join footprints by BBL.
 Datasets are read through the Socrata API, paged, limited to the region's
-box, checked against the portal's own count (D-209), and cached in the
+box, checked against the portal's own count (D-212), and cached in the
 shared download cache under nyc/.
 
 Licence: NYC Admin Code §23-502(d) makes the city's public data sets
@@ -88,7 +88,7 @@ LAND_USE = {
 
 
 def _soql(dataset: str, params: dict[str, str], name: str) -> list[dict]:
-    """Every row of a SoQL query, paged and counted (D-209); cached by name."""
+    """Every row of a SoQL query, paged and counted (D-212); cached by name."""
     return socrata.cached_rows(
         BASE, dataset, params, cache="nyc", name=name, label=f"NYC Open Data {dataset}", page=PAGE
     )

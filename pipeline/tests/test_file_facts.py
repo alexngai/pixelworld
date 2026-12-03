@@ -1,4 +1,4 @@
-"""The `file` facts source (D-210): building facts from a file's polygons, by the
+"""The `file` facts source (D-213): building facts from a file's polygons, by the
 spec's field map, from any of the formats the vector readers know."""
 
 import dataclasses

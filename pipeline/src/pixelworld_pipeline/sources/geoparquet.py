@@ -1,4 +1,4 @@
-"""GeoParquet, and Parquet with a GEOMETRY column, for `vector.read` (D-210).
+"""GeoParquet, and Parquet with a GEOMETRY column, for `vector.read` (D-213).
 
 The geometry column is the `geo` metadata's primary column (GeoParquet 1.x),
 else the first column of Parquet's GEOMETRY logical type, else a binary column

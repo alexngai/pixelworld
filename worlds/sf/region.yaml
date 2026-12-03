@@ -111,7 +111,7 @@ objects:
       # tops of the 1985 Downtown Plan; the glass towers south of Market.
       # A tower in parts takes its building's year; towers with no record take
       # a kind by seed. Towers the Tall Building Inventory lists take its year
-      # (D-211). Not its facade material: it calls One Embarcadero Center and
+      # (D-214). Not its facade material: it calls One Embarcadero Center and
       # the Hyatt Regency glass, whose concrete frames are what reads.
       - { group: building.tower.deco, from: [building.tower, building.tower.hotel], year: [1906, 1950], maxHeight: 140 }
       - { group: building.tower.slab, from: [building.tower, building.tower.hotel], year: [1950, 1983] }
@@ -131,7 +131,7 @@ objects:
     # eucalyptus, as the client's woodland scatter is.
     - { group: tree, canopy: 3, spacing: 12, density: 0.9, byLandcover: { tree: [tree.cypress, tree.eucalyptus, tree.cypress] } }
   streetTrees:
-    # the city's street trees (Public Works' inventory, D-211): road cells are
+    # the city's street trees (Public Works' inventory, D-214): road cells are
     # kept clear of everything else, so a tree recorded beside a drawn street
     # stands in its row on the verge just past the drawn asphalt, a slot every
     # 12 m taking the recorded tree within 6 m of it; trees no row takes
@@ -179,9 +179,9 @@ sources:
   landcover: { kind: esa-worldcover-2021, overview: 1 }
   features: { kind: overture, release: 2026-10-21.0 }
   # the 2025 roll; the Tall Building Inventory's towers and the footprints'
-  # lidar heights on top (D-211)
+  # lidar heights on top (D-214)
   facts: { kind: datasf, rollYear: "2025", tallBuildings: true, heights: true }
-  # the city's street trees, each where it stands with its species (D-211)
+  # the city's street trees, each where it stands with its species (D-214)
   trees: { kind: datasf-trees }
   roads:
     classes: [motorway, trunk, primary, secondary, tertiary, residential, unclassified, living_street]

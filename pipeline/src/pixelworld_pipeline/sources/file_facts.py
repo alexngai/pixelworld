@@ -1,4 +1,4 @@
-"""The `file` facts source (D-210): building facts from a file of polygons
+"""The `file` facts source (D-213): building facts from a file of polygons
 (footprints, lots or neighbourhoods) in GeoParquet, GeoPackage or GeoJSON,
 its columns mapped to facts in the spec, so a place that publishes its
 building records as a file needs no code of its own.

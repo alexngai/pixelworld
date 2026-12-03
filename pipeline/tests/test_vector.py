@@ -1,4 +1,4 @@
-"""The vector readers (D-210): GeoParquet, GeoPackage and GeoJSON, by their bytes,
+"""The vector readers (D-213): GeoParquet, GeoPackage and GeoJSON, by their bytes,
 in lon/lat, against files GDAL and geopandas wrote (tests/data/vector)."""
 
 import gzip

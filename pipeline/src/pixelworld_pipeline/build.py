@@ -1216,7 +1216,7 @@ def build(
     if any("canopy" in r for r in canopy_rules) or wooded:
         attribution += plugins.attribution(region, "canopy")
     if any(r.get("records") for r in objects.get("streetTrees") or []):
-        attribution += plugins.attribution(region, "trees")  # a city's recorded trees (D-211)
+        attribution += plugins.attribution(region, "trees")  # a city's recorded trees (D-214)
     # a source may name another's data it reads (GLO-30's ground reads WorldCover): once each
     attribution = [a for i, a in enumerate(attribution) if a not in attribution[:i]]
 
