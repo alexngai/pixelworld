@@ -656,6 +656,23 @@ SOURCES = Map(
             ),
             "A city's own inventory of its trees.",
         ),
+        "props": Key(
+            source_ref(
+                "props",
+                "Recorded street and park furniture for `recordedProps` rules and `streetProps` "
+                "rules with `records` (D-215): `datasf-props` (San Francisco's signals, park "
+                "assets and Muni stops), or an installed source.",
+            ),
+            "A city's own records of its signals, benches, lamp posts and shelters.",
+        ),
+        "imagery": Key(
+            source_ref(
+                "imagery",
+                "Aerial imagery for `objects.buildings.roofColors` (D-216): `naip` (the USDA's "
+                "NAIP, contiguous US; option `year`), or an installed source.",
+            ),
+            "Aerial imagery, for colours seen from above.",
+        ),
         "importance": Key(
             source_ref(
                 "importance",
@@ -1069,6 +1086,20 @@ BUILDINGS = Map(
             LIDAR,
             "Heights and tower parts from measured heights (`sources.heights`: USGS 3DEP lidar).",
         ),
+        "roofColors": Key(
+            Map(
+                {
+                    "inset": Key(
+                        Num(0, unit="m"),
+                        "How far inside its outline a roof is sampled (eaves, walls, shadows).",
+                        "1",
+                    )
+                }
+            ),
+            "Each roof's colour from aerial imagery (`sources.imagery`, D-216) where Overture "
+            "records none, drawn in the nearest of the ramps its asset allows "
+            "(`roofColors` in the style pack). `{}` for the defaults.",
+        ),
     }
 )
 
@@ -1150,6 +1181,8 @@ def _scatter_rule(v: dict, path: KeyPath, ctx: Ctx) -> None:
 
 
 def _row_rule(v: dict, path: KeyPath, ctx: Ctx) -> None:
+    if isinstance(v.get("records"), str) and v.get("at") != "junctions":
+        ctx.add((*path, "records"), "a layer of recorded props applies with `at: junctions`")
     if v.get("records") and "canopy" in v:
         ctx.add((*path, "records"), "takes trees from the records or the canopy map, not both")
     if v.get("at") == "junctions" or "canopy" in v or v.get("records"):
@@ -1265,6 +1298,16 @@ STREET_PROP_RULE = Map(
     ROW_RULE_KEYS
     | {
         "at": Key(Str(["junctions"]), "Two per junction of 3+ roads, on opposite corners."),
+        "records": Key(
+            Str(),
+            "With `at: junctions`: a layer of the props source (`sources.props`, D-215); only "
+            "at the junction nearest each record of it (of `types`) within `search` metres.",
+        ),
+        "types": Key(
+            ListOf(Str(), min_items=1),
+            "With `records`: the record types (or subtypes) that count.",
+            "every type",
+        ),
         "wires": Key(
             Str(),
             "Strung props (D-098): one row on each street's left at `offset` (default 3 m), "
@@ -1359,6 +1402,50 @@ DEPICTION = Map(
     }
 )
 
+
+def _recorded_rule(v: dict, path: KeyPath, ctx: Ctx) -> None:
+    if "kerb" in v and not v.get("street"):
+        ctx.add((*path, "kerb"), "only applies with `street: true`")
+
+
+RECORDED_PROP_RULE = Map(
+    {
+        "group": Key(Str(), "The semantic group placed.", required=True),
+        "layer": Key(
+            Str(),
+            "The layer of the props source (`sources.props`): `datasf-props` has `signals`, "
+            "`park-assets` and `transit-stops`.",
+            required=True,
+        ),
+        "types": Key(
+            ListOf(Str(), min_items=1),
+            "The record types or subtypes placed, as the source names them (`Bench`, "
+            "`Picnic Table`, `Shelter`); any letter case.",
+            required=True,
+        ),
+        "spacing": Key(
+            Num(0, unit="m"),
+            "A record this close to one this rule already placed is left out (the same bench "
+            "recorded twice, a row of tables drawn as fewer).",
+            "1.5",
+        ),
+        "street": Key(
+            Bool(),
+            "Beside the street (bus shelters): moved off the drawn asphalt onto the verge, "
+            "`kerb` metres past it, and turned to face the street.",
+        ),
+        "kerb": Key(Num(0, unit="m"), "With `street`: distance past the drawn asphalt.", "1.5"),
+        "reach": Key(
+            Num(0, lo_open=True, unit="m"),
+            "With `street`: how far from a road's line a record may stand and still be "
+            "moved to its verge.",
+            "25",
+        ),
+        "bounds": Key(BBOX, "Only within this box."),
+    },
+    rule=_recorded_rule,
+)
+
 OBJECTS = Map(
     {
         "buildings": Key(BUILDINGS, "Buildings from Overture footprints (`{}` for the defaults)."),
@@ -1367,6 +1454,11 @@ OBJECTS = Map(
         "streetTrees": Key(ListOf(STREET_TREE_RULE), "Rows of trees along roads."),
         "streetProps": Key(
             ListOf(STREET_PROP_RULE), "Street lights and signals: rows, or at junctions."
+        ),
+        "recordedProps": Key(
+            ListOf(RECORDED_PROP_RULE),
+            "Props where a city records them (D-215): benches, lamp posts, drinking "
+            "fountains, play structures, bus shelters.",
         ),
         "walls": Key(
             ListOf(

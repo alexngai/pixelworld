@@ -1217,6 +1217,13 @@ def build(
         attribution += plugins.attribution(region, "canopy")
     if any(r.get("records") for r in objects.get("streetTrees") or []):
         attribution += plugins.attribution(region, "trees")  # a city's recorded trees (D-214)
+    layers = {r["layer"] for r in objects.get("recordedProps") or []} | {
+        r["records"] for r in objects.get("streetProps") or [] if r.get("records")
+    }
+    if layers:
+        attribution += plugins.attribution(region, "props", layers)  # its furniture (D-215)
+    if (objects.get("buildings") or {}).get("roofColors") is not None:
+        attribution += plugins.attribution(region, "imagery")  # roofs from above (D-216)
     # a source may name another's data it reads (GLO-30's ground reads WorldCover): once each
     attribution = [a for i, a in enumerate(attribution) if a not in attribution[:i]]
 

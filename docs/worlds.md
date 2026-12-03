@@ -275,6 +275,7 @@ Every key a region spec can hold, generated from the pipeline's schema ([`schema
 | `canopy` | [mapping](#spec-sources-canopy) | — | Tree canopy heights. |
 | `heights` | [mapping](#spec-sources-heights) | — | Measured building heights (D-052). |
 | `trees` | [mapping](#spec-sources-trees) | — | A city's own inventory of its trees. |
+| `props` | [mapping](#spec-sources-props) | — | A city's own records of its signals, benches, lamp posts and shelters. |
 | `importance` | [mapping](#spec-sources-importance) | — | Place fame, for warped layouts. |
 | `roads` | [mapping](#spec-sources-roads) | **required** | The road network. |
 | `rivers` | [mapping](#spec-sources-rivers) | `{ subtypes: [river] }` | River lines. |
@@ -347,6 +348,15 @@ Other keys here are the source's options.
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `kind` | string | **required** | Recorded trees for `streetTrees` rules with `records` (D-214): `datasf-trees` (San Francisco's Street Tree Inventory), or an installed source. |
+
+<a id="spec-sources-props"></a>
+#### `sources.props`
+
+Other keys here are the source's options.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `kind` | string | **required** | Recorded street and park furniture for `recordedProps` rules and `streetProps` rules with `records` (D-215): `datasf-props` (San Francisco's signals, park assets and Muni stops), or an installed source. |
 
 <a id="spec-sources-importance"></a>
 #### `sources.importance`
@@ -679,6 +689,7 @@ Other keys here are the source's options.
 | `vegetation` | [list of mappings](#spec-objects-vegetation) | — | Trees and shrubs scattered by land cover. |
 | `streetTrees` | [list of mappings](#spec-objects-streettrees) | — | Rows of trees along roads. |
 | `streetProps` | [list of mappings](#spec-objects-streetprops) | — | Street lights and signals: rows, or at junctions. |
+| `recordedProps` | [list of mappings](#spec-objects-recordedprops) | — | Props where a city records them (D-215): benches, lamp posts, drinking fountains, play structures, bus shelters. |
 | `walls` | [list of mappings](#spec-objects-walls) | — | Walls along Overture's barrier lines, in segments turned with them (D-104). |
 | `pools` | [list of mappings](#spec-objects-pools) | — | The map's water areas as objects on their own outlines, at their water's level: hot pools drawn in rings of colour (D-138). An area takes the first rule it matches. |
 | `landmarks` | list of ids or mappings | — | Landmarks: registry ids (`worlds/_landmarks/`), `{ id, …overrides }`, or inline mappings. |
@@ -831,7 +842,23 @@ Other keys here are the source's options.
 | `search` | number, ≥ 0 (m) | 3 | With `canopy` or `records`: how far to look for a mapped or recorded tree. |
 | `density` | number, in [0, 1] | 1 | With `canopy`: share of spots kept. |
 | `at` | one of `junctions` | — | Two per junction of 3+ roads, on opposite corners. |
+| `records` | string | — | With `at: junctions`: a layer of the props source (`sources.props`, D-215); only at the junction nearest each record of it (of `types`) within `search` metres. |
+| `types` | list of strings | every type | With `records`: the record types (or subtypes) that count. |
 | `wires` | string | — | Strung props (D-098): one row on each street's left at `offset` (default 3 m), joined through junctions where the street runs on straight, and a span of this group from each prop to the next. |
+
+<a id="spec-objects-recordedprops"></a>
+#### `objects.recordedProps[]`
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `group` | string | **required** | The semantic group placed. |
+| `layer` | string | **required** | The layer of the props source (`sources.props`): `datasf-props` has `signals`, `park-assets` and `transit-stops`. |
+| `types` | list of strings | **required** | The record types or subtypes placed, as the source names them (`Bench`, `Picnic Table`, `Shelter`); any letter case. |
+| `spacing` | number, ≥ 0 (m) | 1.5 | A record this close to one this rule already placed is left out (the same bench recorded twice, a row of tables drawn as fewer). |
+| `street` | true/false | — | Beside the street (bus shelters): moved off the drawn asphalt onto the verge, `kerb` metres past it, and turned to face the street. |
+| `kerb` | number, ≥ 0 (m) | 1.5 | With `street`: distance past the drawn asphalt. |
+| `reach` | number, > 0 (m) | 25 | With `street`: how far from a road's line a record may stand and still be moved to its verge. |
+| `bounds` | [west, south, east, north] (lon/lat) | — | Only within this box. |
 
 <a id="spec-objects-walls"></a>
 #### `objects.walls[]`

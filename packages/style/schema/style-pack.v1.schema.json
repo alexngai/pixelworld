@@ -318,6 +318,15 @@
                   "description": "A number, or a list of them."
                 },
                 "description": "The generator's parameters by name; each generator documents its own."
+              },
+              "roofColors": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A ramp's name."
+                },
+                "description": "Ramps a roof may be drawn in when the world measured its colour from above (an instance's `rc`, D-216), besides the asset's own `roof` roles: the one nearest the colour wins."
               }
             },
             "required": [
@@ -1071,6 +1080,22 @@
                               ]
                             },
                             "description": "The generator's parameters by name; each generator documents its own."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "roofColors": {
+                        "anyOf": [
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "A ramp's name."
+                            },
+                            "description": "Ramps a roof may be drawn in when the world measured its colour from above (an instance's `rc`, D-216), besides the asset's own `roof` roles: the one nearest the colour wins."
                           },
                           {
                             "type": "null"

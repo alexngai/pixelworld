@@ -13,6 +13,7 @@ import {
   objectVoxelScale,
   registerGenerators,
   resolveAsset,
+  roofRamp,
   rotateModel,
   unregisterGenerators,
   type AssetCatalog,
@@ -164,6 +165,44 @@ describe("assets", () => {
   const opts = { catalog, rampIds, voxel: { h: 0.25, v: 0.5 }, voxelMeters: 4, heightStretch: 1, heightAt: () => 0 };
   const rampsUsed = (mesh: { material: Float32Array; vertexCount: number }) =>
     new Set(Array.from({ length: mesh.vertexCount }, (_, v) => mesh.material[v * 3]! - 100));
+
+  it("draws a roof measured from above in the nearest ramp its asset allows (D-216)", () => {
+    const ids = new Map([
+      ["tar", 0],
+      ["gravel", 1],
+      ["white", 2],
+      ["tile", 3],
+    ]);
+    const rampColors: [number, number, number][] = [
+      [70, 70, 78],
+      [170, 160, 140],
+      [230, 230, 228],
+      [180, 90, 64],
+    ];
+    const house = { generator: "building", ramps: { wall: "tar", window: "tar", roof: "tar", "roof.white": "white" }, roofColors: ["tile"] };
+    const pick = (rc: string) => roofRamp(house, rc, { rampIds: ids, rampColors });
+    expect([pick("#4a4a50"), pick("#e8e8e8"), pick("#b0583c"), pick("#d0d0cc")]).toEqual([0, 2, 3, 2]);
+    // gravel isn't one of the house's: the nearest it has wins; with it, gravel
+    expect(pick("#aaa08c")).toBe(3);
+    const withGravel = { ...house, roofColors: ["tile", "gravel"] };
+    expect(roofRamp(withGravel, "#aaa08c", { rampIds: ids, rampColors })).toBe(1);
+    expect(roofRamp(house, "#e8e8e8", { rampIds: ids })).toBeNull();
+    expect(pick("grey")).toBeNull();
+    // in the bake: the roof role draws in the chosen ramp
+    const fp: [number, number][] = [[0, 0], [2, 0], [2, 2], [0, 2]];
+    const cat = { "building.house": house };
+    const bake = (rc?: string) =>
+      rampsUsed(
+        buildObjects([{ g: "building.house", x: 1, y: 1, s: 4, hm: 8, fp, ...(rc ? { rc } : {}) }], {
+          ...opts,
+          catalog: cat,
+          rampIds: ids,
+          rampColors,
+        }).merged,
+      );
+    expect(bake("#b0583c").has(3)).toBe(true);
+    expect(bake().has(3)).toBe(false);
+  });
 
   it("lights tower windows and trims the roof with the emissive roles", () => {
     const fp: [number, number][] = [[0, 0], [2, 0], [2, 2], [0, 2]];

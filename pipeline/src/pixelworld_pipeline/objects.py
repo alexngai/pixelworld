@@ -33,6 +33,12 @@ Region spec (all sections optional):
         # the stretch of a named street inside a lon/lat box
         - { group: prop.lanterns, roads: [tertiary], name: Grant Avenue, across: true,
             spacing: 14, bounds: [-122.4075, 37.7900, -122.4040, 37.7985] }
+        # only at junctions where the city records a signal (D-215)
+        - { group: prop.signal, roads: [primary, residential], at: junctions,
+            records: signals, types: [SIGNAL] }
+      recordedProps:  # where the props source records them (D-215)
+        - { group: prop.bench, layer: park-assets, types: [Bench] }
+        - { group: prop.shelter, layer: transit-stops, types: [Shelter], street: true }
       landmarks:
         - { group: landmark.tower.lookout, lon: -111.8261, lat: 36.0441, hm: 60, clear: 20 }
       pools:        # the map's water areas as objects on their own outlines (D-138)
@@ -1071,10 +1077,17 @@ def wired_props(
 
 
 def junction_props(
-    p: Placement, rule: dict[str, Any], road_rows: list[dict], occupied, tag: str = ""
+    p: Placement,
+    rule: dict[str, Any],
+    road_rows: list[dict],
+    occupied,
+    tag: str = "",
+    near: tuple[np.ndarray, np.ndarray] | None = None,
 ) -> list[dict]:
     """Props at junctions where 3+ segments of the given road classes meet (traffic
-    signals): two per junction, on opposite corners `offset` metres out."""
+    signals): two per junction, on opposite corners `offset` metres out. Given
+    recorded points `near` (projected metres; a rule's `records`, D-215), only
+    at the junction nearest each, if one is within `search` metres."""
     classes = set(rule["roads"])
     offset = float(rule.get("offset", 12))
     where: dict[str, tuple[float, float]] = {}
@@ -1092,9 +1105,20 @@ def junction_props(
             count[conn["connector_id"]] = count.get(conn["connector_id"], 0) + 1
     xs: list[float] = []
     ys: list[float] = []
-    for cid in sorted(c for c, n in count.items() if n >= 3):
-        lon, lat = where[cid]
-        (x,), (y,) = transform_points("EPSG:4326", p.region.crs, [lon], [lat])
+    junctions = sorted(c for c, n in count.items() if n >= 3)
+    jx, jy = transform_points(
+        "EPSG:4326",
+        p.region.crs,
+        [where[c][0] for c in junctions] or [0.0],
+        [where[c][1] for c in junctions] or [0.0],
+    )
+    if near is not None:
+        junctions = _recorded_junctions(junctions, jx, jy, near, float(rule.get("search", 25)))
+        at = {c: k for k, c in enumerate(sorted(c for c, n in count.items() if n >= 3))}
+        jx = [jx[at[c]] for c in junctions]
+        jy = [jy[at[c]] for c in junctions]
+    for k in range(len(junctions)):
+        x, y = jx[k], jy[k]
         for sx, sy in ((1, 1), (-1, -1)):
             xs.append(x + sx * offset * 0.7071)
             ys.append(y + sy * offset * 0.7071)
@@ -1109,6 +1133,126 @@ def junction_props(
         {"g": rule["group"], "x": float(cx[k]), "y": float(cy[k]), "s": int(seeds[k]), "r": 0}
         for k in np.nonzero(ok)[0]
     ]
+
+
+def _recorded_junctions(
+    junctions: list[str], jx, jy, near: tuple[np.ndarray, np.ndarray], search: float
+) -> list[str]:
+    """The junctions nearest to at least one recorded point within `search` metres."""
+    from scipy.spatial import cKDTree
+
+    if not junctions or not len(near[0]):
+        return []
+    dist, k = cKDTree(np.column_stack([jx, jy])).query(np.column_stack(near))
+    return [junctions[j] for j in sorted({int(j) for j in k[dist <= search]})]
+
+
+def project_records(rows: list[dict], crs) -> tuple[np.ndarray, np.ndarray]:
+    """Records' lon/lat as projected metres."""
+    if not rows:
+        return np.zeros(0), np.zeros(0)
+    xs, ys = transform_points("EPSG:4326", crs, [r["lon"] for r in rows], [r["lat"] for r in rows])
+    return np.asarray(xs, dtype=float), np.asarray(ys, dtype=float)
+
+
+def of_types(rows: list[dict], types: list[str] | None) -> list[dict]:
+    """The records whose type or subtype is one of `types` (any letter case; all if None)."""
+    if not types:
+        return list(rows)
+    want = {str(t).casefold() for t in types}
+    return [
+        r
+        for r in rows
+        if str(r.get("type") or "").casefold() in want
+        or str(r.get("subtype") or "").casefold() in want
+    ]
+
+
+def facing(dx: np.ndarray, dy: np.ndarray) -> np.ndarray:
+    """The quarter turn (`r`) that turns a model's front, drawn facing −y, toward
+    (dx, dy) in cells: a turn takes −y to +x, then +y, then −x."""
+    return np.where(np.abs(dx) > np.abs(dy), np.where(dx > 0, 1, 3), np.where(dy < 0, 0, 2)).astype(
+        np.int64
+    )
+
+
+def recorded_props(
+    p: Placement,
+    rule: dict[str, Any],
+    rows: list[dict],
+    roads: DrawnRoads,
+    in_building,
+    in_clear_zone,
+    water: np.ndarray | None,
+) -> tuple[list[dict], dict[str, int]]:
+    """Props where a city records them (`recordedProps`, D-215): each record of
+    the rule's types where it stands (moved with its road, as buildings are),
+    where that is clear: inside the world, off water, buildings (as drawn), the
+    drawn asphalt and landmarks' clear zones, and not within `spacing` of one
+    already placed. With `street`, a record within `reach` of a road's line is
+    first moved to `kerb` metres past its drawn asphalt and turned to face it
+    (bus shelters, recorded at the curb of a street drawn wider or narrower).
+    Returns the props, and how many were left out by reason."""
+    rows = of_types(rows, rule["types"])
+    if "bounds" in rule:
+        w, s, e, n = (float(v) for v in rule["bounds"])
+        rows = [r for r in rows if w <= r["lon"] <= e and s <= r["lat"] <= n]
+    if not rows:
+        return [], {}
+    m = p.m
+    x, y = project_records(rows, p.region.crs)
+    ax, ay = p.to_cells(x, y)
+    turn = np.array([_stable_int(f"prop|{r['id']}") % 4 for r in rows], dtype=np.int64)
+    left: dict[str, int] = {}
+    ok = np.ones(len(rows), dtype=bool)
+    if rule.get("street"):
+        kerb = float(rule.get("kerb", 1.5)) / m
+        off = roads.line_offset(ax, ay, float(rule.get("reach", 25)) / m)
+        d = np.hypot(off[:, 0], off[:, 1])
+        far = d == 0
+        left["far from a street"] = int(far.sum())
+        ok &= ~far
+        nx, ny = -off[:, 0] / np.maximum(d, 1e-9), -off[:, 1] / np.maximum(d, 1e-9)
+        move = np.where(ok, kerb - np.where(ok, roads.clearance(ax, ay), 0.0), 0.0)
+        ax, ay = ax + move * nx, ay + move * ny
+        turn = np.where(ok, facing(-nx, -ny), turn)
+    inside = p.inside(ax, ay)
+    left["outside the world"] = int((ok & ~inside).sum())
+    ok &= inside
+    zone = ok & in_clear_zone(x, y)
+    left["in a landmark's clear zone"] = int(zone.sum())
+    ok &= ~zone
+    if water is not None:
+        ix = np.clip(ax.astype(np.int64), 0, p.cx - 1)
+        iy = np.clip(ay.astype(np.int64), 0, p.cy - 1)
+        wet = ok & water[iy, ix]
+        left["on water"] = int(wet.sum())
+        ok &= ~wet
+    k = np.flatnonzero(ok)
+    housed = in_building(ax[k], ay[k])
+    paved = roads.clearance(ax[k], ay[k]) < 0.25 / m
+    left["in a building"] = int(housed.sum())
+    left["on the asphalt"] = int((paved & ~housed).sum())
+    ok[k] = ~housed & ~paved
+    gap = float(rule.get("spacing", 1.5)) / m
+    kept: dict[tuple[int, int], list[tuple[float, float]]] = {}
+    out = []
+    for j in np.flatnonzero(ok):
+        cx, cy = float(ax[j]), float(ay[j])
+        if gap > 0:
+            bx, by = int(cx // gap), int(cy // gap)
+            if any(
+                (qx - cx) ** 2 + (qy - cy) ** 2 < gap * gap
+                for dx in (-1, 0, 1)
+                for dy in (-1, 0, 1)
+                for qx, qy in kept.get((bx + dx, by + dy), ())
+            ):
+                left["beside another"] = left.get("beside another", 0) + 1
+                continue
+            kept.setdefault((bx, by), []).append((cx, cy))
+        seed = _stable_int(f"prop|{rows[j]['id']}")
+        out.append({"g": rule["group"], "x": cx, "y": cy, "s": seed % 2**31, "r": int(turn[j])})
+    return out, {k: v for k, v in left.items() if v}
 
 
 def _height(row: dict, kind: str) -> float:
@@ -2185,6 +2329,17 @@ def place(
             stats=lidar_stats,
             parks=park_polygons(region, spec["buildings"], boxes),
         )
+        roof_spec = spec["buildings"].get("roofColors")
+        if roof_spec is not None:
+            # roofs as seen from above (D-216), where Overture names no colour
+            imagery = plugins.source(region, "imagery")
+            colours = imagery.colors(building_polys, region.crs, float(roof_spec.get("inset", 1)))
+            took = 0
+            for inst, colour in zip(found, colours, strict=True):
+                if colour and not inst.get("rc"):
+                    inst["rc"] = colour
+                    took += 1
+            progress.log(f"roof colours: {took} of {len(found)} roofs, {imagery.summary()}")
         dropped = lidar_stats.pop("implausible", 0)
         if dropped:
             progress.log(f"buildings: dropped {dropped} implausible footprints in parks")
@@ -2272,10 +2427,52 @@ def place(
         instances += freed
         why = ", ".join(f"{n} {reason}" for reason, n in left.items()) or "none"
         progress.log(f"trees: {len(freed)} recorded trees where recorded; left out: {why}")
+    # a city's records of its street and park furniture (D-215), read once a layer
+    props_source = None
+    layers: dict[str, list[dict]] = {}
+
+    def recorded(layer: str) -> list[dict]:
+        nonlocal props_source
+        if layer not in layers:
+            if props_source is None:
+                props_source = plugins.source(region, "props")
+            layers[layer] = props_source.points(layer, region.lonlat_envelope(0.002))
+            progress.log(f"props: {props_source.summary()}")
+        return layers[layer]
+
+    for rule in spec.get("recordedProps") or []:
+        if drawn is None:
+            drawn = DrawnRoads(region, blocked.shape, streets or [], road_rows)
+        placed, left = recorded_props(
+            p,
+            rule,
+            recorded(rule["layer"]),
+            drawn,
+            _in_footprints(instances),
+            in_clear_zone,
+            water,
+        )
+        instances += placed
+        why = ", ".join(f"{n} {reason}" for reason, n in left.items()) or "none"
+        progress.log(
+            f"props: {len(placed)} {rule['group']} where {rule['layer']} records them; "
+            f"left out: {why}"
+        )
     # street furniture (M3): lights along roads, signals at major junctions
     for i, rule in enumerate(spec.get("streetProps") or []):
         if rule.get("at") == "junctions":
-            instances += junction_props(p, rule, road_rows, occupied, f"j{i}")
+            near = None
+            if rule.get("records"):
+                near = project_records(
+                    of_types(recorded(rule["records"]), rule.get("types")), region.crs
+                )
+            placed = junction_props(p, rule, road_rows, occupied, f"j{i}", near)
+            if near is not None:
+                progress.log(
+                    f"props: {len(placed)} {rule['group']} at junctions with one of "
+                    f"{len(near[0])} recorded {rule['records']}"
+                )
+            instances += placed
         elif rule.get("wires"):
             instances += wired_props(p, rule, road_rows, occupied, f"w{i}")
         else:

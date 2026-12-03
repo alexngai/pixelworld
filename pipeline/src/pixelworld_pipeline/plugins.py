@@ -24,6 +24,9 @@ Each role has a contract, a base class in the module that consumes it:
 | canopy | `sources.canopy` | sources/canopy.py `CanopySource` |
 | heights | `sources.heights` | sources/lidar.py `HeightSource` |
 | importance | `sources.importance` | importance.py `ImportanceSource` |
+| trees | `sources.trees` | sources/trees.py `TreesSource` |
+| props | `sources.props` | sources/props.py `PropsSource` |
+| imagery | `sources.imagery` | sources/imagery.py `ImagerySource` |
 
 A name stands for an instance of one of them, used as it is, or a class,
 which the pipeline calls as `cls(region, options)`: `options` is the spec
@@ -66,6 +69,8 @@ ROLES: dict[str, tuple[str, str | None]] = {
     "heights": ("heights", "usgs-3dep-lidar"),
     "importance": ("importance", "wikidata"),
     "trees": ("trees", None),
+    "props": ("props", None),
+    "imagery": ("imagery", None),
 }
 # keys of a spec block that are the pipeline's, not the source's options
 PIPELINE_KEYS = ("kind", "overview", "resampling")
@@ -99,6 +104,9 @@ BUILTIN: dict[str, dict[str, str]] = {
         "wikidata": f"{_P}.importance:WIKIDATA",
         # trees
         "datasf-trees": f"{_P}.sources.trees:DataSFTrees",
+        "datasf-props": f"{_P}.sources.props:DataSFProps",
+        # imagery
+        "naip": f"{_P}.sources.imagery:NAIP",
     },
     STAGES: {},
 }
@@ -354,17 +362,22 @@ def source(region, role: str):
     return open_source(role, ref, region, where=f"sources.{key}")
 
 
-def attribution(region, role: str) -> list[dict]:
+def attribution(region, role: str, layers: set[str] | None = None) -> list[dict]:
     """The attribution entries of the source the spec selects for `role`, read
     from the plugin without opening it: its `attribution`, or, for a source
     whose data the spec names (the `file` facts source, D-213), what its
-    `attribution_for(options)` makes of the spec's options."""
+    `attribution_for(options)` makes of the spec's options; given the `layers`
+    a world reads of a source that has several (`props`, D-215), what its
+    `attribution_for_layers(layers)` credits."""
     ref = spec_ref(region, role)
     if ref is None:
         return []
     key = ROLES[role][0]
     kind, options = split_ref(ref)
     obj = load_source(role, kind, where=f"sources.{key}")
+    of_layers = getattr(obj, "attribution_for_layers", None)
+    if layers is not None and callable(of_layers):
+        return entries(of_layers(layers))
     of_options = getattr(obj, "attribution_for", None)
     return entries(of_options(options) if callable(of_options) else obj.attribution)
 

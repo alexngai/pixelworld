@@ -1,3 +1,4 @@
+import { oklab, parseHex } from "@pixelworlds/style";
 import { generateContained, type ModelFailure, type ModelSite } from "./failures";
 import { MeshBuilder, type MeshData } from "./mesh";
 import { getGenerator } from "./registry";
@@ -39,8 +40,9 @@ export interface ObjectInstance {
   rs?: string;
   /** Overture facade material, e.g. glass (buildings, M3). */
   fm?: string;
-  /** Overture facade / roof colour (#rrggbb), kept for later use. */
+  /** Overture facade colour (#rrggbb), kept for later use. */
   fc?: string;
+  /** Roof colour (#rrggbb): Overture's, or measured from above (D-216); drawn in the nearest roof ramp. */
   rc?: string;
   /** Typology hints (D-055): the direction the front faces (0-7, 45° steps from +x), a corner lot, year built, storeys. */
   fr?: number;
@@ -81,6 +83,8 @@ export interface AssetSpec {
   generator: string;
   ramps: Record<string, string>;
   params?: Record<string, number | number[]>;
+  /** Ramps a roof measured from above (an instance's `rc`, D-216) may take, besides the `roof` roles. */
+  roofColors?: string[];
 }
 
 export type AssetCatalog = Record<string, AssetSpec>;
@@ -213,6 +217,12 @@ export interface ObjectBuildOptions {
   /** Merge buildings' and landmarks' faces of several colours, the colours kept as texels (MeshData.texels). */
   texels?: boolean;
   /**
+   * Each ramp's colour (sRGB 0–255) by ramp id, as a roof shows it from above:
+   * a building with a measured roof colour (`rc`, D-216) takes the nearest of
+   * the ramps its asset allows. Without it, `rc` is ignored.
+   */
+  rampColors?: readonly (readonly [number, number, number])[];
+  /**
    * View yaw in degrees (`Projection.yaw`, D-205 Phase 2): when non-zero,
    * footprint buildings are voxelised in the view's turned frame and rotated
    * back to world space when meshed, so angled street grids render without
@@ -268,10 +278,38 @@ export class MissingRoleError extends Error {
   }
 }
 
-function makeContext(spec: AssetSpec, opts: ObjectBuildOptions, seed: number): GenContext {
+/**
+ * The ramp a measured roof colour (`rc`, "#rrggbb") is drawn in: of the asset's
+ * `roof` roles and its `roofColors`, the one whose colour is nearest in OKLab;
+ * null without colours, candidates or a readable `rc`.
+ */
+export function roofRamp(spec: AssetSpec, rc: string, opts: Pick<ObjectBuildOptions, "rampIds" | "rampColors">): number | null {
+  if (!opts.rampColors || !/^#[0-9a-f]{6}$/i.test(rc)) return null;
+  const names = [
+    ...Object.entries(spec.ramps)
+      .filter(([role]) => role === "roof" || role.startsWith("roof."))
+      .map(([, name]) => name),
+    ...(spec.roofColors ?? []),
+  ];
+  const want = oklab(...parseHex(rc));
+  let best: number | null = null;
+  let bestD = Infinity;
+  for (const name of names) {
+    const id = opts.rampIds.get(name);
+    const rgb = id !== undefined ? opts.rampColors[id] : undefined;
+    if (id === undefined || !rgb) continue;
+    const [L, a, b] = oklab(rgb[0], rgb[1], rgb[2]);
+    const d = (L - want[0]) ** 2 + (a - want[1]) ** 2 + (b - want[2]) ** 2;
+    if (d < bestD) [best, bestD] = [id, d];
+  }
+  return best;
+}
+
+function makeContext(spec: AssetSpec, opts: ObjectBuildOptions, seed: number, roles: Record<string, number> = {}): GenContext {
   const rand = rng(seed);
   // a missing role's error names the asset by its key in the catalog (only looked up then)
   const rampOf = (role: string): number => {
+    if (roles[role] !== undefined) return roles[role]!;
     const name = spec.ramps[role];
     const id = name !== undefined ? opts.rampIds.get(name) : undefined;
     if (id !== undefined) return id;
@@ -282,7 +320,9 @@ function makeContext(spec: AssetSpec, opts: ObjectBuildOptions, seed: number): G
     rand,
     ramp: rampOf,
     ramps: (role) =>
-      Object.keys(spec.ramps)
+      roles[role] !== undefined
+        ? [roles[role]!]
+        : Object.keys(spec.ramps)
         .filter((k) => k === role || k.startsWith(role + "."))
         .sort()
         .map(rampOf),
@@ -368,8 +408,9 @@ export function buildObjects(instances: ObjectInstance[], opts: ObjectBuildOptio
           ? Math.min(...inst.fp.map(([x, y]) => opts.heightAt(x, y)))
           : opts.heightAt(inst.x, inst.y);
     if (inst.fp || inst.hm !== undefined || inst.top !== undefined) {
-      // unique object: footprint building or landmark
-      const ctx = makeContext(spec, opts, inst.s);
+      // unique object: footprint building or landmark; a roof seen from above in its nearest ramp (D-216)
+      const roof = inst.rc ? roofRamp(spec, inst.rc, opts) : null;
+      const ctx = makeContext(spec, opts, inst.s, roof !== null ? { roof } : {});
       if (inst.rs || inst.fm || inst.fr !== undefined || inst.fl !== undefined)
         ctx.hints = {
           roof: inst.rs,

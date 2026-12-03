@@ -88,6 +88,7 @@ export class BakeHost {
           const built = buildObjects(msg.instances, {
             catalog: objects.catalog,
             rampIds: new Map(objects.rampIds),
+            ...(objects.rampColors ? { rampColors: objects.rampColors } : {}),
             voxel,
             voxelMeters: voxel.h * objects.metersPerCell,
             heightStretch: objects.heightStretch,
@@ -261,6 +262,7 @@ export class BakeHost {
       {
         catalog: objects.catalog,
         rampIds: new Map(objects.rampIds),
+            ...(objects.rampColors ? { rampColors: objects.rampColors } : {}),
         voxel,
         voxelMeters: voxel.h * objects.metersPerCell,
         heightStretch: objects.heightStretch,
@@ -349,6 +351,7 @@ export class BakeHost {
     return buildObjects(instances, {
       catalog: objects.catalog,
       rampIds: new Map(objects.rampIds),
+            ...(objects.rampColors ? { rampColors: objects.rampColors } : {}),
       voxel,
       voxelMeters: voxel.h * objects.metersPerCell,
       heightStretch: objects.heightStretch,
