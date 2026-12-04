@@ -225,6 +225,7 @@ Status values:
 | D-218 | Sidewalk widths from the city's survey: each sidewalk as wide as its block side measures | Accepted |
 | D-219 | Roof shapes from lidar: each roof flat, gabled, hipped or pyramidal from the survey's returns off it | Accepted |
 | D-220 | A measured gable's ridge drawn the way it runs; Rec and Park's bins, bollards, signs and basketball hoops; roofs fitted on every core | Accepted |
+| D-221 | The fight's board read at a glance: the city dimmed from a board cell past it, the board's edge drawn, units on their side's colour, the strike list in pictures | Accepted |
 
 ---
 
@@ -3262,3 +3263,14 @@ The point is more room for visual interest; both halves are wanted.
 - **Not done:**
   - The 75 athletic accessories in the box with no recorded kind; bike racks (53), game tables (20) and flag poles (14).
   - A shed roof's fall and a hip's ridge: only gables carry a direction.
+
+### D-221: The fight's board read at a glance: the city dimmed from a board cell past it, the board's edge drawn, units on their side's colour, the strike list in pictures (accepted)
+- **Why:** a review of the game as a whole found the board lost in the city round it at 1280×800. D-197's veil began half a board past the board's edge (0d1997bf widened it from D-197's cell round the board, its reason not recorded), so the clear area was twice the board's width and the veil barely showed. The grid's lines were faint, units' cells thinly outlined, and a line of the strike list ran to a second row of names, hit points and marks ("Brute ♥♥♥♥ → slam ↖ ▟−ᵢ20").
+- **What:**
+  - **The veil** (`fight.ts`): it begins a board cell and two world cells past the board's edge, as D-197 meant, at 0.465 (`VEIL`, was 0.45). At 0.62 the city round the board was lost; the owner chose a quarter less, so it still shows. The veil under a rooftop board's roofs (D-198) is the same.
+  - **The board's edge** (`glass.ts`): each outer side of the border cells at that cell's plane, a light line (the panels' ink) over a dark one, dashed and fainter where something hides it.
+  - **Units' cells:** a rig's or an invader's cell filled faintly (0.18) in its side's colour and outlined at 2.4 px, nearly opaque.
+  - **The strike list in pictures:** each row its number, the striker as the city view draws it, its aim's arrow, then what it hits, as pictures, and the cost (`2 [Flyer] ↙ [Mortar] −1`). Their names on hover; the row's names the invader and its weapon. An invader's hit points are left out (they're over it on the board). An arrival is `▼ [Brute] +`, the words on hover. An invader's picture is underlined red, a rig's blue, as their cells are; till its picture is baked, its name.
+  - **`view.bakeSpriteImage(boxes, { projection, rotation })`** (engine): an entity model's boxes drawn as a view draws them, in a projection (default the view's) at the world's pixel size, the image as `bakeSpriteTopDown`'s. The fight bakes each kind once a fight, in the higher camera unturned, at model scale 1 (a 1-cell board's units, 17 to 38 px tall), shown at most 28 px tall.
+- **Measured:** New York's Tower rooftops (a rooftop board turned 29°) and a San Francisco rowhouse board, at 1280×800 and on a phone (375×812): the board's outline reads whole and each of the strike list's rows is one line. The engine as an app bundles it: 104.63 kB of 106.
+- **Not done:** the invaders' models are much alike (dark green blocks), so a Burrower, a Flyer and a Mortar are hard to tell apart in the list without hovering. Models of their own for them are art apart from this.

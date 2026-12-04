@@ -261,6 +261,21 @@ kbd {
 .fight .threat b {
   color: var(--enemy);
 }
+.fight .threat .hits {
+  color: var(--enemy);
+}
+/* a unit as the city view draws it, its name on hover; crisp, on the row's middle */
+.fight .threat .face {
+  max-height: 28px;
+  image-rendering: pixelated;
+  vertical-align: middle;
+}
+.fight .threat .face[data-side="rig"] {
+  border-bottom: 2px solid var(--rig);
+}
+.fight .threat .face[data-side="invader"] {
+  border-bottom: 2px solid var(--enemy);
+}
 .fight .threat.arrive {
   color: var(--warn);
 }
@@ -386,9 +401,6 @@ kbd {
 .fight .card .hp {
   color: var(--good);
 }
-.fight .threat .hp {
-  color: var(--enemy);
-}
 
 /* the city from above */
 .citymap {
@@ -489,8 +501,7 @@ kbd {
   height: 8px;
 }
 /* an invader's segments are teeth, a rig's blocks: told apart by shape as well as by red and green */
-.label.invader .hpbar i,
-.fight .threat .hpbar i {
+.label.invader .hpbar i {
   clip-path: polygon(0 0, 100% 0, 100% 60%, 50% 100%, 0 60%);
 }
 .label.rig.done {

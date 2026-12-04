@@ -1261,6 +1261,11 @@ class View implements WorldView {
     return img ? { width: img.width, height: img.height, rgba: paletteImage(img, this.w.palette), left: img.left, top: img.top } : null;
   }
 
+  async bakeSpriteImage(boxes: Box[], opts: { projection?: ProjectionPreset | Projection; rotation?: Rotation } = {}): Promise<TopDownSprite | null> {
+    const img = await this.service.bakeSprite(opts.rotation ?? 0, boxes, opts.projection === undefined ? {} : { projection: resolveProjection(opts.projection) });
+    return img ? { width: img.width, height: img.height, rgba: paletteImage(img, this.w.palette), left: img.left, top: img.top } : null;
+  }
+
   serialize(): ViewState {
     const c = this.camera;
     const state: ViewState = {

@@ -96,7 +96,7 @@ const GOAL: Whole = { edge: 0.8, glow: 8, width: 1.6, corner: 0.5, pane: 0.04, r
 const FLASH_MS = 450;
 /** Arrows' colours by what they mean: an invader's aim red, a push or a move blue, a hint's strike yellow. */
 const ARROW: Partial<Record<Mark["kind"], string>> = { attack: "235,70,60", move: "150,210,255", info: "242,193,78" };
-const FILL: Partial<Record<Mark["kind"], number>> = { move: 0.26, attack: 0.34, info: 0.16, select: 0.12 };
+const FILL: Partial<Record<Mark["kind"], number>> = { move: 0.26, attack: 0.34, info: 0.16, select: 0.12, ally: 0.18, enemy: 0.18 };
 
 /** The pixel indicators' outline, highlight and ghost (D-193). */
 const DARK = rgba(14, 12, 26);
@@ -229,6 +229,26 @@ export class BoardGlass {
       g.stroke();
     }
     g.setLineDash([]);
+    // the board's own edge: each outer side of its border cells at that cell's plane, light over a dark line, so the board reads
+    // against the city round it
+    for (const [rgb, width] of [["14,12,26", 4.5], ["232,220,188", 2]] as const) {
+      g.lineWidth = width;
+      for (let k = 0; k < a.w * a.h; k++) {
+        const i = k % a.w;
+        const j = Math.floor(k / a.w);
+        const q = quad(k, planeAt(c, k) + lift);
+        g.setLineDash(s.hidden[k] ? [4, 3] : []);
+        g.strokeStyle = `rgba(${rgb},${s.hidden[k] ? 0.45 : 0.85})`;
+        ([[j === 0, 0, 1], [i === a.w - 1, 1, 2], [j === a.h - 1, 2, 3], [i === 0, 3, 0]] as const).forEach(([outer, p, r]) => {
+          if (!outer) return;
+          g.beginPath();
+          g.moveTo(...q[p]!);
+          g.lineTo(...q[r]!);
+          g.stroke();
+        });
+      }
+    }
+    g.setLineDash([]);
     // each building's roof edge in its height's colour (D-201, as the map's, D-163): what a rig climbs onto reads on the board too
     g.lineWidth = 1.5;
     for (let k = 0; k < a.w * a.h; k++) {
@@ -319,8 +339,10 @@ export class BoardGlass {
       g.shadowColor = `rgba(${rgb},0.9)`;
       g.shadowBlur = 8 + 10 * pulse;
       g.setLineDash(s.hidden[k] ? [4, 3] : []);
-      g.strokeStyle = `rgba(${rgb},${m.kind === "ally" || m.kind === "enemy" ? 0.55 : 0.85})`;
-      g.lineWidth = m.kind === "select" ? 2.2 + 1.3 * pulse : 1.5;
+      // a unit's cell a base in its side's colour, plainer than the cells it could move to or strike
+      const unit = m.kind === "ally" || m.kind === "enemy";
+      g.strokeStyle = `rgba(${rgb},${unit ? 0.95 : 0.85})`;
+      g.lineWidth = m.kind === "select" ? 2.2 + 1.3 * pulse : unit ? 2.4 : 1.5;
       g.stroke();
       g.restore();
     }

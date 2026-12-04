@@ -576,6 +576,11 @@ export interface WorldView extends ControllerView {
    * px from the model's origin; turn it in 2D for a heading.
    */
   bakeSpriteTopDown(boxes: Box[], opts?: { px?: number; sun?: [number, number, number] }): Promise<TopDownSprite | null>;
+  /**
+   * An entity model's boxes drawn as a view draws them, at the world's pixel size: in `projection` (default the view's), turned
+   * `rotation` quarter turns (default none). A unit's picture for a game's panels; the image is as `bakeSpriteTopDown`'s.
+   */
+  bakeSpriteImage(boxes: Box[], opts?: { projection?: ProjectionPreset | Projection; rotation?: Rotation }): Promise<TopDownSprite | null>;
   /** Called after every animation frame (from the start, before `ready()`); `dt` is game time. */
   onFrame(listener: (e: FrameEvent) => void): () => void;
   /**

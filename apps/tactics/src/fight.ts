@@ -49,6 +49,7 @@ import {
   type Arrow,
   type Combat,
   type CombatEvent,
+  type FighterKind,
   type FxKind,
   type Grade,
   type Mark,
@@ -217,6 +218,10 @@ interface Side {
 }
 /** A board direction's heading in the world (none: the board's east), turned with the board (D-205). */
 const heading = (b: Board, dir = -1) => (dir < 0 ? 0 : Math.atan2(DIRS[dir]![1], DIRS[dir]![0])) + ((b.angle ?? 0) * Math.PI) / 180;
+/** The model scale of the strike list's pictures of units: a board of 1-cell squares' units, a row's height or so. */
+const FACE_SCALE = 1;
+/** How far the city round the board moves toward dark asphalt (D-197, D-221): the board the fight's ground, the city still seen. */
+const VEIL = 0.465;
 /** Hit points as a bar of segments, one a point (after Into the Breach): lit in the text's colour while it lasts. */
 const pips = (hp: number, max: number) => `<span class="hpbar">${"<i></i>".repeat(Math.max(0, hp))}${'<i class="off"></i>'.repeat(Math.max(0, max - hp))}</span>`;
 /** People, as a mark: a figure before a count. */
@@ -427,14 +432,14 @@ export class Fight {
     // again, now the panels are drawn: the board in the space they leave
     this.frameBoard();
     // the city around the board dimmed (D-197): the board reads as the fight's ground, as Into the Breach's slab does
-    this.veil = veilLayer({ id: "fight-veil", label: "Around the board", ramp: "asphalt", shade: 1, levels: [0.45] });
+    this.veil = veilLayer({ id: "fight-veil", label: "Around the board", ramp: "asphalt", shade: 1, levels: [VEIL] });
     void this.view.layers
       .add(this.veil)
       .then(() => this.veilAround())
       .catch(() => {});
     // a rooftop board (D-180): what lies below its roofs dimmed too, over the board, so the roofs stand out of the towers
     const floor = this.c.arena.floor;
-    this.under = floor === undefined ? null : veilLayer({ id: "fight-under", label: "Under the roofs", ramp: "asphalt", shade: 1, levels: [0.45], below: floor - 0.5 });
+    this.under = floor === undefined ? null : veilLayer({ id: "fight-under", label: "Under the roofs", ramp: "asphalt", shade: 1, levels: [VEIL], below: floor - 0.5 });
     if (this.under)
       void this.view.layers
         .add(this.under)
@@ -473,8 +478,29 @@ export class Fight {
       void this.view.bakeSpriteTopDown(model.boxes, { px, sun: TOP_SUN }).then((img) => {
         if (img && this.phase !== "over") this.map.setUnitArt(kind, img.rgba, img.width, img.height, img.left, img.top);
       });
+      // and as the city view draws it, for the strike list: one size whatever the board's cells
+      const face = entityModel(kind, FIGHTERS[kind].team === SQUAD ? this.rigRamps : this.ramps, { scale: FACE_SCALE, renderScale: rs });
+      if (!("boxes" in face)) continue;
+      void this.view.bakeSpriteImage(face.boxes, { projection: "steep" }).then((img) => {
+        if (!img || this.phase === "over") return;
+        const canvas = document.createElement("canvas");
+        [canvas.width, canvas.height] = [img.width, img.height];
+        canvas.getContext("2d")!.putImageData(new ImageData(img.rgba, img.width, img.height), 0, 0);
+        this.faces.set(kind, canvas.toDataURL());
+        this.panels();
+      });
     }
   }
+
+  /** Each kind of unit's picture for the strike list (D-221), once baked. */
+  private readonly faces = new Map<FighterKind, string>();
+
+  /** A kind of unit in the strike list: its picture on its side's colour, as on the board; its name on hover (its name till the picture's baked). */
+  private face = (kind: FighterKind): string => {
+    const src = this.faces.get(kind);
+    const name = FIGHTERS[kind].name;
+    return src ? `<img class="face" data-side="${FIGHTERS[kind].team === SQUAD ? "rig" : "invader"}" src="${src}" alt="${name}" title="${name}">` : name;
+  };
 
   /**
    * Turn the camera to the side from which the board's own buildings hide
@@ -752,11 +778,11 @@ export class Fight {
 
   /**
    * The world cells round the board (x0, y0, width, height) and which of them lie inside the clear halo along the board's
-   * own axes (D-197, D-205): twice the board+1-cell radius from the board's middle, padded so the outer ring stays veiled.
+   * own axes (D-197, D-205): a board cell and two world cells past its edge (D-221), padded so the outer ring stays veiled.
    */
   private aroundBoard(): [number, number, number, number, Uint8Array] {
     const b = this.board;
-    const margin = (Math.max(b.w, b.h) * b.cell) / 2 + 2;
+    const margin = b.cell + 2;
     const pad = Math.ceil(margin * Math.SQRT2) + 1;
     const [bx0, by0, bx1, by1] = boardBounds(b);
     const [x0, y0] = [Math.floor(bx0) - pad, Math.floor(by0) - pad];
@@ -1274,7 +1300,7 @@ export class Fight {
     for (const u of this.order(s).keys()) {
       const log: CombatEvent[] = [];
       if (r.hp[u]! > 0) strike(r, u, aimOf(r, u), log);
-      out.set(u, r.hp[u]! > 0 ? strikeWords(s, log) || "nothing" : "down before it strikes");
+      out.set(u, r.hp[u]! > 0 ? strikeWords(s, log, this.face) || "misses" : icon("down before it strikes", CROSS));
     }
     return out;
   }
@@ -1480,11 +1506,12 @@ export class Fight {
     const threats = [...this.order(c).entries()]
       .map(([u, n]) => {
         const f = FIGHTERS[c.roster[u]!];
-        return `<div class="threat"><b>${n}</b> ${f.name} <span class="hp">${pips(c.hp[u]!, this.maxHp(u))}</span> → ${weaponsOf(c, u)[0]!.name} ${this.arrowOf(c.aim[u]!)} ${said.get(u)}</div>`;
+        // who strikes, which way, and what it costs; its hit points are over it on the board, its weapon named on hover
+        return `<div class="threat" title="${f.name}: ${weaponsOf(c, u)[0]!.name}"><b>${n}</b> ${this.face(c.roster[u]!)} ${this.arrowOf(c.aim[u]!)} <span class="hits">${said.get(u)}</span></div>`;
       })
       .join("");
     const arrivals = arriving(c)
-      .map(({ kind }) => `<div class="threat arrive">▼ ${FIGHTERS[kind].name} arrives at the round's end</div>`)
+      .map(({ kind }) => `<div class="threat arrive" title="${FIGHTERS[kind].name} arrives at the round's end">▼ ${this.face(kind)} +</div>`)
       .join("");
     const alreadyLost = o.lost > 0.5 || o.rigsDown > 0;
     const outlookCls = alreadyLost && this.outlook === "fight" ? "round" : this.outlook;
@@ -2472,7 +2499,7 @@ export function weaponShort(w: Weapon): string {
 }
 
 /** What a strike's log does, in short, for the strike list: each unit hurt, knocked or downed, each building hit and the people lost. */
-export function strikeWords(c: Combat, log: readonly CombatEvent[]): string {
+export function strikeWords(c: Combat, log: readonly CombatEvent[], face = (k: FighterKind) => FIGHTERS[k].name): string {
   const units = new Map<number, { dmg: number; moved: boolean; end: string }>();
   const at = (u: number) => units.get(u) ?? units.set(u, { dmg: 0, moved: false, end: "" }).get(u)!;
   const hit = new Map<number, { dmg: number; people: number; down: boolean }>();
@@ -2491,7 +2518,7 @@ export function strikeWords(c: Combat, log: readonly CombatEvent[]): string {
   // in marks, their words on hover: a building is its silhouette (named on hover), a knock its chevrons, a unit or building lost a cross
   const end = (x: string) => (x === "falls" ? ICON.falls : icon(x, CROSS));
   return [
-    ...[...units].map(([u, x]) => `${FIGHTERS[c.roster[u]!].name} ${x.moved ? ICON.knocked : ""}${x.end ? end(x.end) : x.dmg ? `−${x.dmg}` : ""}`),
+    ...[...units].map(([u, x]) => `${face(c.roster[u]!)} ${x.moved ? ICON.knocked : ""}${x.end ? end(x.end) : x.dmg ? `−${x.dmg}` : ""}`),
     ...[...hit].map(([id, b]) => `<span class="ppl">${icon(c.arena.structures[id]!.name.replace(/^building\./, "").replace(/\./g, " "), BUILDING)}${b.people >= 0.5 ? peopleMark(b.people, "−") : `−${b.dmg}`}${b.down ? icon("comes down", CROSS) : ""}</span>`),
   ]
     .join(" · ")
