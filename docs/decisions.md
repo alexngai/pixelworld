@@ -225,6 +225,7 @@ Status values:
 | D-218 | Sidewalk widths from the city's survey: each sidewalk as wide as its block side measures | Accepted |
 | D-219 | Roof shapes from lidar: each roof flat, gabled, hipped or pyramidal from the survey's returns off it | Accepted |
 | D-220 | A measured gable's ridge drawn the way it runs; Rec and Park's bins, bollards, signs and basketball hoops; roofs fitted on every core | Accepted |
+| D-224 | Depth of field: a row across the view (tilt-shift) or an area of the map in focus, the rest blurred by how far it is over the ground | Accepted |
 
 ---
 
@@ -3262,3 +3263,18 @@ The point is more room for visual interest; both halves are wanted.
 - **Not done:**
   - The 75 athletic accessories in the box with no recorded kind; bike racks (53), game tables (20) and flag poles (14).
   - A shed roof's fall and a hip's ridge: only gables carry a direction.
+
+### D-224: Depth of field: a row across the view (tilt-shift) or an area of the map in focus, the rest blurred by how far it is over the ground (accepted)
+- **Why:** the owner wanted a tilt-shift effect: click a place and have what's nearer and further go out of focus. Then a part of the map kept in focus, picked by area.
+- **What:**
+  - **`view.depthOfField`** (engine): `{ focus, range, falloff, blur }`, null (the default) for none. `focus` is the row across the view through a place (cells), everything as far from the camera as it is: tilt-shift, and without a focus the row through the camera's focus, which follows the camera. Or it is an area of the ground, `[x0, y0, x1, y1]` (cells), with all that stands on it; a single point gives a round focus. What's within `range` cells of the focus over the ground is sharp (default 3); the blur grows over `falloff` more cells (default 6) to `blur` art pixels (default 3).
+  - **`view.drawnAt(x, y)`:** the place (cells, steps) of what the last frame drew under a canvas point, read back from the frame's depth: a roof, a wall, a unit or the ground. Unlike `query.pick`, it finds what stands in front of the ground, so a click focuses on what was clicked.
+  - **The pass** (`compositor.ts`): the palette pass draws to a texture, and three more passes draw the canvas. The first works out each pixel's blur and keeps it in alpha. Each pixel's point in the world comes from its screen point and the 24-bit depth the tiles already write beside the index (the reveal's `sumUV`, D-154; `projectionInverse` for an area). Then a Gaussian across and one down. Each tap counts only as far as its own blur reaches, so what's sharp doesn't spread onto the blurred ground behind it. The taps are a canvas pixel apart, at most 32 each way; a wider blur spaces them out. Lone buildings (D-162) and outlines (D-170) are drawn after it, sharp.
+  - **The viewer:** Y switches it; shift+click focuses on the row through what's under the pointer, shift+drag on the cells round what's drawn at the corners of the box dragged.
+- **Measured** (Apple M4 Pro, 2880×1800 at zoom 5, the Strip): a frame drew in 1.8 ms without it; 4.5 ms with a row in focus, 3.4 ms with an area, 6.4 ms at an 8 px blur. With each tap reading the depth and working out its own blur, these were 7.7, 4.1 and 8.2 ms. The engine as an app bundles it: 104.63 kB to 106.33 kB (its budget 106 to 108 kB).
+- **Rejected:**
+  - **Raw depth for "far"** (tried side by side): focused on a roof, the buildings beside it on the same row blurred, and clicking a roof or the street below it gave different bands. Distance over the ground keeps whole buildings sharp.
+  - **A blocky blur, taps a whole art pixel apart** (tried side by side): it kept the art pixels' steps inside the blur, which read as a grainy blur, not as pixel art. It cost half as much.
+  - **12 taps each way:** a fine grid showed in an 8 px blur.
+  - **A screen band** (the usual tilt-shift filter): it blurs the top of a tower whose foot is in focus.
+- **Not done:** an area that turns with a board (`BoardSpec.angle`, D-205); a focus that moves smoothly from one place to another; blurring at half the canvas's size, if its cost matters on weaker GPUs.

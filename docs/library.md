@@ -248,6 +248,8 @@ interface WorldView {
   canvas; world: WorldInfo; camera: ViewCamera; query: WorldQuery;
   entities: EntityList; layers: LayerRegistry; controllers: ControllerHost; pixelRatio: number;
   palette: "day" | "night"; hasNight: boolean;
+  depthOfField: { focus?: { x, y } | { area: [x0, y0, x1, y1] }; range?; falloff?; blur? } | null; // a row (tilt-shift) or an area in focus, the rest blurred (D-224)
+  drawnAt(x, y): { x, y, h } | null;                               // the place of what the last frame drew under a canvas point (CSS px)
   ready(): Promise<void>; invalidate(): void; resize(width, height): void;
   started: boolean; time: number; paused: boolean; timeScale: number; // game time (D-073)
   isDrawn(x, y): boolean; prefetch(x, y, radius? | { radius?, projection?, zoom?, rotations?, signal? }): Promise<void>; // baking ahead (D-073), for another projection too (D-207)
@@ -294,6 +296,15 @@ interface ViewCamera {
   - **What stays 2:1:** start tiles (`tools/prebake.mjs`) don't match another projection, so its first view bakes (unless baked ahead, as above); and the minimap still draws its map as a 2:1 diamond, unturned by a yaw.
   - **Cost:** the 4:3 view's tiles cover half again as many pixels for the same ground, so they bake longer and hold more GPU memory.
   - **The grid's own functions** take a projection as their last argument, 2:1 when it is left out: `project`, `projectView`, `unprojectAtHeight` and `unprojectView`. `projectionInverse` and `groundInverse` invert a projection (column-major, for shaders), `sumUV` gives how near the camera a point is over the ground from its screen position and depth (u + v unturned), and `tileAspect` gives a tile's height over its width. `cameraRay(p, r)` is the way to the camera along a view ray in grid space (a world cell across each way unturned, (1, 1); turned with a yaw) and the steps it rises over that, `rayRise(p)` those steps (2 in the 2:1 view, 3 in the higher one, at any yaw), and `projectionYaw(p)` how far a projection is turned. App code that calls them for a view should pass `camera.projection`.
+- **Depth of field (D-224):** `view.depthOfField = { focus, range?, falloff?, blur? }` keeps what's in focus sharp and blurs the rest by how far it is over the ground: within `range` cells sharp (3), then over `falloff` more (6) to `blur` art pixels (3). `focus` is `{ x, y }`, the row across the view through a place: everything as far from the camera (tilt-shift); without it, the row through the camera's focus, which follows the camera. Or `{ area: [x0, y0, x1, y1] }`, an area of cells with all that stands on it (one point for a round focus). Null turns it off. `view.drawnAt(x, y)` finds what was clicked, roofs and units included, so a click can focus on it:
+
+  ```ts
+  canvas.addEventListener("click", (e) => {
+    const at = view.drawnAt(e.offsetX, e.offsetY);
+    if (at) view.depthOfField = { focus: { x: at.x, y: at.y } };
+  });
+  view.depthOfField = { focus: { area: [10, 20, 18, 28] }, range: 1 }; // cells 10–18 × 20–28 and what stands on them
+  ```
 - **World → canvas:** `camera.project(x, y, h?)` is where a place is drawn, in CSS pixels from the canvas's top-left (`(render px − the view's origin) × zoom / pixelRatio`), with `onScreen`; without a height, on the ground (null where it isn't loaded). `pick(project(…))` is the place again: HUD labels, off-screen arrows, click targets.
 - **Baking ahead (D-073):** each frame wants the visible tiles nearest first, then the tiles a view `lookAhead` seconds along the camera's motion would show (its velocity, eased over a quarter second; faster than 30 cells/s is a jump, not motion), then `prefetch` requests, then the ring around the view. `prefetch(x, y, radius?)` bakes the tiles within a radius (cells), or those a view centred there would show, and resolves once they are baked in the current rotation (or when the view is destroyed). `isDrawn(x, y)` says whether the ground under a place is baked, `stats().tilesPending` how many wanted tiles aren't.
 - **Nothing over the void:** a sprite isn't drawn where the ground under it isn't baked yet: entities skip themselves, and layers get `frame.isDrawn(x, y)` (traffic skips such vehicles, still baking their sprites). A sprite whose bake failed is left out instead of holding up `ready()`.
@@ -374,6 +385,7 @@ view.query.surfaceAt(x, y)            // { id, name, waterLevel }
 view.query.roadAt(x, y)               // { classId, class, width, connections, lanes, oneWay, divided }
 view.query.pick(screenX, screenY)     // { x, y, h, cellX, cellY } under a canvas point (CSS px)
 view.query.pickObject(screenX, screenY)   // the placed object drawn there (an objectsAt hit), or null (D-124)
+view.drawnAt(screenX, screenY)            // { x, y, h } of what the last frame drew there: a roof, a wall, a unit or the ground (D-224)
 view.query.lonLatToCell(lon, lat); view.query.cellToLonLat(x, y)   // through the geo grid (D-048)
 view.query.elevationAt(x, y, h?); view.query.metersPerCellAt(x, y); view.query.ensure(x0, y0, x1, y1)
 view.query.isLoaded(x0, y0, x1, y1)   // whether the terrain under a rectangle is loaded now (D-120)

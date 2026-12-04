@@ -1,5 +1,5 @@
 import { INDEX_SILHOUETTE } from "@pixelworlds/style";
-import { ISO_PROJECTION, sumUV, type Projection } from "@pixelworlds/grid";
+import { ISO_PROJECTION, projectionInverse, sumUV, type Projection } from "@pixelworlds/grid";
 import {
   Uniforms,
   compileProgram,
@@ -128,6 +128,9 @@ void main() {
 }
 `;
 
+/** Taps each way of a depth-of-field blur at most: a wider blur spaces them out. */
+const DOF_TAPS = 32;
+
 /** How many sprites can see through what stands in front of them at once (D-154). */
 export const MAX_REVEALS = 12;
 
@@ -220,6 +223,78 @@ void main() {
 }
 `;
 
+// Depth of field (D-224): the finished colours blurred along uDir, each pixel by how far over the ground the point it shows
+// (worked out from its screen point and depth) is from what's in focus: a row across the view (tilt-shift) or an area. A first
+// pass puts each pixel's blur in its alpha, so a tap reads one texel. A tap counts only as far as its own blur reaches, so
+// what's sharp doesn't spread onto what's blurred beside it.
+const DOF_FS = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+uniform highp sampler2D uColor;   // colours, canvas rows (bottom up); after pass 0, each pixel's blur / uFocus.w in alpha
+uniform int uPass;                // 0: each pixel's blur into alpha; 1, 2: blur along uDir (2 onto the canvas)
+uniform highp sampler2D uFrame;   // index + depth, rows top down
+uniform vec2 uCanvas;
+uniform vec2 uDir;                // canvas px per tap
+uniform float uStepArt;           // art px per tap
+uniform float uZoom;
+uniform vec2 uOrigin;             // the view's top-left (absolute art px)
+uniform vec2 uDepthRange;
+uniform vec3 uRow;                // screen point and depth → distance over the ground along the view's rays
+uniform mat3 uInv;                // screen point and depth → view (u, v, h)
+uniform int uArea;                // 0: a row in focus (uFocus.x), 1: an area (uBox)
+uniform vec4 uBox;                // the area: its middle (u, v) and half sizes
+uniform vec4 uFocus;              // the row, the sharp margin, the falloff, the fullest blur (art px)
+out vec4 o;
+
+float coc(vec2 fc) {
+  vec2 q = vec2(fc.x, uCanvas.y - fc.y);
+  vec4 m = texelFetch(uFrame, ivec2(q), 0);
+  float e = dot(floor(m.gba * 255.0 + 0.5), vec3(65536.0, 256.0, 1.0));
+  if (e < 256.0) return uFocus.w;  // nothing drawn (the clear, a silhouette: alpha only)
+  vec3 p = vec3(floor(uOrigin + q / uZoom) + 0.5, uDepthRange.y - e / 16777215.0 * (uDepthRange.y - uDepthRange.x));
+  float dist = uArea == 0 ? abs(dot(uRow, p) - uFocus.x) : length(max(abs((uInv * p).xy - uBox.xy) - uBox.zw, 0.0));
+  return uFocus.w * smoothstep(uFocus.y, uFocus.y + uFocus.z, dist);
+}
+
+void main() {
+  vec2 fc = gl_FragCoord.xy;
+  vec4 c = texelFetch(uColor, ivec2(fc), 0);
+  if (uPass == 0) {
+    o = vec4(c.rgb, coc(fc) / uFocus.w);
+    return;
+  }
+  float reach = uFocus.w / uStepArt;  // taps per unit of alpha
+  int n = int(ceil(c.a * reach));
+  float sigma = max(float(n), 1.0) * 0.5;
+  vec3 sum = c.rgb;
+  float wsum = 1.0;
+  for (int i = 1; i <= ${DOF_TAPS}; i++) {
+    if (i > n) break;
+    float g = exp(-0.5 * float(i * i) / (sigma * sigma));
+    for (int side = -1; side <= 1; side += 2) {
+      vec2 p = fc + float(side * i) * uDir;
+      if (p.x < 0.0 || p.y < 0.0 || p.x >= uCanvas.x || p.y >= uCanvas.y) continue;
+      vec4 t = texelFetch(uColor, ivec2(p), 0);
+      float w = g * clamp(t.a * reach - float(i) + 1.0, 0.0, 1.0);
+      sum += w * t.rgb;
+      wsum += w;
+    }
+  }
+  o = vec4(sum / wsum, uPass == 2 ? 1.0 : c.a);
+}
+`;
+
+/** Depth of field for a frame (D-224), in render units over the ground. */
+export interface DofFrame {
+  /** In focus: a row across the view (its distance along the view's rays, as `sumUV` measures it), or an area of view (u, v): [u0, v0, u1, v1]. */
+  focus: { row: number } | { area: readonly [number, number, number, number] };
+  /** How far past the focus stays sharp, and how much further the blur takes to reach its fullest. */
+  range: number;
+  falloff: number;
+  /** The fullest blur, art px. */
+  blur: number;
+}
+
 export interface GpuImage {
   image: BakedImage;
   texture: WebGLTexture;
@@ -270,6 +345,8 @@ export interface FrameParams {
   depthRange: [number, number];
   /** How the view lays the world out (D-195); the 2:1 view if absent. */
   projection?: Projection;
+  /** Depth of field (D-224): blurred away from what's in focus; none if absent. */
+  dof?: DofFrame | null;
 }
 
 export class Compositor {
@@ -284,6 +361,10 @@ export class Compositor {
   private readonly loneU: Uniforms;
   private readonly outlineProg: WebGLProgram;
   private readonly outlineU: Uniforms;
+  private readonly dofProg: WebGLProgram;
+  private readonly dofU: Uniforms;
+  /** The last frame drawn, for `drawnAt`. */
+  private last: { ox: number; oy: number; zoom: number; depthRange: [number, number] } | null = null;
   private target: {
     w: number;
     h: number;
@@ -293,6 +374,9 @@ export class Compositor {
     /** The fog passes' outputs, two to take turns, made when a frame first has fog. */
     fogColor: (WebGLTexture | null)[];
     fogFb: (WebGLFramebuffer | null)[];
+    /** Depth of field's colour targets (the palette pass's output, then the blur across), made when a frame first has it. */
+    dofColor: (WebGLTexture | null)[];
+    dofFb: (WebGLFramebuffer | null)[];
   } | null = null;
   /** A fog pass per layer that has one (the style's fog, a game's veil: D-125), by its id. */
   private readonly fogPasses = new Map<string, FogPass>();
@@ -316,6 +400,8 @@ export class Compositor {
     this.loneU = new Uniforms(gl, this.loneProg);
     this.outlineProg = compileProgram(gl, LONE_VS, OUTLINE_FS);
     this.outlineU = new Uniforms(gl, this.outlineProg);
+    this.dofProg = compileProgram(gl, PALETTE_VS, DOF_FS);
+    this.dofU = new Uniforms(gl, this.dofProg);
     this.vao = gl.createVertexArray()!;
   }
 
@@ -342,6 +428,8 @@ export class Compositor {
     gl.deleteRenderbuffer(t.depth);
     for (const fb of t.fogFb) if (fb) gl.deleteFramebuffer(fb);
     for (const c of t.fogColor) if (c) gl.deleteTexture(c);
+    for (const fb of t.dofFb) if (fb) gl.deleteFramebuffer(fb);
+    for (const c of t.dofColor) if (c) gl.deleteTexture(c);
     this.target = null;
   }
 
@@ -364,6 +452,7 @@ export class Compositor {
     gl.deleteProgram(this.palProg);
     gl.deleteProgram(this.loneProg);
     gl.deleteProgram(this.outlineProg);
+    gl.deleteProgram(this.dofProg);
     gl.deleteVertexArray(this.vao);
   }
 
@@ -377,7 +466,7 @@ export class Compositor {
     gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
     gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT32F, w, h);
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
-    this.target = { w, h, color, depth, fb, fogColor: [null, null], fogFb: [null, null] };
+    this.target = { w, h, color, depth, fb, fogColor: [null, null], fogFb: [null, null], dofColor: [null, null], dofFb: [null, null] };
     return this.target;
   }
 
@@ -391,6 +480,25 @@ export class Compositor {
     }
     if (!pass) this.fogPasses.set(id, (pass = new FogPass(this.gl)));
     pass.setField(field);
+  }
+
+  /**
+   * What the last frame drew at a canvas pixel (device px from the top-left): its screen point (absolute art px) and depth,
+   * or null where nothing is drawn.
+   */
+  drawnAt(x: number, y: number): { sx: number; sy: number; depth: number } | null {
+    const t = this.target;
+    const f = this.last;
+    if (!t || !f || x < 0 || y < 0 || x >= t.w || y >= t.h) return null;
+    const gl = this.gl;
+    const px = new Uint8Array(4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
+    gl.readPixels(Math.floor(x), Math.floor(y), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); // the target's rows run top down
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const e = px[1]! * 65536 + px[2]! * 256 + px[3]!;
+    if (e < 256) return null; // the clear and silhouettes write alpha only
+    const [lo, hi] = f.depthRange;
+    return { sx: f.ox + (x + 0.5) / f.zoom, sy: f.oy + (y + 0.5) / f.zoom, depth: hi - (e / 16777215) * (hi - lo) };
   }
 
   /**
@@ -416,6 +524,7 @@ export class Compositor {
     const ox = frame.left + frame.fracX;
     const oy = frame.top + frame.fracY;
     const k = frame.zoom;
+    this.last = { ox, oy, zoom: k, depthRange: frame.depthRange };
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
     gl.viewport(0, 0, w, h);
@@ -519,8 +628,15 @@ export class Compositor {
       turn = 1 - turn;
     }
 
-    // Palette + integer upscale to the canvas.
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    // Palette + integer upscale to the canvas (to a texture first, with depth of field).
+    const dof = frame.dof;
+    if (dof)
+      for (const i of [0, 1])
+        if (!t.dofFb[i]) {
+          t.dofColor[i] = rgba8Texture(gl, w, h);
+          t.dofFb[i] = framebuffer(gl, t.dofColor[i]!, null);
+        }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, dof ? t.dofFb[0]! : null);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.useProgram(this.palProg);
     const p = this.palU;
@@ -533,6 +649,49 @@ export class Compositor {
     gl.uniform2f(p.loc("uCanvas"), this.canvas.width, this.canvas.height);
     gl.uniform1i(p.loc("uLut"), this.lut);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // Depth of field: each pixel's blur, then across, then down onto the canvas.
+    if (dof) {
+      gl.useProgram(this.dofProg);
+      const D = this.dofU;
+      const projection = frame.projection ?? ISO_PROJECTION;
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, shown);
+      gl.uniform1i(D.loc("uFrame"), 1);
+      gl.uniform1i(D.loc("uColor"), 0);
+      gl.uniform2f(D.loc("uCanvas"), w, h);
+      gl.uniform1f(D.loc("uZoom"), k);
+      gl.uniform2f(D.loc("uOrigin"), ox, oy);
+      gl.uniform2fv(D.loc("uDepthRange"), frame.depthRange);
+      // sumUV measures along a ray √2 over the ground for each cell across: per cell, as the area's distance is
+      gl.uniform3fv(D.loc("uRow"), sumUV(projection).map((n) => n / Math.SQRT2));
+      gl.uniformMatrix3fv(D.loc("uInv"), false, projectionInverse(projection));
+      const f = dof.focus;
+      gl.uniform1i(D.loc("uArea"), "area" in f ? 1 : 0);
+      if ("area" in f) {
+        const [u0, v0, u1, v1] = f.area;
+        gl.uniform4f(D.loc("uBox"), (u0 + u1) / 2, (v0 + v1) / 2, Math.abs(u1 - u0) / 2, Math.abs(v1 - v0) / 2);
+      }
+      gl.uniform4f(D.loc("uFocus"), "row" in f ? f.row / Math.SQRT2 : 0, dof.range, dof.falloff, dof.blur);
+      // a tap a canvas pixel apart, spaced out where the blur would need more than DOF_TAPS
+      const step = Math.max(1, Math.ceil((dof.blur * k) / DOF_TAPS));
+      gl.uniform1f(D.loc("uStepArt"), step / k);
+      gl.activeTexture(gl.TEXTURE0);
+      const passes = [
+        [0, t.dofFb[1]!, t.dofColor[0]!, 0],
+        [1, t.dofFb[0]!, t.dofColor[1]!, step],
+        [2, null, t.dofColor[0]!, step],
+      ] as const;
+      for (const [pass, fb, from, dx] of passes) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+        gl.bindTexture(gl.TEXTURE_2D, from);
+        gl.uniform1i(D.loc("uPass"), pass);
+        gl.uniform2f(D.loc("uDir"), pass === 2 ? 0 : dx, pass === 2 ? dx : 0);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+    }
     gl.activeTexture(gl.TEXTURE0);
 
     // Buildings on their own (D-162), far to near, each at its opacity, where it stood in front of what's drawn

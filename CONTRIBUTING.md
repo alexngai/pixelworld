@@ -82,7 +82,7 @@ cd pipeline && uv sync && uv run ruff check . && uv run ruff format --check . &&
 - **One e2e test:** `pnpm test:e2e -g "Las Vegas at 2"` (a title's part), or a file: `pnpm test:e2e e2e/model.spec.ts`. `--last-failed` re-runs the failures.
 - **The slow tests:** `pnpm test:e2e:slow`, the tests tagged `@slow`: the game's changes of map (take-off and landing, any vehicle on any map). CI leaves them out, since its runners take several times as long as a desktop; run them when you change the game, its levels or how a view replaces another.
 - **The smoke subset:** `pnpm test:e2e:smoke`, the tests tagged `@smoke` (2 to 3 minutes): the M0 and Las Vegas goldens, San Francisco's walking level, the sources screen, the pixel inspector, the model preview, the editor and the game.
-- **Which spec covers what:** `render.spec.ts`, the viewer's goldens and behaviour (terrain and rotations, the Southwest, scale levels, hero landmarks, San Francisco, traffic, fog); `inspect.spec.ts`, the pixel inspector; `model.spec.ts`, the model preview; `editor.spec.ts`, the editor against a mocked pipeline server; `game.spec.ts`, the example game.
+- **Which spec covers what:** `render.spec.ts`, the viewer's goldens and behaviour (terrain and rotations, the Southwest, scale levels, hero landmarks, San Francisco, traffic, fog, depth of field); `inspect.spec.ts`, the pixel inspector; `model.spec.ts`, the model preview; `editor.spec.ts`, the editor against a mocked pipeline server; `game.spec.ts`, the example game.
 - **Reports:** a run writes `playwright-report/`; `pnpm exec playwright show-report` opens it, with each failed golden's expected, actual and diff images.
 
 **Ports.** A run starts three dev servers, all on ports from `PW_PORT` (default 5199): the viewer on `PW_PORT`, the editor on `PW_PORT − 1`, the game on `PW_PORT − 2` (`PW_EDITOR_PORT` and `PW_GAME_PORT` override those two). To run beside another checkout, give each its own: `PW_PORT=5261 pnpm test:e2e`.
@@ -94,7 +94,7 @@ cd pipeline && uv sync && uv run ruff check . && uv run ruff format --check . &&
 
 The renderer's goldens are in `e2e/__screenshots__/<spec>/<name>.png`, made in headless Chromium with SwiftShader (the config forces it), never on a GPU: GPU rasterization differs between devices.
 
-- **A golden fails:** open the report (`pnpm exec playwright show-report`), or the files in `test-results/<test>/`: `*-expected.png`, `*-actual.png` and `*-diff.png`. The message gives the share of pixels that differ (the tolerance is 0.2%).
+- **A golden fails:** open the report (`pnpm exec playwright show-report`), or the files in `test-results/<test>/`: `*-expected.png`, `*-actual.png` and `*-diff.png`. The message gives the share of pixels that differ (the tolerance is 0.2%; 0.4% for `exp-strip-k4-r0.png`, which SwiftShader draws 0.28% apart on arm64, as on an Apple silicon Mac, from CI's x86).
 - **The change is intended:** update only the goldens it touches, after looking at them: `pnpm test:e2e -g "<title>" --update-snapshots`.
 - **Review the diff:** `git status e2e/__screenshots__` lists what changed; compare old and new side by side (`git show HEAD:e2e/__screenshots__/render.spec.ts/<name>.png > /tmp/old.png`, or GitHub's image diff in the pull request). Every changed pixel should be one the change explains.
 - **Say why:** the commit and the pull request name each updated golden and what changed in it. A golden that changes without a reason is a bug.
