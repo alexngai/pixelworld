@@ -1,6 +1,6 @@
 import { topDownProjection, type BakedImage } from "@pixelworlds/bake";
 import { footprintBounds, generateModel, modelBoxes, resolveAsset, type Box } from "@pixelworlds/generators";
-import { ISO_PROJECTION, project, projectionKey, resolveProjection, sameProjection, yawProjection, type Projection, type ProjectionPreset, type Rotation } from "@pixelworlds/grid";
+import { ISO_PROJECTION, project, projectionInverse, projectionKey, rotateXY, sumUV, unrotateXY, resolveProjection, sameProjection, yawProjection, type Projection, type ProjectionPreset, type Rotation } from "@pixelworlds/grid";
 import {
   BakeService,
   Camera,
@@ -23,6 +23,7 @@ import {
   type SpriteInstance,
   type TileKey,
   type TileRequest,
+  type DofFrame,
 } from "./runtime";
 import { buildPalette, type Palette } from "@pixelworlds/style";
 import { ViewCameraImpl } from "./camera";
@@ -46,6 +47,7 @@ import type {
   PrefetchOptions,
   TileBake,
   TileStore,
+  DepthOfField,
   ViewCamera,
   ViewQuery,
   ViewState,
@@ -231,6 +233,7 @@ class View implements WorldView {
   /** The cache key of a tile in the projection shown (D-205: `setProjection` changes it). */
   private cacheKey: TileKeyFn;
   private night = false;
+  private dof: DepthOfField | null = null;
   private nightRgba: Uint8Array | null = null;
   private fixedSize: { width: number; height: number } | null;
   private ratio = 1;
@@ -540,6 +543,43 @@ class View implements WorldView {
     this.night = night;
     this.applyPalette();
     this.invalidate();
+  }
+
+  get depthOfField(): DepthOfField | null {
+    return this.dof;
+  }
+
+  set depthOfField(d: DepthOfField | null) {
+    this.dof = d;
+    this.invalidate();
+  }
+
+  /** This frame's depth of field, in render units in the camera's rotation. */
+  private dofFrame(info: FrameInfo): DofFrame | null {
+    const d = this.dof;
+    if (!d || d.blur === 0) return null;
+    const rs = info.renderScale;
+    const f = d.focus ?? info.focus;
+    let focus: DofFrame["focus"];
+    if ("area" in f) {
+      const [x0, y0, x1, y1] = f.area;
+      focus = { area: [...rotateXY(x0 * rs, y0 * rs, info.rotation), ...rotateXY(x1 * rs, y1 * rs, info.rotation)] };
+    } else {
+      const p = info.project(f.x, f.y, 0);
+      const [a, b, c] = sumUV(info.projection);
+      focus = { row: a * p.sx + b * p.sy + c * p.depth };
+    }
+    return { focus, range: (d.range ?? 3) * rs, falloff: (d.falloff ?? 6) * rs, blur: d.blur ?? 3 };
+  }
+
+  drawnAt(screenX: number, screenY: number): { x: number; y: number; h: number } | null {
+    const at = this.compositor.drawnAt(screenX * this.ratio, screenY * this.ratio);
+    if (!at) return null;
+    // screen point and depth → view (u, v, h) → grid, in cells and steps
+    const m = projectionInverse(this.cam.projection);
+    const [u, v, h] = [0, 1, 2].map((r) => m[r]! * at.sx + m[3 + r]! * at.sy + m[6 + r]! * at.depth) as [number, number, number];
+    const [x, y] = unrotateXY(u, v, this.cam.rotation);
+    return { x: x / this.rs, y: y / this.rs, h: h / this.rs };
   }
 
   get hasNight(): boolean {
@@ -901,6 +941,7 @@ class View implements WorldView {
           zoom: cam.zoom,
           depthRange: this.depthRange,
           projection: cam.projection,
+          dof: this.dofFrame(info),
         };
         const lone = this.loneList.length ? this.loneFor(r) : [];
         this.redrawLast = () => this.compositor.render(frameParams, drawTiles, sprites, fog, bare, grounds, lone);

@@ -17,6 +17,8 @@ The reference viewer is `apps/web` (`pnpm dev`, http://localhost:5173), a client
 | V | traffic on or off (worlds with routes) |
 | G | fog on or off (styles with fog over this world and level) |
 | M | minimap on or off |
+| Y | depth of field on or off (D-224): the row through the camera's focus in focus, the rest blurred |
+| Shift+click / Shift+drag | depth of field's focus: the row through what is under the pointer, or the ground under the box dragged |
 | I | data sources and licences; Esc closes them |
 | H | hide or show the HUD, help, minimap and layer panel |
 | Alt+click | log what is under the pointer to the console (`inspect`, §3) |
@@ -105,6 +107,8 @@ Set once the world view is created; call `ready()` before reading pixels or stat
 | `fog()` | Fog's state (enabled, paused, time, whether any is drawn); null where the world has none |
 | `setFog({ enabled, paused, time })` | Switch fog, pause its drift or set its clock |
 | `timeFrames(n)` | Redraw the current frame n times, waiting for the GPU: mean milliseconds per frame |
+| `setDepthOfField(d)` | Set the view's depth of field (`view.depthOfField`, D-224), or null for none |
+| `drawnAt(x, y)` | The place (cells, steps) of what the last frame drew under a canvas point (CSS px), or null |
 | `tileBakes()` | Every tile baked so far with its timings (only with `bench=1`) |
 | `bakeHero(id)` | Bake a landmark alone in all four rotations (the offline hero tool, D-053; `tools/hero-bake.mjs`) |
 
