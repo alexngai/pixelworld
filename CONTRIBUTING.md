@@ -94,7 +94,7 @@ cd pipeline && uv sync && uv run ruff check . && uv run ruff format --check . &&
 
 The renderer's goldens are in `e2e/__screenshots__/<spec>/<name>.png`, made in headless Chromium with SwiftShader (the config forces it), never on a GPU: GPU rasterization differs between devices.
 
-- **A golden fails:** open the report (`pnpm exec playwright show-report`), or the files in `test-results/<test>/`: `*-expected.png`, `*-actual.png` and `*-diff.png`. The message gives the share of pixels that differ (the tolerance is 0.2%).
+- **A golden fails:** open the report (`pnpm exec playwright show-report`), or the files in `test-results/<test>/`: `*-expected.png`, `*-actual.png` and `*-diff.png`. The message gives the share of pixels that differ (the tolerance is 0.2%; 0.4% for `exp-strip-k4-r0.png`, which SwiftShader draws 0.28% apart on arm64, as on an Apple silicon Mac, from CI's x86).
 - **The change is intended:** update only the goldens it touches, after looking at them: `pnpm test:e2e -g "<title>" --update-snapshots`.
 - **Review the diff:** `git status e2e/__screenshots__` lists what changed; compare old and new side by side (`git show HEAD:e2e/__screenshots__/render.spec.ts/<name>.png > /tmp/old.png`, or GitHub's image diff in the pull request). Every changed pixel should be one the change explains.
 - **Say why:** the commit and the pull request name each updated golden and what changed in it. A golden that changes without a reason is a bug.
