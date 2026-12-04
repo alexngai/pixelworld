@@ -1,5 +1,15 @@
 # @pixelworlds/city-nyc
 
+## 0.1.4
+
+### Patch Changes
+
+- Updated dependencies [8093d92]
+- Updated dependencies [51208fa]
+- Updated dependencies [d4b39f5]
+- Updated dependencies [d81ac8e]
+  - pixelworld@0.5.0
+
 ## 0.1.3
 
 ### Patch Changes
