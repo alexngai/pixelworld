@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { cameraRay, openWorld, STEEP_PROJECTION, yawProjection, type OpenedWorld } from "@pixelworlds/engine";
 import { Boards, dominantAngle, type Board } from "@pixelworlds/engine/boards";
-import { arenaFromBoard, rooftop } from "@pixelworlds/tactics";
+import { arenaFromBoard } from "@pixelworlds/tactics";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { characterZones, hiddenPenalty, occlusion, spearman, surveyCity, titleOf, turnOf, typologyOf, WEIGHTS, type ObjectRecord, type Site, type SurveyResult } from "../src/survey";
 
@@ -101,33 +101,31 @@ describe("the map survey's turned boards", () => {
   });
 
   it("measures a board its buildings don't turn exactly as before", () => {
-    const measured = ({ angle, floor, toward, terms, facts }: Site) => ({ angle, floor, toward, terms, facts });
-    // as the survey measured them before it turned boards, but how hidden, now by degree (D-229)
-    expect(measured(site(56, 112, 2))).toEqual({
+    const measured = ({ angle, toward, terms, facts }: Site) => ({ angle, toward, terms, facts });
+    // two boards on the ground its buildings leave square, as the survey measures them (hidden by degree, D-229)
+    expect(measured(site(48, 280, 2))).toEqual({
       angle: 0,
-      floor: undefined,
       toward: [1, 1],
-      terms: { hidden: 0.5572916666666666, terraced: 0.8639188293424648, clearance: 0.87109375, water: 0, fire: 1, topples: 0, leaps: 0.6666666666666666, bands: 0.6666666666666666, chokepoints: 1, landmark: 0, signature: 0.4313725490196078, richness: 0.3770212270039858, age: 0.5 },
-      facts: { buildings: 7, hiddenCells: 8.5, water: 0, burnable: 14, cut: 33, typology: "building.tonglau" },
+      terms: { hidden: 0.921875, terraced: 0.74961412653467, clearance: 0.84375, water: 0, fire: 1, topples: 0.5, leaps: 0, bands: 1, chokepoints: 0, landmark: 0.8, signature: 0.047619047619047616, richness: 0.15974772774006382, age: 0.5 },
+      facts: { buildings: 5, hiddenCells: 1.5, water: 0, burnable: 4, cut: 40, landmark: "international-commerce-centre", typology: "building.commercial" },
     });
-    expect(measured(site(160, 360, 2))).toEqual({
+    expect(measured(site(176, 392, 2))).toEqual({
       angle: 0,
-      floor: 13,
-      toward: [1, 1],
-      terms: { hidden: 0.8880208333333333, terraced: 0.47837665416212527, clearance: 0.625, water: 1, fire: 0, topples: 1, leaps: 1, bands: 0.3333333333333333, chokepoints: 0, landmark: 0.8, signature: 0.6839080459770115, richness: 0.2632642015007799, age: 0.5 },
-      facts: { buildings: 10, hiddenCells: 2.15, water: 0, burnable: 0, cut: 96, landmark: "the-peninsula", typology: "building.commercial" },
+      toward: [-1, -1],
+      terms: { hidden: 0.5755208333333333, terraced: 0.7868849961470579, clearance: 0.69921875, water: 1, fire: 1, topples: 1, leaps: 0, bands: 1, chokepoints: 0.3333333333333333, landmark: 0.2982256179974548, signature: 0.40425531914893614, richness: 0.2625188060641602, age: 0.5 },
+      facts: { buildings: 8, hiddenCells: 8.15, water: 3, burnable: 13, cut: 77, landmark: "the-peninsula", typology: "building.commercial" },
     });
   });
 
   it("measures a turned board in its own frame, from a camera turned with it", async () => {
     const m = w.world.manifest;
     const boards = new Boards(w);
-    /** The buildings of a site's board cut at an angle (a rooftop map's as the site has it). */
+    /** The buildings of a site's board cut at an angle. */
     const buildings = async (s: Site, angle: number) => {
       const board = await boards.add({ x0: s.x0, y0: s.y0, w: 8, h: 8, cell: s.cell, angle });
-      const flat = arenaFromBoard(board, w.query, m.surfaces as Record<string, string>, { metersPerCell: m.scale.metersPerCell });
+      const arena = arenaFromBoard(board, w.query, m.surfaces as Record<string, string>, { metersPerCell: m.scale.metersPerCell });
       boards.remove(board);
-      return (s.floor === undefined ? flat : rooftop(flat, s.floor)).structures.length;
+      return arena.structures.length;
     };
     const turned = survey.sites.filter((s) => s.angle);
     expect(turned.length).toBeGreaterThanOrEqual(4);

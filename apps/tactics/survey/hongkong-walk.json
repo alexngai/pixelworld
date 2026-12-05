@@ -3,66 +3,8 @@
  "zoning": "character",
  "zones": 29,
  "candidates": 9496,
- "passed": 1443,
+ "passed": 1241,
  "sites": [
-  {
-   "x0": 156,
-   "y0": 348,
-   "cell": 2,
-   "angle": 0,
-   "toward": [
-    1,
-    -1
-   ],
-   "score": 0.673,
-   "parts": {
-    "readability": 0.807,
-    "interactables": 0.633,
-    "character": 0.564
-   },
-   "terms": {
-    "hidden": 0.969,
-    "terraced": 0.516,
-    "clearance": 0.867,
-    "water": 1,
-    "fire": 0,
-    "topples": 1,
-    "leaps": 1,
-    "bands": 0.667,
-    "chokepoints": 0,
-    "landmark": 0.645,
-    "signature": 0.737,
-    "richness": 0.299,
-    "age": 0.5
-   },
-   "facts": {
-    "buildings": 9,
-    "hiddenCells": 0.6,
-    "water": 0,
-    "burnable": 0,
-    "cut": 34,
-    "landmark": "tsim-sha-tsui-clock-tower",
-    "typology": "building.tonglau"
-   },
-   "cutObjects": [
-    184,
-    624,
-    718,
-    1933,
-    2400,
-    5064,
-    5414,
-    5443,
-    6881,
-    6957
-   ],
-   "floor": 9.76,
-   "zone": 23,
-   "name": "rooftops of Tsim Sha Tsui",
-   "area": "Tsim Sha Tsui",
-   "lon": 114.172,
-   "lat": 22.298
-  },
   {
    "x0": 144,
    "y0": 156,
@@ -116,174 +58,103 @@
    "lat": 22.315
   },
   {
-   "x0": 168,
-   "y0": 320,
+   "x0": 128,
+   "y0": 384,
    "cell": 2,
    "angle": -13,
    "toward": [
-    1,
+    -1,
     1
    ],
-   "score": 0.613,
+   "score": 0.631,
    "parts": {
-    "readability": 0.876,
-    "interactables": 0.533,
-    "character": 0.399
+    "readability": 0.679,
+    "interactables": 0.833,
+    "character": 0.537
    },
    "terms": {
-    "hidden": 1,
-    "terraced": 0.789,
-    "clearance": 0.758,
+    "hidden": 0.656,
+    "terraced": 0.773,
+    "clearance": 0.605,
     "water": 1,
-    "fire": 0,
-    "topples": 1,
-    "leaps": 0.333,
+    "fire": 1,
+    "topples": 0.5,
+    "leaps": 1,
     "bands": 0.667,
-    "chokepoints": 0,
-    "landmark": 0.165,
-    "signature": 0.763,
-    "richness": 0.188,
-    "age": 0.489
+    "chokepoints": 1,
+    "landmark": 0.8,
+    "signature": 0.508,
+    "richness": 0.395,
+    "age": 0.308
    },
    "facts": {
-    "buildings": 7,
-    "hiddenCells": 0,
-    "water": 0,
-    "burnable": 0,
-    "cut": 62,
-    "landmark": "the-peninsula",
-    "typology": "building.tonglau"
+    "buildings": 8,
+    "hiddenCells": 6.6,
+    "water": 1,
+    "burnable": 7,
+    "cut": 101,
+    "landmark": "tsim-sha-tsui-clock-tower",
+    "typology": "building.commercial"
    },
    "cutObjects": [
-    388,
-    636,
-    1017,
-    1875,
-    2117,
-    2323,
-    2629,
-    3193,
-    3202,
-    3383,
-    3442,
-    4042,
-    4117,
-    5174,
-    5271,
-    5357
+    2989,
+    4547,
+    24219
    ],
-   "floor": 11.76,
-   "zone": 20,
-   "name": "rooftops of Tsim Sha Tsui",
+   "zone": 23,
+   "name": "by the Tsim Sha Tsui Clock Tower",
    "area": "Tsim Sha Tsui",
-   "lon": 114.173,
-   "lat": 22.3
+   "lon": 114.169,
+   "lat": 22.295
   },
   {
-   "x0": 164,
-   "y0": 300,
+   "x0": 116,
+   "y0": 184,
    "cell": 1,
-   "angle": 0,
+   "angle": -10,
    "toward": [
     -1,
     -1
    ],
-   "score": 0.611,
+   "score": 0.6,
    "parts": {
-    "readability": 0.872,
-    "interactables": 0.567,
-    "character": 0.358
+    "readability": 0.813,
+    "interactables": 0.633,
+    "character": 0.381
    },
    "terms": {
-    "hidden": 1,
-    "terraced": 0.613,
-    "clearance": 0.953,
-    "water": 1,
-    "fire": 0,
-    "topples": 1,
-    "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 0,
-    "landmark": 0.074,
-    "signature": 0.638,
-    "richness": 0.319,
-    "age": 0.431
-   },
-   "facts": {
-    "buildings": 7,
-    "hiddenCells": 0,
+    "hidden": 0.797,
+    "terraced": 0.826,
+    "clearance": 0.828,
     "water": 0,
-    "burnable": 0,
-    "cut": 3,
-    "landmark": "the-peninsula",
-    "typology": "building.tonglau"
-   },
-   "cutObjects": [
-    183
-   ],
-   "floor": 14.4,
-   "zone": 19,
-   "name": "rooftops near Tsim Sha Tsui",
-   "area": "Tsim Sha Tsui",
-   "lon": 114.172,
-   "lat": 22.303
-  },
-  {
-   "x0": 192,
-   "y0": 356,
-   "cell": 1,
-   "angle": 0,
-   "toward": [
-    1,
-    -1
-   ],
-   "score": 0.601,
-   "parts": {
-    "readability": 0.65,
-    "interactables": 0.567,
-    "character": 0.6
-   },
-   "terms": {
-    "hidden": 0.896,
-    "terraced": 0.447,
-    "clearance": 0.453,
-    "water": 1,
     "fire": 0,
     "topples": 1,
     "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 0,
-    "landmark": 0.723,
-    "signature": 0.888,
-    "richness": 0.168,
+    "bands": 0.667,
+    "chokepoints": 1,
+    "landmark": 0,
+    "signature": 0.861,
+    "richness": 0.19,
     "age": 0.5
    },
    "facts": {
     "buildings": 12,
-    "hiddenCells": 2,
+    "hiddenCells": 3.9,
     "water": 0,
     "burnable": 0,
-    "cut": 35,
-    "landmark": "the-peninsula",
-    "typology": "building.composite"
+    "cut": 11,
+    "typology": "building.tonglau"
    },
    "cutObjects": [
-    1440,
-    1892,
-    3621,
-    3952,
-    5194,
-    5432,
-    5548,
-    6544,
-    6611
+    87,
+    4001,
+    4561
    ],
-   "floor": 11.2,
-   "zone": 20,
-   "name": "rooftops of Tsim Sha Tsui",
-   "area": "Tsim Sha Tsui",
-   "lon": 114.175,
-   "lat": 22.298
+   "zone": 10,
+   "name": "tonglau blocks near Yau Ma Tei",
+   "area": "Yau Ma Tei",
+   "lon": 114.168,
+   "lat": 22.313
   },
   {
    "x0": 60,
@@ -423,6 +294,59 @@
    "lat": 22.302
   },
   {
+   "x0": 180,
+   "y0": 292,
+   "cell": 1,
+   "angle": 0,
+   "toward": [
+    -1,
+    -1
+   ],
+   "score": 0.577,
+   "parts": {
+    "readability": 0.712,
+    "interactables": 0.733,
+    "character": 0.334
+   },
+   "terms": {
+    "hidden": 0.758,
+    "terraced": 0.807,
+    "clearance": 0.516,
+    "water": 0,
+    "fire": 0.667,
+    "topples": 1,
+    "leaps": 1,
+    "bands": 0.667,
+    "chokepoints": 1,
+    "landmark": 0.033,
+    "signature": 0.713,
+    "richness": 0.288,
+    "age": 0.256
+   },
+   "facts": {
+    "buildings": 10,
+    "hiddenCells": 4.65,
+    "water": 0,
+    "burnable": 2,
+    "cut": 31,
+    "landmark": "the-peninsula",
+    "typology": "building.tonglau"
+   },
+   "cutObjects": [
+    713,
+    736,
+    764,
+    3349,
+    5975,
+    6336
+   ],
+   "zone": 19,
+   "name": "tonglau blocks near Yau Ma Tei",
+   "area": "Yau Ma Tei",
+   "lon": 114.174,
+   "lat": 22.303
+  },
+  {
    "x0": 144,
    "y0": 196,
    "cell": 1,
@@ -471,61 +395,6 @@
    "area": "Yau Ma Tei",
    "lon": 114.17,
    "lat": 22.312
-  },
-  {
-   "x0": 116,
-   "y0": 24,
-   "cell": 1,
-   "angle": -24,
-   "toward": [
-    1,
-    -1
-   ],
-   "score": 0.566,
-   "parts": {
-    "readability": 0.77,
-    "interactables": 0.517,
-    "character": 0.386
-   },
-   "terms": {
-    "hidden": 0.995,
-    "terraced": 0.488,
-    "clearance": 0.703,
-    "water": 1,
-    "fire": 0,
-    "topples": 1,
-    "leaps": 0.667,
-    "bands": 0.333,
-    "chokepoints": 0,
-    "landmark": 0,
-    "signature": 0.861,
-    "richness": 0.213,
-    "age": 0.5
-   },
-   "facts": {
-    "buildings": 10,
-    "hiddenCells": 0.1,
-    "water": 0,
-    "burnable": 0,
-    "cut": 19,
-    "typology": "building.composite"
-   },
-   "cutObjects": [
-    307,
-    346,
-    1107,
-    2094,
-    2590,
-    2893,
-    4915,
-    5004,
-    6162
-   ],
-   "floor": 10.3,
-   "zone": 1,
-   "name": "tower rooftops",
-   "lon": 114.168,
-   "lat": 22.328
   },
   {
    "x0": 164,
@@ -580,106 +449,6 @@
    "lat": 22.324
   },
   {
-   "x0": 176,
-   "y0": 112,
-   "cell": 1,
-   "angle": -20,
-   "toward": [
-    -1,
-    1
-   ],
-   "score": 0.559,
-   "parts": {
-    "readability": 0.804,
-    "interactables": 0.533,
-    "character": 0.332
-   },
-   "terms": {
-    "hidden": 0.867,
-    "terraced": 0.716,
-    "clearance": 0.797,
-    "water": 1,
-    "fire": 0,
-    "topples": 1,
-    "leaps": 0.333,
-    "bands": 0.667,
-    "chokepoints": 0,
-    "landmark": 0,
-    "signature": 0.66,
-    "richness": 0.238,
-    "age": 0.496
-   },
-   "facts": {
-    "buildings": 6,
-    "hiddenCells": 2.55,
-    "water": 0,
-    "burnable": 0,
-    "cut": 13,
-    "typology": "building.tonglau"
-   },
-   "cutObjects": [
-    635,
-    1006,
-    3196,
-    5163
-   ],
-   "floor": 9.62,
-   "zone": 8,
-   "name": "rooftops of Mong Kok",
-   "area": "Mong Kok",
-   "lon": 114.173,
-   "lat": 22.32
-  },
-  {
-   "x0": 116,
-   "y0": 188,
-   "cell": 2,
-   "angle": -11,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.55,
-   "parts": {
-    "readability": 0.728,
-    "interactables": 0.633,
-    "character": 0.35
-   },
-   "terms": {
-    "hidden": 0.75,
-    "terraced": 0.523,
-    "clearance": 0.934,
-    "water": 0,
-    "fire": 0.667,
-    "topples": 0.5,
-    "leaps": 1,
-    "bands": 0.667,
-    "chokepoints": 1,
-    "landmark": 0,
-    "signature": 0.707,
-    "richness": 0.252,
-    "age": 0.5
-   },
-   "facts": {
-    "buildings": 6,
-    "hiddenCells": 4.8,
-    "water": 0,
-    "burnable": 2,
-    "cut": 17,
-    "typology": "building.tonglau"
-   },
-   "cutObjects": [
-    3478,
-    4263,
-    5519
-   ],
-   "zone": 13,
-   "name": "tonglau blocks near Yau Ma Tei",
-   "area": "Yau Ma Tei",
-   "lon": 114.168,
-   "lat": 22.312
-  },
-  {
    "x0": 60,
    "y0": 88,
    "cell": 2,
@@ -729,60 +498,6 @@
    "name": "tonglau blocks",
    "lon": 114.163,
    "lat": 22.321
-  },
-  {
-   "x0": 116,
-   "y0": 344,
-   "cell": 2,
-   "angle": -11,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.541,
-   "parts": {
-    "readability": 0.714,
-    "interactables": 0.567,
-    "character": 0.311
-   },
-   "terms": {
-    "hidden": 0.987,
-    "terraced": 0.301,
-    "clearance": 0.719,
-    "water": 1,
-    "fire": 0,
-    "topples": 1,
-    "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 0,
-    "landmark": 0.194,
-    "signature": 0.414,
-    "richness": 0.214,
-    "age": 0.5
-   },
-   "facts": {
-    "buildings": 7,
-    "hiddenCells": 0.25,
-    "water": 0,
-    "burnable": 0,
-    "cut": 72,
-    "landmark": "the-peninsula",
-    "typology": "building.commercial"
-   },
-   "cutObjects": [
-    1196,
-    1676,
-    1761,
-    2739,
-    4063,
-    5628
-   ],
-   "floor": 11.2,
-   "zone": 22,
-   "name": "rooftops near Tsim Sha Tsui",
-   "area": "Tsim Sha Tsui",
-   "lon": 114.168,
-   "lat": 22.298
   },
   {
    "x0": 124,
@@ -939,53 +654,6 @@
    "lat": 22.322
   },
   {
-   "x0": 48,
-   "y0": 124,
-   "cell": 1,
-   "angle": 0,
-   "toward": [
-    -1,
-    1
-   ],
-   "score": 0.522,
-   "parts": {
-    "readability": 0.787,
-    "interactables": 0.467,
-    "character": 0.278
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.538,
-    "clearance": 0.703,
-    "water": 1,
-    "fire": 0,
-    "topples": 1,
-    "leaps": 0.333,
-    "bands": 0.333,
-    "chokepoints": 0,
-    "landmark": 0,
-    "signature": 0.5,
-    "richness": 0.211,
-    "age": 0.5
-   },
-   "facts": {
-    "buildings": 3,
-    "hiddenCells": 0,
-    "water": 0,
-    "burnable": 0,
-    "cut": 19,
-    "typology": "building.tower.residential"
-   },
-   "cutObjects": [
-    5297
-   ],
-   "floor": 14.6,
-   "zone": 9,
-   "name": "tower rooftops",
-   "lon": 114.161,
-   "lat": 22.318
-  },
-  {
    "x0": 92,
    "y0": 224,
    "cell": 1,
@@ -1030,6 +698,54 @@
    "area": "Yau Ma Tei",
    "lon": 114.165,
    "lat": 22.309
+  },
+  {
+   "x0": 116,
+   "y0": 348,
+   "cell": 1,
+   "angle": -11,
+   "toward": [
+    -1,
+    1
+   ],
+   "score": 0.515,
+   "parts": {
+    "readability": 0.68,
+    "interactables": 0.7,
+    "character": 0.168
+   },
+   "terms": {
+    "hidden": 0.807,
+    "terraced": 0.771,
+    "clearance": 0.344,
+    "water": 1,
+    "fire": 0,
+    "topples": 1,
+    "leaps": 0,
+    "bands": 1,
+    "chokepoints": 1,
+    "landmark": 0.182,
+    "signature": 0.333,
+    "richness": 0.054,
+    "age": 0
+   },
+   "facts": {
+    "buildings": 5,
+    "hiddenCells": 3.7,
+    "water": 11,
+    "burnable": 0,
+    "cut": 42,
+    "landmark": "the-peninsula",
+    "typology": "building.tower"
+   },
+   "cutObjects": [
+    4435
+   ],
+   "zone": 22,
+   "name": "towers near Tsim Sha Tsui",
+   "area": "Tsim Sha Tsui",
+   "lon": 114.168,
+   "lat": 22.298
   },
   {
    "x0": 88,
@@ -1177,6 +893,54 @@
    "lat": 22.325
   },
   {
+   "x0": 192,
+   "y0": 292,
+   "cell": 1,
+   "angle": 0,
+   "toward": [
+    -1,
+    -1
+   ],
+   "score": 0.457,
+   "parts": {
+    "readability": 0.734,
+    "interactables": 0.6,
+    "character": 0.305
+   },
+   "terms": {
+    "hidden": 0.549,
+    "terraced": 0.803,
+    "clearance": 0.984,
+    "water": 0,
+    "fire": 1,
+    "topples": 1,
+    "leaps": 0,
+    "bands": 1,
+    "chokepoints": 0.333,
+    "landmark": 0.019,
+    "signature": 0.54,
+    "richness": 0.248,
+    "age": 0.5
+   },
+   "facts": {
+    "buildings": 7,
+    "hiddenCells": 8.65,
+    "water": 0,
+    "burnable": 11,
+    "cut": 1,
+    "landmark": "the-peninsula",
+    "typology": "building.commercial"
+   },
+   "cutObjects": [
+    2198
+   ],
+   "zone": 20,
+   "name": "commercial blocks near Yau Ma Tei",
+   "area": "Yau Ma Tei",
+   "lon": 114.175,
+   "lat": 22.303
+  },
+  {
    "x0": 52,
    "y0": 296,
    "cell": 2,
@@ -1267,220 +1031,115 @@
    "area": "Mong Kok",
    "lon": 114.176,
    "lat": 22.317
+  },
+  {
+   "x0": 156,
+   "y0": 88,
+   "cell": 2,
+   "angle": 0,
+   "toward": [
+    -1,
+    1
+   ],
+   "score": 0.428,
+   "parts": {
+    "readability": 0.727,
+    "interactables": 0.417,
+    "character": 0.341
+   },
+   "terms": {
+    "hidden": 0.612,
+    "terraced": 0.768,
+    "clearance": 0.887,
+    "water": 0,
+    "fire": 1,
+    "topples": 0,
+    "leaps": 0.333,
+    "bands": 0.333,
+    "chokepoints": 1,
+    "landmark": 0,
+    "signature": 0.692,
+    "richness": 0.278,
+    "age": 0.428
+   },
+   "facts": {
+    "buildings": 9,
+    "hiddenCells": 7.45,
+    "water": 0,
+    "burnable": 3,
+    "cut": 29,
+    "typology": "building.tonglau"
+   },
+   "cutObjects": [
+    436,
+    1955,
+    5144,
+    5480,
+    5510,
+    6264,
+    6545,
+    6889
+   ],
+   "zone": 4,
+   "name": "Mong Kok",
+   "area": "Mong Kok",
+   "lon": 114.172,
+   "lat": 22.321
   }
  ],
  "references": [
   {
    "name": "Mong Kok",
-   "score": 0.567,
-   "rank": 0.095
+   "score": 0.404,
+   "rank": 0.442
   },
   {
    "name": "Tsim Sha Tsui",
-   "score": 0.658,
-   "rank": 0.001
+   "score": 0.541,
+   "rank": 0.102
   },
   {
    "name": "Yau Ma Tei",
    "score": 0.575,
-   "rank": 0.076
+   "rank": 0.045
   }
  ],
  "samples": [
   {
-   "x0": 136,
-   "y0": 100,
-   "cell": 2,
-   "angle": -11,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.603,
-   "parts": {
-    "readability": 0.847,
-    "interactables": 0.567,
-    "character": 0.36
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.617,
-    "clearance": 0.848,
-    "water": 1,
-    "fire": 0,
-    "topples": 1,
-    "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 0,
-    "landmark": 0,
-    "signature": 0.742,
-    "richness": 0.286,
-    "age": 0.438
-   },
-   "facts": {
-    "buildings": 12,
-    "hiddenCells": 0,
-    "water": 0,
-    "burnable": 0,
-    "cut": 39,
-    "typology": "building.tonglau"
-   },
-   "cutObjects": [
-    2828,
-    4507,
-    4876,
-    6264,
-    6925
-   ],
-   "floor": 11.7,
-   "zone": 7,
-   "name": "rooftops of Mong Kok",
-   "area": "Mong Kok",
-   "lon": 114.17,
-   "lat": 22.32,
-   "sample": true
-  },
-  {
-   "x0": 136,
-   "y0": 384,
-   "cell": 2,
-   "angle": 0,
-   "toward": [
-    1,
-    -1
-   ],
-   "score": 0.584,
-   "parts": {
-    "readability": 0.729,
-    "interactables": 0.533,
-    "character": 0.491
-   },
-   "terms": {
-    "hidden": 0.896,
-    "terraced": 0.56,
-    "clearance": 0.633,
-    "water": 0,
-    "fire": 1,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0.667,
-    "chokepoints": 0.667,
-    "landmark": 0.8,
-    "signature": 0.494,
-    "richness": 0.32,
-    "age": 0.153
-   },
-   "facts": {
-    "buildings": 8,
-    "hiddenCells": 2,
-    "water": 0,
-    "burnable": 3,
-    "cut": 94,
-    "landmark": "tsim-sha-tsui-clock-tower",
-    "typology": "building.commercial"
-   },
-   "cutObjects": [
-    1506,
-    4311,
-    6440,
-    24220
-   ],
-   "zone": 23,
-   "name": "by the Tsim Sha Tsui Clock Tower",
-   "area": "Tsim Sha Tsui",
-   "lon": 114.17,
-   "lat": 22.295,
-   "sample": true
-  },
-  {
-   "x0": 104,
-   "y0": 144,
-   "cell": 2,
-   "angle": 0,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.57,
-   "parts": {
-    "readability": 0.76,
-    "interactables": 0.533,
-    "character": 0.392
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.271,
-    "clearance": 0.914,
-    "water": 1,
-    "fire": 0,
-    "topples": 0.5,
-    "leaps": 1,
-    "bands": 0.667,
-    "chokepoints": 0,
-    "landmark": 0,
-    "signature": 0.791,
-    "richness": 0.318,
-    "age": 0.5
-   },
-   "facts": {
-    "buildings": 11,
-    "hiddenCells": 0,
-    "water": 0,
-    "burnable": 0,
-    "cut": 22,
-    "typology": "building.tonglau"
-   },
-   "cutObjects": [
-    1402,
-    2231,
-    2250,
-    3864,
-    4255,
-    6729
-   ],
-   "floor": 9.3,
-   "zone": 10,
-   "name": "rooftops near Mong Kok",
-   "area": "Mong Kok",
-   "lon": 114.167,
-   "lat": 22.316,
-   "sample": true
-  },
-  {
    "x0": 160,
-   "y0": 392,
+   "y0": 396,
    "cell": 2,
    "angle": 0,
    "toward": [
     1,
     1
    ],
-   "score": 0.541,
+   "score": 0.611,
    "parts": {
-    "readability": 0.787,
-    "interactables": 0.477,
-    "character": 0.442
+    "readability": 0.863,
+    "interactables": 0.573,
+    "character": 0.426
    },
    "terms": {
-    "hidden": 0.74,
-    "terraced": 0.682,
+    "hidden": 0.805,
+    "terraced": 0.837,
     "clearance": 1,
-    "water": 0,
-    "fire": 0.625,
+    "water": 0.6,
+    "fire": 1,
     "topples": 0,
     "leaps": 0.667,
     "bands": 0.667,
-    "chokepoints": 1,
+    "chokepoints": 0.667,
     "landmark": 0.8,
-    "signature": 0.314,
-    "richness": 0.373,
+    "signature": 0.364,
+    "richness": 0.25,
     "age": 0.094
    },
    "facts": {
-    "buildings": 9,
-    "hiddenCells": 5,
-    "water": 0,
-    "burnable": 22,
+    "buildings": 8,
+    "hiddenCells": 3.75,
+    "water": 16,
+    "burnable": 16,
     "cut": 0,
     "landmark": "hong-kong-cultural-centre",
     "typology": "building.commercial"
@@ -1494,593 +1153,458 @@
    "sample": true
   },
   {
-   "x0": 172,
-   "y0": 132,
+   "x0": 192,
+   "y0": 212,
    "cell": 2,
-   "angle": 0,
+   "angle": -14,
    "toward": [
-    -1,
+    1,
     1
    ],
-   "score": 0.533,
+   "score": 0.551,
    "parts": {
-    "readability": 0.661,
-    "interactables": 0.75,
-    "character": 0.32
+    "readability": 0.835,
+    "interactables": 0.665,
+    "character": 0.159
    },
    "terms": {
-    "hidden": 0.661,
-    "terraced": 0.587,
-    "clearance": 0.75,
+    "hidden": 0.792,
+    "terraced": 0.803,
+    "clearance": 0.949,
     "water": 0,
-    "fire": 1,
-    "topples": 1,
-    "leaps": 0.333,
-    "bands": 1,
+    "fire": 0.875,
+    "topples": 0.5,
+    "leaps": 1,
+    "bands": 0.667,
     "chokepoints": 1,
     "landmark": 0,
-    "signature": 0.572,
-    "richness": 0.295,
-    "age": 0.5
+    "signature": 0.148,
+    "richness": 0.183,
+    "age": 0.457
    },
    "facts": {
-    "buildings": 11,
-    "hiddenCells": 6.5,
+    "buildings": 9,
+    "hiddenCells": 4,
     "water": 0,
-    "burnable": 10,
-    "cut": 64,
+    "burnable": 18,
+    "cut": 13,
     "typology": "building.residential"
    },
    "cutObjects": [
-    52,
-    69,
-    179,
-    1370,
-    1554,
-    1747,
-    1833,
-    2370,
-    2520,
-    3277,
-    3522,
-    3542,
-    4305,
-    4628,
-    4991,
-    5101,
-    7091,
-    7101
+    528,
+    3144,
+    3532
    ],
-   "zone": 8,
-   "name": "Mong Kok",
-   "area": "Mong Kok",
-   "lon": 114.173,
-   "lat": 22.317,
-   "sample": true
-  },
-  {
-   "x0": 132,
-   "y0": 192,
-   "cell": 1,
-   "angle": -10,
-   "toward": [
-    -1,
-    1
-   ],
-   "score": 0.525,
-   "parts": {
-    "readability": 0.895,
-    "interactables": 0.367,
-    "character": 0.297
-   },
-   "terms": {
-    "hidden": 0.896,
-    "terraced": 0.82,
-    "clearance": 0.984,
-    "water": 0,
-    "fire": 0,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 1,
-    "landmark": 0,
-    "signature": 0.709,
-    "richness": 0.339,
-    "age": 0
-   },
-   "facts": {
-    "buildings": 7,
-    "hiddenCells": 2,
-    "water": 0,
-    "burnable": 0,
-    "cut": 1,
-    "typology": "building.tonglau"
-   },
-   "cutObjects": [
-    5057
-   ],
-   "zone": 15,
-   "name": "tonglau blocks near Yau Ma Tei",
+   "zone": 14,
+   "name": "residential blocks near Yau Ma Tei",
    "area": "Yau Ma Tei",
-   "lon": 114.169,
-   "lat": 22.312,
+   "lon": 114.175,
+   "lat": 22.31,
    "sample": true
   },
   {
-   "x0": 132,
-   "y0": 356,
+   "x0": 176,
+   "y0": 376,
    "cell": 2,
    "angle": 0,
    "toward": [
     1,
     1
    ],
-   "score": 0.519,
+   "score": 0.536,
    "parts": {
-    "readability": 0.84,
-    "interactables": 0.3,
-    "character": 0.398
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.582,
-    "clearance": 0.863,
-    "water": 1,
-    "fire": 0,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0,
-    "chokepoints": 0,
-    "landmark": 0.274,
-    "signature": 0.646,
-    "richness": 0.266,
-    "age": 0.373
-   },
-   "facts": {
-    "buildings": 11,
-    "hiddenCells": 0,
-    "water": 0,
-    "burnable": 0,
-    "cut": 35,
-    "landmark": "the-peninsula",
-    "typology": "building.tonglau"
-   },
-   "cutObjects": [
-    242,
-    1506,
-    2489,
-    2594,
-    4086,
-    5787,
-    5899,
-    6341
-   ],
-   "floor": 11,
-   "zone": 23,
-   "name": "rooftops of Tsim Sha Tsui",
-   "area": "Tsim Sha Tsui",
-   "lon": 114.17,
-   "lat": 22.297,
-   "sample": true
-  },
-  {
-   "x0": 108,
-   "y0": 92,
-   "cell": 2,
-   "angle": -11,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.51,
-   "parts": {
-    "readability": 0.79,
-    "interactables": 0.45,
-    "character": 0.364
+    "readability": 0.665,
+    "interactables": 0.633,
+    "character": 0.385
    },
    "terms": {
     "hidden": 0.74,
-    "terraced": 0.786,
-    "clearance": 0.887,
+    "terraced": 0.838,
+    "clearance": 0.324,
     "water": 0,
     "fire": 1,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0,
+    "topples": 0.5,
+    "leaps": 0.667,
+    "bands": 0.667,
     "chokepoints": 1,
-    "landmark": 0,
-    "signature": 0.757,
-    "richness": 0.249,
+    "landmark": 0.317,
+    "signature": 0.495,
+    "richness": 0.267,
     "age": 0.5
    },
    "facts": {
-    "buildings": 12,
+    "buildings": 5,
     "hiddenCells": 5,
     "water": 0,
-    "burnable": 9,
-    "cut": 29,
-    "typology": "building.tonglau"
-   },
-   "cutObjects": [
-    377,
-    604,
-    1616,
-    1701,
-    2504,
-    2667,
-    3254,
-    3340,
-    3833,
-    4055,
-    4204,
-    5660,
-    6330,
-    6515,
-    6651
-   ],
-   "zone": 7,
-   "name": "Mong Kok",
-   "area": "Mong Kok",
-   "lon": 114.167,
-   "lat": 22.321,
-   "sample": true
-  },
-  {
-   "x0": 128,
-   "y0": 364,
-   "cell": 1,
-   "angle": -11,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.488,
-   "parts": {
-    "readability": 0.685,
-    "interactables": 0.417,
-    "character": 0.342
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.784,
-    "clearance": 0,
-    "water": 1,
-    "fire": 0,
-    "topples": 1,
-    "leaps": 0,
-    "bands": 0.333,
-    "chokepoints": 0,
-    "landmark": 0.257,
-    "signature": 0.447,
-    "richness": 0.224,
-    "age": 0.5
-   },
-   "facts": {
-    "buildings": 3,
-    "hiddenCells": 0,
-    "water": 0,
-    "burnable": 0,
-    "cut": 112,
+    "burnable": 11,
+    "cut": 173,
     "landmark": "the-peninsula",
     "typology": "building.commercial"
    },
    "cutObjects": [
-    1506,
-    3502,
-    3505,
-    3507,
-    4259,
-    4455,
-    5326,
-    6341,
-    6865
+    115,
+    371,
+    6237
    ],
-   "floor": 11,
    "zone": 23,
-   "name": "rooftops of Tsim Sha Tsui",
+   "name": "by The Peninsula",
    "area": "Tsim Sha Tsui",
-   "lon": 114.169,
-   "lat": 22.297,
+   "lon": 114.174,
+   "lat": 22.295,
    "sample": true
   },
   {
-   "x0": 96,
-   "y0": 244,
+   "x0": 152,
+   "y0": 296,
    "cell": 2,
-   "angle": 16,
+   "angle": 0,
    "toward": [
-    1,
-    1
+    -1,
+    -1
    ],
-   "score": 0.481,
+   "score": 0.524,
    "parts": {
-    "readability": 0.801,
-    "interactables": 0.3,
-    "character": 0.318
+    "readability": 0.787,
+    "interactables": 0.517,
+    "character": 0.351
    },
    "terms": {
-    "hidden": 1,
-    "terraced": 0.475,
-    "clearance": 0.832,
-    "water": 1,
-    "fire": 0,
+    "hidden": 0.727,
+    "terraced": 0.767,
+    "clearance": 0.918,
+    "water": 0,
+    "fire": 1,
     "topples": 0,
     "leaps": 1,
-    "bands": 0,
-    "chokepoints": 0,
-    "landmark": 0.105,
-    "signature": 0.927,
-    "richness": 0.034,
-    "age": 0
+    "bands": 0.333,
+    "chokepoints": 1,
+    "landmark": 0.074,
+    "signature": 0.688,
+    "richness": 0.301,
+    "age": 0.314
    },
    "facts": {
-    "buildings": 6,
-    "hiddenCells": 0,
+    "buildings": 11,
+    "hiddenCells": 5.25,
     "water": 0,
-    "burnable": 0,
-    "cut": 43,
-    "landmark": "international-commerce-centre",
-    "typology": "building.composite"
+    "burnable": 16,
+    "cut": 21,
+    "landmark": "the-peninsula",
+    "typology": "building.tonglau"
    },
    "cutObjects": [
-    1343,
-    3557,
-    5619
+    565,
+    637,
+    1946,
+    2498,
+    4839
    ],
-   "floor": 14.3,
-   "zone": 17,
-   "name": "rooftops near Yau Ma Tei",
+   "zone": 19,
+   "name": "tonglau blocks near Yau Ma Tei",
    "area": "Yau Ma Tei",
-   "lon": 114.166,
+   "lon": 114.171,
+   "lat": 22.303,
+   "sample": true
+  },
+  {
+   "x0": 168,
+   "y0": 244,
+   "cell": 2,
+   "angle": 0,
+   "toward": [
+    -1,
+    -1
+   ],
+   "score": 0.491,
+   "parts": {
+    "readability": 0.726,
+    "interactables": 0.483,
+    "character": 0.265
+   },
+   "terms": {
+    "hidden": 0.844,
+    "terraced": 0.439,
+    "clearance": 0.859,
+    "water": 0,
+    "fire": 1,
+    "topples": 0,
+    "leaps": 0.667,
+    "bands": 0.667,
+    "chokepoints": 0.667,
+    "landmark": 0,
+    "signature": 0.608,
+    "richness": 0.233,
+    "age": 0.161
+   },
+   "facts": {
+    "buildings": 14,
+    "hiddenCells": 3,
+    "water": 0,
+    "burnable": 6,
+    "cut": 36,
+    "typology": "building.tonglau"
+   },
+   "cutObjects": [
+    2977,
+    3778,
+    3896,
+    4607,
+    6432
+   ],
+   "zone": 14,
+   "name": "Yau Ma Tei",
+   "area": "Yau Ma Tei",
+   "lon": 114.173,
    "lat": 22.307,
    "sample": true
   },
   {
-   "x0": 164,
-   "y0": 168,
+   "x0": 112,
+   "y0": 280,
    "cell": 2,
    "angle": 0,
    "toward": [
-    1,
+    -1,
     -1
    ],
-   "score": 0.473,
+   "score": 0.483,
    "parts": {
-    "readability": 0.738,
-    "interactables": 0.474,
-    "character": 0.228
+    "readability": 0.642,
+    "interactables": 0.75,
+    "character": 0.352
    },
    "terms": {
-    "hidden": 0.805,
-    "terraced": 0.419,
-    "clearance": 1,
+    "hidden": 0.531,
+    "terraced": 0.559,
+    "clearance": 0.941,
     "water": 0,
-    "fire": 0.938,
-    "topples": 0,
-    "leaps": 0.333,
-    "bands": 0.667,
-    "chokepoints": 1,
-    "landmark": 0,
-    "signature": 0.335,
-    "richness": 0.211,
-    "age": 0.5
-   },
-   "facts": {
-    "buildings": 8,
-    "hiddenCells": 3.75,
-    "water": 0,
-    "burnable": 17,
-    "cut": 0,
-    "typology": "building.commercial"
-   },
-   "cutObjects": [],
-   "zone": 14,
-   "name": "commercial blocks near Mong Kok",
-   "area": "Mong Kok",
-   "lon": 114.173,
-   "lat": 22.314,
-   "sample": true
-  },
-  {
-   "x0": 116,
-   "y0": 288,
-   "cell": 2,
-   "angle": 0,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.462,
-   "parts": {
-    "readability": 0.608,
-    "interactables": 0.5,
-    "character": 0.384
-   },
-   "terms": {
-    "hidden": 0.714,
-    "terraced": 0.441,
-    "clearance": 0.617,
-    "water": 0,
-    "fire": 0.667,
+    "fire": 1,
     "topples": 1,
-    "leaps": 0,
+    "leaps": 0.333,
     "bands": 1,
-    "chokepoints": 0,
-    "landmark": 0.081,
-    "signature": 0.733,
-    "richness": 0.258,
+    "chokepoints": 1,
+    "landmark": 0.095,
+    "signature": 0.59,
+    "richness": 0.287,
     "age": 0.5
    },
    "facts": {
-    "buildings": 11,
-    "hiddenCells": 5.5,
+    "buildings": 9,
+    "hiddenCells": 9,
     "water": 0,
-    "burnable": 2,
-    "cut": 98,
+    "burnable": 11,
+    "cut": 15,
     "landmark": "international-commerce-centre",
     "typology": "building.tonglau"
    },
    "cutObjects": [
-    434,
-    841,
-    2767,
-    2843,
-    4703,
-    4780,
-    5410,
-    6455
+    4351,
+    4920
    ],
    "zone": 19,
    "name": "tonglau blocks near Yau Ma Tei",
    "area": "Yau Ma Tei",
    "lon": 114.168,
-   "lat": 22.303,
+   "lat": 22.304,
    "sample": true
   },
   {
-   "x0": 152,
-   "y0": 208,
-   "cell": 1,
-   "angle": -10,
+   "x0": 128,
+   "y0": 124,
+   "cell": 2,
+   "angle": -11,
    "toward": [
     -1,
     1
    ],
-   "score": 0.455,
+   "score": 0.462,
    "parts": {
-    "readability": 0.832,
-    "interactables": 0.317,
-    "character": 0.302
+    "readability": 0.65,
+    "interactables": 0.533,
+    "character": 0.349
    },
    "terms": {
-    "hidden": 0.727,
-    "terraced": 0.875,
-    "clearance": 0.969,
+    "hidden": 0.661,
+    "terraced": 0.445,
+    "clearance": 0.875,
     "water": 0,
-    "fire": 0.333,
-    "topples": 0,
+    "fire": 0,
+    "topples": 1,
     "leaps": 0.333,
-    "bands": 0.333,
+    "bands": 0.667,
     "chokepoints": 1,
     "landmark": 0,
-    "signature": 0.81,
-    "richness": 0.235,
-    "age": 0
+    "signature": 0.658,
+    "richness": 0.308,
+    "age": 0.5
    },
    "facts": {
-    "buildings": 13,
-    "hiddenCells": 5.25,
+    "buildings": 9,
+    "hiddenCells": 6.5,
     "water": 0,
-    "burnable": 1,
-    "cut": 2,
-    "typology": "building.tonglau"
+    "burnable": 0,
+    "cut": 32,
+    "typology": "building.composite"
    },
    "cutObjects": [
-    162
+    230,
+    1402,
+    1522,
+    2865,
+    3207,
+    3789,
+    5147,
+    6407
    ],
-   "zone": 15,
-   "name": "Yau Ma Tei",
+   "zone": 10,
+   "name": "Mong Kok",
+   "area": "Mong Kok",
+   "lon": 114.169,
+   "lat": 22.318,
+   "sample": true
+  },
+  {
+   "x0": 68,
+   "y0": 252,
+   "cell": 2,
+   "angle": 0,
+   "toward": [
+    -1,
+    -1
+   ],
+   "score": 0.453,
+   "parts": {
+    "readability": 0.732,
+    "interactables": 0.433,
+    "character": 0.224
+   },
+   "terms": {
+    "hidden": 0.792,
+    "terraced": 0.461,
+    "clearance": 0.949,
+    "water": 0,
+    "fire": 0.333,
+    "topples": 1,
+    "leaps": 0,
+    "bands": 0.667,
+    "chokepoints": 0.333,
+    "landmark": 0.21,
+    "signature": 0.333,
+    "richness": 0.182,
+    "age": 0.1
+   },
+   "facts": {
+    "buildings": 5,
+    "hiddenCells": 4,
+    "water": 0,
+    "burnable": 1,
+    "cut": 13,
+    "landmark": "international-commerce-centre",
+    "typology": "building.tower.residential"
+   },
+   "cutObjects": [
+    3469,
+    6523
+   ],
+   "zone": 17,
+   "name": "towers near Yau Ma Tei",
    "area": "Yau Ma Tei",
-   "lon": 114.171,
-   "lat": 22.311,
+   "lon": 114.163,
+   "lat": 22.307,
    "sample": true
   },
   {
    "x0": 192,
-   "y0": 64,
-   "cell": 1,
-   "angle": -40,
+   "y0": 232,
+   "cell": 2,
+   "angle": -13,
    "toward": [
     1,
-    -1
+    1
    ],
-   "score": 0.437,
+   "score": 0.444,
    "parts": {
-    "readability": 0.774,
-    "interactables": 0.486,
-    "character": 0.067
+    "readability": 0.838,
+    "interactables": 0.381,
+    "character": 0.085
    },
    "terms": {
-    "hidden": 0.779,
-    "terraced": 0.761,
-    "clearance": 0.781,
+    "hidden": 0.87,
+    "terraced": 0.734,
+    "clearance": 0.906,
     "water": 0,
-    "fire": 0.688,
+    "fire": 0.875,
     "topples": 0,
-    "leaps": 0.667,
-    "bands": 0.667,
-    "chokepoints": 1,
+    "leaps": 1,
+    "bands": 0,
+    "chokepoints": 0.667,
     "landmark": 0,
-    "signature": 0.064,
-    "richness": 0.08,
-    "age": 0.183
+    "signature": 0.155,
+    "richness": 0.153,
+    "age": 0
    },
    "facts": {
     "buildings": 8,
-    "hiddenCells": 4.25,
+    "hiddenCells": 2.5,
     "water": 0,
-    "burnable": 21,
-    "cut": 14,
-    "typology": "building.residential"
+    "burnable": 18,
+    "cut": 24,
+    "typology": "building.civic"
    },
    "cutObjects": [
-    845,
-    3148
+    956,
+    1186
    ],
-   "zone": 8,
-   "name": "residential blocks near Mong Kok",
-   "area": "Mong Kok",
+   "zone": 14,
+   "name": "civic blocks near Yau Ma Tei",
+   "area": "Yau Ma Tei",
    "lon": 114.175,
-   "lat": 22.324,
+   "lat": 22.308,
    "sample": true
   },
   {
-   "x0": 92,
+   "x0": 96,
    "y0": 72,
    "cell": 2,
-   "angle": -12,
+   "angle": -11,
    "toward": [
-    1,
-    -1
+    -1,
+    1
    ],
-   "score": 0.427,
+   "score": 0.435,
    "parts": {
-    "readability": 0.706,
-    "interactables": 0.517,
-    "character": 0.363
+    "readability": 0.528,
+    "interactables": 0.683,
+    "character": 0.384
    },
    "terms": {
-    "hidden": 0.531,
-    "terraced": 0.763,
-    "clearance": 0.953,
+    "hidden": 0.544,
+    "terraced": 0.202,
+    "clearance": 0.891,
     "water": 0,
     "fire": 1,
-    "topples": 0,
+    "topples": 0.5,
     "leaps": 1,
-    "bands": 0.333,
+    "bands": 0.667,
     "chokepoints": 1,
     "landmark": 0,
-    "signature": 0.681,
-    "richness": 0.342,
-    "age": 0.487
+    "signature": 0.748,
+    "richness": 0.337,
+    "age": 0.5
    },
    "facts": {
     "buildings": 13,
-    "hiddenCells": 9,
+    "hiddenCells": 8.75,
     "water": 0,
-    "burnable": 9,
-    "cut": 12,
+    "burnable": 7,
+    "cut": 28,
     "typology": "building.tonglau"
    },
    "cutObjects": [
-    1220,
-    1341,
-    1626,
-    2473,
-    3945,
-    4195,
-    4829,
-    6964
+    1899,
+    5318,
+    6062,
+    6422
    ],
    "zone": 1,
    "name": "tonglau blocks near Mong Kok",
@@ -2091,54 +1615,157 @@
   },
   {
    "x0": 172,
-   "y0": 152,
-   "cell": 1,
-   "angle": 34,
+   "y0": 96,
+   "cell": 2,
+   "angle": 0,
    "toward": [
-    1,
+    -1,
     1
    ],
-   "score": 0.412,
+   "score": 0.427,
    "parts": {
-    "readability": 0.703,
-    "interactables": 0.55,
-    "character": 0.297
+    "readability": 0.679,
+    "interactables": 0.572,
+    "character": 0.29
    },
    "terms": {
-    "hidden": 0.518,
-    "terraced": 0.76,
-    "clearance": 0.969,
+    "hidden": 0.557,
+    "terraced": 0.675,
+    "clearance": 0.902,
     "water": 0,
-    "fire": 0,
-    "topples": 1,
+    "fire": 0.813,
+    "topples": 0.5,
     "leaps": 0,
     "bands": 1,
     "chokepoints": 1,
     "landmark": 0,
-    "signature": 0.577,
-    "richness": 0.196,
+    "signature": 0.549,
+    "richness": 0.2,
     "age": 0.5
    },
    "facts": {
-    "buildings": 5,
-    "hiddenCells": 9.25,
+    "buildings": 8,
+    "hiddenCells": 8.5,
     "water": 0,
-    "burnable": 0,
-    "cut": 2,
-    "typology": "building.residential"
+    "burnable": 19,
+    "cut": 25,
+    "typology": "building.tonglau"
    },
    "cutObjects": [
-    515
+    1234,
+    5183,
+    5226,
+    5730
    ],
-   "zone": 4,
-   "name": "residential blocks near Mong Kok",
+   "zone": 8,
+   "name": "Mong Kok",
    "area": "Mong Kok",
    "lon": 114.173,
-   "lat": 22.316,
+   "lat": 22.321,
    "sample": true
   },
   {
-   "x0": 168,
+   "x0": 104,
+   "y0": 248,
+   "cell": 2,
+   "angle": 15,
+   "toward": [
+    1,
+    1
+   ],
+   "score": 0.414,
+   "parts": {
+    "readability": 0.689,
+    "interactables": 0.383,
+    "character": 0.383
+   },
+   "terms": {
+    "hidden": 0.609,
+    "terraced": 0.646,
+    "clearance": 0.883,
+    "water": 0,
+    "fire": 0,
+    "topples": 0,
+    "leaps": 1,
+    "bands": 0.667,
+    "chokepoints": 0.667,
+    "landmark": 0.086,
+    "signature": 0.849,
+    "richness": 0.171,
+    "age": 0.394
+   },
+   "facts": {
+    "buildings": 9,
+    "hiddenCells": 7.5,
+    "water": 0,
+    "burnable": 0,
+    "cut": 30,
+    "landmark": "international-commerce-centre",
+    "typology": "building.tonglau"
+   },
+   "cutObjects": [
+    1724,
+    3468,
+    3557,
+    4047
+   ],
+   "zone": 15,
+   "name": "Yau Ma Tei",
+   "area": "Yau Ma Tei",
+   "lon": 114.167,
+   "lat": 22.307,
+   "sample": true
+  },
+  {
+   "x0": 204,
+   "y0": 80,
+   "cell": 1,
+   "angle": -34,
+   "toward": [
+    1,
+    1
+   ],
+   "score": 0.406,
+   "parts": {
+    "readability": 0.92,
+    "interactables": 0.2,
+    "character": 0.047
+   },
+   "terms": {
+    "hidden": 0.974,
+    "terraced": 0.824,
+    "clearance": 0.938,
+    "water": 0,
+    "fire": 0,
+    "topples": 0,
+    "leaps": 0.333,
+    "bands": 0,
+    "chokepoints": 1,
+    "landmark": 0,
+    "signature": 0.077,
+    "richness": 0.091,
+    "age": 0.008
+   },
+   "facts": {
+    "buildings": 11,
+    "hiddenCells": 0.5,
+    "water": 0,
+    "burnable": 34,
+    "cut": 4,
+    "typology": "building.residential"
+   },
+   "cutObjects": [
+    6959
+   ],
+   "zone": 8,
+   "name": "residential blocks near Mong Kok",
+   "area": "Mong Kok",
+   "lon": 114.176,
+   "lat": 22.322,
+   "sample": true
+  },
+  {
+   "x0": 64,
    "y0": 260,
    "cell": 1,
    "angle": 0,
@@ -2146,193 +1773,92 @@
     -1,
     -1
    ],
-   "score": 0.404,
+   "score": 0.38,
    "parts": {
-    "readability": 0.561,
-    "interactables": 0.5,
-    "character": 0.362
+    "readability": 0.616,
+    "interactables": 0.433,
+    "character": 0.263
    },
    "terms": {
-    "hidden": 0.609,
-    "terraced": 0.24,
-    "clearance": 0.859,
-    "water": 0,
-    "fire": 0,
-    "topples": 0.5,
-    "leaps": 0.333,
-    "bands": 1,
-    "chokepoints": 1,
-    "landmark": 0,
-    "signature": 0.776,
-    "richness": 0.218,
-    "age": 0.5
-   },
-   "facts": {
-    "buildings": 12,
-    "hiddenCells": 7.5,
-    "water": 0,
-    "burnable": 0,
-    "cut": 9,
-    "typology": "building.tonglau"
-   },
-   "cutObjects": [
-    143,
-    917
-   ],
-   "zone": 19,
-   "name": "Yau Ma Tei",
-   "area": "Yau Ma Tei",
-   "lon": 114.173,
-   "lat": 22.306,
-   "sample": true
-  },
-  {
-   "x0": 64,
-   "y0": 284,
-   "cell": 2,
-   "angle": 0,
-   "toward": [
-    1,
-    -1
-   ],
-   "score": 0.388,
-   "parts": {
-    "readability": 0.699,
-    "interactables": 0.467,
-    "character": 0.342
-   },
-   "terms": {
-    "hidden": 0.505,
-    "terraced": 0.753,
-    "clearance": 0.984,
-    "water": 0,
-    "fire": 1,
-    "topples": 1,
-    "leaps": 0,
-    "bands": 0.333,
-    "chokepoints": 0.333,
-    "landmark": 0.288,
-    "signature": 0.41,
-    "richness": 0.228,
-    "age": 0.5
-   },
-   "facts": {
-    "buildings": 8,
-    "hiddenCells": 9.5,
-    "water": 0,
-    "burnable": 4,
-    "cut": 4,
-    "landmark": "international-commerce-centre",
-    "typology": "building.tower.residential"
-   },
-   "cutObjects": [
-    1672,
-    3887,
-    5393
-   ],
-   "zone": 17,
-   "name": "by the International Commerce Centre",
-   "lon": 114.163,
-   "lat": 22.304,
-   "sample": true
-  },
-  {
-   "x0": 128,
-   "y0": 48,
-   "cell": 1,
-   "angle": -11,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.375,
-   "parts": {
-    "readability": 0.721,
-    "interactables": 0.267,
-    "character": 0.336
-   },
-   "terms": {
-    "hidden": 0.622,
-    "terraced": 0.767,
-    "clearance": 0.844,
-    "water": 0,
-    "fire": 0,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 0.333,
-    "landmark": 0,
-    "signature": 0.864,
-    "richness": 0.308,
-    "age": 0
-   },
-   "facts": {
-    "buildings": 9,
-    "hiddenCells": 7.25,
-    "water": 0,
-    "burnable": 0,
-    "cut": 10,
-    "typology": "building.tonglau"
-   },
-   "cutObjects": [
-    3632,
-    4458,
-    6072
-   ],
-   "zone": 1,
-   "name": "tonglau blocks near Mong Kok",
-   "area": "Mong Kok",
-   "lon": 114.169,
-   "lat": 22.325,
-   "sample": true
-  },
-  {
-   "x0": 160,
-   "y0": 156,
-   "cell": 1,
-   "angle": 0,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.36,
-   "parts": {
-    "readability": 0.48,
-    "interactables": 0.483,
-    "character": 0.383
-   },
-   "terms": {
-    "hidden": 0.57,
-    "terraced": 0.746,
-    "clearance": 0,
+    "hidden": 0.635,
+    "terraced": 0.435,
+    "clearance": 0.797,
     "water": 0,
     "fire": 0,
     "topples": 1,
     "leaps": 0.333,
     "bands": 0.667,
-    "chokepoints": 0.667,
+    "chokepoints": 0.333,
+    "landmark": 0.243,
+    "signature": 0.4,
+    "richness": 0.251,
+    "age": 0.05
+   },
+   "facts": {
+    "buildings": 5,
+    "hiddenCells": 7,
+    "water": 0,
+    "burnable": 0,
+    "cut": 13,
+    "landmark": "international-commerce-centre",
+    "typology": "building.commercial"
+   },
+   "cutObjects": [
+    3469,
+    6523
+   ],
+   "zone": 17,
+   "name": "commercial blocks near Yau Ma Tei",
+   "area": "Yau Ma Tei",
+   "lon": 114.163,
+   "lat": 22.306,
+   "sample": true
+  },
+  {
+   "x0": 64,
+   "y0": 68,
+   "cell": 1,
+   "angle": 43,
+   "toward": [
+    -1,
+    1
+   ],
+   "score": 0.368,
+   "parts": {
+    "readability": 0.628,
+    "interactables": 0.667,
+    "character": 0.265
+   },
+   "terms": {
+    "hidden": 0.427,
+    "terraced": 0.645,
+    "clearance": 0.969,
+    "water": 0,
+    "fire": 1,
+    "topples": 1,
+    "leaps": 0.667,
+    "bands": 0.333,
+    "chokepoints": 1,
     "landmark": 0,
-    "signature": 0.784,
-    "richness": 0.29,
+    "signature": 0.421,
+    "richness": 0.253,
     "age": 0.5
    },
    "facts": {
-    "buildings": 11,
-    "hiddenCells": 8.25,
+    "buildings": 9,
+    "hiddenCells": 11,
     "water": 0,
-    "burnable": 0,
-    "cut": 69,
+    "burnable": 9,
+    "cut": 2,
     "typology": "building.tonglau"
    },
    "cutObjects": [
-    2063,
-    6478
+    5368
    ],
-   "zone": 10,
-   "name": "tonglau blocks near Mong Kok",
-   "area": "Mong Kok",
-   "lon": 114.172,
-   "lat": 22.316,
+   "zone": 5,
+   "name": "tonglau blocks",
+   "lon": 114.163,
+   "lat": 22.324,
    "sample": true
   },
   {
@@ -2383,53 +1909,205 @@
    "sample": true
   },
   {
-   "x0": 192,
-   "y0": 212,
+   "x0": 96,
+   "y0": 92,
    "cell": 1,
-   "angle": -14,
+   "angle": 0,
+   "toward": [
+    -1,
+    -1
+   ],
+   "score": 0.337,
+   "parts": {
+    "readability": 0.613,
+    "interactables": 0.383,
+    "character": 0.348
+   },
+   "terms": {
+    "hidden": 0.518,
+    "terraced": 0.6,
+    "clearance": 0.797,
+    "water": 0,
+    "fire": 0.333,
+    "topples": 0.5,
+    "leaps": 0.667,
+    "bands": 0.667,
+    "chokepoints": 0,
+    "landmark": 0,
+    "signature": 0.667,
+    "richness": 0.292,
+    "age": 0.5
+   },
+   "facts": {
+    "buildings": 9,
+    "hiddenCells": 9.25,
+    "water": 0,
+    "burnable": 1,
+    "cut": 13,
+    "typology": "building.tonglau"
+   },
+   "cutObjects": [
+    270,
+    1805,
+    1899,
+    4644,
+    5370,
+    6151
+   ],
+   "zone": 7,
+   "name": "tonglau blocks near Mong Kok",
+   "area": "Mong Kok",
+   "lon": 114.166,
+   "lat": 22.321,
+   "sample": true
+  },
+  {
+   "x0": 52,
+   "y0": 36,
+   "cell": 1,
+   "angle": 0,
+   "toward": [
+    -1,
+    -1
+   ],
+   "score": 0.323,
+   "parts": {
+    "readability": 0.566,
+    "interactables": 0.617,
+    "character": 0.295
+   },
+   "terms": {
+    "hidden": 0.401,
+    "terraced": 0.57,
+    "clearance": 0.859,
+    "water": 0,
+    "fire": 1,
+    "topples": 1,
+    "leaps": 1,
+    "bands": 0.333,
+    "chokepoints": 0.333,
+    "landmark": 0,
+    "signature": 0.646,
+    "richness": 0.231,
+    "age": 0.292
+   },
+   "facts": {
+    "buildings": 14,
+    "hiddenCells": 11.5,
+    "water": 0,
+    "burnable": 6,
+    "cut": 9,
+    "typology": "building.tonglau"
+   },
+   "cutObjects": [
+    2068,
+    3117,
+    4729,
+    6409
+   ],
+   "zone": 0,
+   "name": "tonglau blocks",
+   "lon": 114.161,
+   "lat": 22.326,
+   "sample": true
+  },
+  {
+   "x0": 132,
+   "y0": 204,
+   "cell": 1,
+   "angle": -11,
+   "toward": [
+    -1,
+    -1
+   ],
+   "score": 0.306,
+   "parts": {
+    "readability": 0.645,
+    "interactables": 0.25,
+    "character": 0.301
+   },
+   "terms": {
+    "hidden": 0.557,
+    "terraced": 0.651,
+    "clearance": 0.797,
+    "water": 0,
+    "fire": 0.333,
+    "topples": 0,
+    "leaps": 0.333,
+    "bands": 0,
+    "chokepoints": 1,
+    "landmark": 0,
+    "signature": 0.881,
+    "richness": 0.145,
+    "age": 0
+   },
+   "facts": {
+    "buildings": 11,
+    "hiddenCells": 8.5,
+    "water": 0,
+    "burnable": 1,
+    "cut": 13,
+    "typology": "building.tonglau"
+   },
+   "cutObjects": [
+    3510
+   ],
+   "zone": 15,
+   "name": "Yau Ma Tei",
+   "area": "Yau Ma Tei",
+   "lon": 114.169,
+   "lat": 22.311,
+   "sample": true
+  },
+  {
+   "x0": 60,
+   "y0": 104,
+   "cell": 1,
+   "angle": 0,
    "toward": [
     1,
-    1
+    -1
    ],
-   "score": 0.316,
+   "score": 0.285,
    "parts": {
-    "readability": 0.626,
-    "interactables": 0.686,
-    "character": 0.147
+    "readability": 0.489,
+    "interactables": 0.633,
+    "character": 0.265
    },
    "terms": {
     "hidden": 0.388,
-    "terraced": 0.827,
-    "clearance": 0.813,
+    "terraced": 0.594,
+    "clearance": 0.547,
     "water": 0,
-    "fire": 0.688,
+    "fire": 0,
     "topples": 1,
-    "leaps": 0.667,
+    "leaps": 1,
     "bands": 0.667,
     "chokepoints": 1,
     "landmark": 0,
-    "signature": 0.2,
-    "richness": 0.074,
-    "age": 0.457
+    "signature": 0.522,
+    "richness": 0.249,
+    "age": 0.307
    },
    "facts": {
-    "buildings": 5,
+    "buildings": 8,
     "hiddenCells": 11.75,
     "water": 0,
-    "burnable": 21,
-    "cut": 12,
-    "typology": "building.residential"
+    "burnable": 0,
+    "cut": 29,
+    "typology": "building.tonglau"
    },
    "cutObjects": [
-    1113,
-    3329,
-    6385
+    175,
+    2290,
+    2481,
+    3701,
+    6698
    ],
-   "zone": 14,
-   "name": "residential blocks near Yau Ma Tei",
-   "area": "Yau Ma Tei",
-   "lon": 114.175,
-   "lat": 22.311,
+   "zone": 7,
+   "name": "tonglau blocks",
+   "lon": 114.162,
+   "lat": 22.32,
    "sample": true
   },
   {
@@ -2488,363 +2166,533 @@
    "sample": true
   },
   {
-   "x0": 120,
-   "y0": 84,
+   "x0": 168,
+   "y0": 300,
+   "cell": 1,
+   "angle": 0,
+   "toward": [
+    1,
+    1
+   ],
+   "score": 0.223,
+   "parts": {
+    "readability": 0.442,
+    "interactables": 0.85,
+    "character": 0.357
+   },
+   "terms": {
+    "hidden": 0.18,
+    "terraced": 0.538,
+    "clearance": 0.797,
+    "water": 0,
+    "fire": 1,
+    "topples": 1,
+    "leaps": 1,
+    "bands": 1,
+    "chokepoints": 1,
+    "landmark": 0.073,
+    "signature": 0.719,
+    "richness": 0.221,
+    "age": 0.431
+   },
+   "facts": {
+    "buildings": 12,
+    "hiddenCells": 15.75,
+    "water": 0,
+    "burnable": 11,
+    "cut": 13,
+    "landmark": "the-peninsula",
+    "typology": "building.tonglau"
+   },
+   "cutObjects": [
+    193,
+    570,
+    1301,
+    2319,
+    4456,
+    5525
+   ],
+   "zone": 19,
+   "name": "tonglau blocks near Tsim Sha Tsui",
+   "area": "Tsim Sha Tsui",
+   "lon": 114.173,
+   "lat": 22.303,
+   "sample": true
+  },
+  {
+   "x0": 180,
+   "y0": 364,
+   "cell": 1,
+   "angle": 0,
+   "toward": [
+    -1,
+    -1
+   ],
+   "score": 0.198,
+   "parts": {
+    "readability": 0.247,
+    "interactables": 0.683,
+    "character": 0.46
+   },
+   "terms": {
+    "hidden": 0.271,
+    "terraced": 0.416,
+    "clearance": 0,
+    "water": 0,
+    "fire": 1,
+    "topples": 1,
+    "leaps": 0.333,
+    "bands": 0.667,
+    "chokepoints": 1,
+    "landmark": 0.292,
+    "signature": 0.761,
+    "richness": 0.276,
+    "age": 0.5
+   },
+   "facts": {
+    "buildings": 10,
+    "hiddenCells": 14,
+    "water": 0,
+    "burnable": 5,
+    "cut": 79,
+    "landmark": "the-peninsula",
+    "typology": "building.tonglau"
+   },
+   "cutObjects": [
+    53,
+    1330,
+    1338,
+    5614
+   ],
+   "zone": 23,
+   "name": "by The Peninsula",
+   "area": "Tsim Sha Tsui",
+   "lon": 114.174,
+   "lat": 22.297,
+   "sample": true
+  },
+  {
+   "x0": 92,
+   "y0": 108,
    "cell": 1,
    "angle": 0,
    "toward": [
     -1,
     1
    ],
-   "score": 0.211,
+   "score": 0.167,
    "parts": {
-    "readability": 0.571,
-    "interactables": 0.183,
-    "character": 0.346
+    "readability": 0.456,
+    "interactables": 0.55,
+    "character": 0.333
    },
    "terms": {
-    "hidden": 0.44,
-    "terraced": 0.594,
-    "clearance": 0.781,
+    "hidden": 0.245,
+    "terraced": 0.514,
+    "clearance": 0.766,
     "water": 0,
-    "fire": 0,
-    "topples": 0,
-    "leaps": 0.333,
-    "bands": 0.667,
+    "fire": 1,
+    "topples": 1,
+    "leaps": 0,
+    "bands": 1,
     "chokepoints": 0,
     "landmark": 0,
-    "signature": 0.712,
-    "richness": 0.228,
-    "age": 0.5
-   },
-   "facts": {
-    "buildings": 9,
-    "hiddenCells": 10.75,
-    "water": 0,
-    "burnable": 0,
-    "cut": 14,
-    "typology": "building.tonglau"
-   },
-   "cutObjects": [
-    124,
-    2889,
-    3731,
-    5514
-   ],
-   "zone": 7,
-   "name": "tonglau blocks near Mong Kok",
-   "area": "Mong Kok",
-   "lon": 114.168,
-   "lat": 22.322,
-   "sample": true
-  },
-  {
-   "x0": 128,
-   "y0": 264,
-   "cell": 1,
-   "angle": 14,
-   "toward": [
-    -1,
-    1
-   ],
-   "score": 0.169,
-   "parts": {
-    "readability": 0.559,
-    "interactables": 0.467,
-    "character": 0.351
-   },
-   "terms": {
-    "hidden": 0.232,
-    "terraced": 0.84,
-    "clearance": 0.813,
-    "water": 0,
-    "fire": 0,
-    "topples": 1,
-    "leaps": 0.667,
-    "bands": 0.333,
-    "chokepoints": 0.667,
-    "landmark": 0.032,
-    "signature": 0.785,
-    "richness": 0.238,
-    "age": 0.307
-   },
-   "facts": {
-    "buildings": 7,
-    "hiddenCells": 14.75,
-    "water": 0,
-    "burnable": 0,
-    "cut": 12,
-    "landmark": "international-commerce-centre",
-    "typology": "building.tonglau"
-   },
-   "cutObjects": [
-    833,
-    3192,
-    5858,
-    6335
-   ],
-   "zone": 15,
-   "name": "Yau Ma Tei",
-   "area": "Yau Ma Tei",
-   "lon": 114.169,
-   "lat": 22.306,
-   "sample": true
-  },
-  {
-   "x0": 200,
-   "y0": 24,
-   "cell": 1,
-   "angle": 12,
-   "toward": [
-    1,
-    -1
-   ],
-   "score": 0.138,
-   "parts": {
-    "readability": 0.526,
-    "interactables": 0.35,
-    "character": 0.294
-   },
-   "terms": {
-    "hidden": 0.284,
-    "terraced": 0.574,
-    "clearance": 0.906,
-    "water": 0,
-    "fire": 0.333,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0,
-    "chokepoints": 1,
-    "landmark": 0,
-    "signature": 0.867,
-    "richness": 0.135,
-    "age": 0
-   },
-   "facts": {
-    "buildings": 8,
-    "hiddenCells": 13.75,
-    "water": 0,
-    "burnable": 1,
-    "cut": 6,
-    "typology": "building.tonglau"
-   },
-   "cutObjects": [
-    1879,
-    4004,
-    5844
-   ],
-   "zone": 2,
-   "name": "tonglau blocks",
-   "lon": 114.176,
-   "lat": 22.328,
-   "sample": true
-  },
-  {
-   "x0": 188,
-   "y0": 220,
-   "cell": 1,
-   "angle": -16,
-   "toward": [
-    -1,
-    1
-   ],
-   "score": 0.084,
-   "parts": {
-    "readability": 0.574,
-    "interactables": 0.431,
-    "character": 0.024
-   },
-   "terms": {
-    "hidden": 0.258,
-    "terraced": 0.798,
-    "clearance": 0.875,
-    "water": 0,
-    "fire": 0.875,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0,
-    "chokepoints": 1,
-    "landmark": 0,
-    "signature": 0.021,
-    "richness": 0.071,
-    "age": 0
-   },
-   "facts": {
-    "buildings": 6,
-    "hiddenCells": 14.25,
-    "water": 0,
-    "burnable": 18,
-    "cut": 8,
-    "typology": "building.residential"
-   },
-   "cutObjects": [
-    4321
-   ],
-   "zone": 14,
-   "name": "residential blocks near Yau Ma Tei",
-   "area": "Yau Ma Tei",
-   "lon": 114.175,
-   "lat": 22.31,
-   "sample": true
-  },
-  {
-   "x0": 144,
-   "y0": 268,
-   "cell": 1,
-   "angle": 14,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.03,
-   "parts": {
-    "readability": 0.391,
-    "interactables": 0.567,
-    "character": 0.406
-   },
-   "terms": {
-    "hidden": 0.076,
-    "terraced": 0.501,
-    "clearance": 0.828,
-    "water": 0,
-    "fire": 0.333,
-    "topples": 1,
-    "leaps": 0.667,
-    "bands": 0.333,
-    "chokepoints": 1,
-    "landmark": 0,
-    "signature": 0.902,
+    "signature": 0.662,
     "richness": 0.239,
     "age": 0.5
    },
    "facts": {
-    "buildings": 13,
-    "hiddenCells": 17.75,
+    "buildings": 10,
+    "hiddenCells": 14.5,
     "water": 0,
-    "burnable": 1,
-    "cut": 11,
+    "burnable": 8,
+    "cut": 15,
+    "typology": "building.commercial"
+   },
+   "cutObjects": [
+    4930,
+    6473
+   ],
+   "zone": 7,
+   "name": "commercial blocks near Mong Kok",
+   "area": "Mong Kok",
+   "lon": 114.165,
+   "lat": 22.32,
+   "sample": true
+  },
+  {
+   "x0": 188,
+   "y0": 304,
+   "cell": 1,
+   "angle": 0,
+   "toward": [
+    1,
+    1
+   ],
+   "score": 0.106,
+   "parts": {
+    "readability": 0.398,
+    "interactables": 0.55,
+    "character": 0.37
+   },
+   "terms": {
+    "hidden": 0.18,
+    "terraced": 0.511,
+    "clearance": 0.656,
+    "water": 0,
+    "fire": 1,
+    "topples": 0.5,
+    "leaps": 1,
+    "bands": 0,
+    "chokepoints": 1,
+    "landmark": 0.07,
+    "signature": 0.817,
+    "richness": 0.193,
+    "age": 0.373
+   },
+   "facts": {
+    "buildings": 8,
+    "hiddenCells": 15.75,
+    "water": 0,
+    "burnable": 3,
+    "cut": 22,
+    "landmark": "the-peninsula",
     "typology": "building.tonglau"
    },
    "cutObjects": [
-    85,
-    511,
-    5049,
-    6784
+    137,
+    286,
+    442,
+    3809,
+    3819,
+    4034,
+    4350,
+    4802,
+    4987,
+    6683
+   ],
+   "zone": 20,
+   "name": "tonglau blocks near Tsim Sha Tsui",
+   "area": "Tsim Sha Tsui",
+   "lon": 114.175,
+   "lat": 22.302,
+   "sample": true
+  },
+  {
+   "x0": 196,
+   "y0": 332,
+   "cell": 1,
+   "angle": -13,
+   "toward": [
+    -1,
+    1
+   ],
+   "score": 0.07,
+   "parts": {
+    "readability": 0.279,
+    "interactables": 0.433,
+    "character": 0.418
+   },
+   "terms": {
+    "hidden": 0.219,
+    "terraced": 0.602,
+    "clearance": 0,
+    "water": 0,
+    "fire": 0,
+    "topples": 0,
+    "leaps": 1,
+    "bands": 0.667,
+    "chokepoints": 1,
+    "landmark": 0.154,
+    "signature": 0.883,
+    "richness": 0.187,
+    "age": 0.402
+   },
+   "facts": {
+    "buildings": 10,
+    "hiddenCells": 15,
+    "water": 0,
+    "burnable": 0,
+    "cut": 64,
+    "landmark": "the-peninsula",
+    "typology": "building.tonglau"
+   },
+   "cutObjects": [
+    724,
+    769,
+    1021,
+    1978,
+    2043,
+    2499,
+    2897,
+    3587,
+    3860,
+    4110,
+    4394,
+    4670,
+    5741,
+    6280,
+    6546,
+    6665,
+    6924
+   ],
+   "zone": 20,
+   "name": "tonglau blocks near Tsim Sha Tsui",
+   "area": "Tsim Sha Tsui",
+   "lon": 114.175,
+   "lat": 22.3,
+   "sample": true
+  },
+  {
+   "x0": 156,
+   "y0": 120,
+   "cell": 1,
+   "angle": -12,
+   "toward": [
+    1,
+    1
+   ],
+   "score": 0.024,
+   "parts": {
+    "readability": 0.369,
+    "interactables": 0.55,
+    "character": 0.391
+   },
+   "terms": {
+    "hidden": 0.089,
+    "terraced": 0.564,
+    "clearance": 0.641,
+    "water": 0,
+    "fire": 0,
+    "topples": 0.5,
+    "leaps": 0.667,
+    "bands": 1,
+    "chokepoints": 1,
+    "landmark": 0,
+    "signature": 0.844,
+    "richness": 0.252,
+    "age": 0.5
+   },
+   "facts": {
+    "buildings": 12,
+    "hiddenCells": 17.5,
+    "water": 0,
+    "burnable": 0,
+    "cut": 23,
+    "typology": "building.tonglau"
+   },
+   "cutObjects": [
+    526,
+    1050,
+    2165,
+    3979
+   ],
+   "zone": 4,
+   "name": "Mong Kok",
+   "area": "Mong Kok",
+   "lon": 114.171,
+   "lat": 22.319,
+   "sample": true
+  },
+  {
+   "x0": 168,
+   "y0": 284,
+   "cell": 1,
+   "angle": 0,
+   "toward": [
+    1,
+    1
+   ],
+   "score": -0.049,
+   "parts": {
+    "readability": 0.306,
+    "interactables": 0.75,
+    "character": 0.368
+   },
+   "terms": {
+    "hidden": 0,
+    "terraced": 0.591,
+    "clearance": 0.516,
+    "water": 0,
+    "fire": 0.333,
+    "topples": 1,
+    "leaps": 1,
+    "bands": 1,
+    "chokepoints": 1,
+    "landmark": 0.009,
+    "signature": 0.877,
+    "richness": 0.2,
+    "age": 0.35
+   },
+   "facts": {
+    "buildings": 12,
+    "hiddenCells": 19.75,
+    "water": 0,
+    "burnable": 1,
+    "cut": 31,
+    "landmark": "the-peninsula",
+    "typology": "building.composite"
+   },
+   "cutObjects": [
+    713,
+    764,
+    1210,
+    5975,
+    6336
    ],
    "zone": 19,
-   "name": "Yau Ma Tei",
+   "name": "composite blocks near Yau Ma Tei",
    "area": "Yau Ma Tei",
-   "lon": 114.17,
+   "lon": 114.173,
+   "lat": 22.304,
+   "sample": true
+  },
+  {
+   "x0": 204,
+   "y0": 272,
+   "cell": 1,
+   "angle": -11,
+   "toward": [
+    1,
+    -1
+   ],
+   "score": -0.134,
+   "parts": {
+    "readability": 0.452,
+    "interactables": 0.309,
+    "character": 0.009
+   },
+   "terms": {
+    "hidden": 0.102,
+    "terraced": 0.703,
+    "clearance": 0.781,
+    "water": 0,
+    "fire": 0.063,
+    "topples": 0,
+    "leaps": 1,
+    "bands": 0,
+    "chokepoints": 1,
+    "landmark": 0,
+    "signature": 0,
+    "richness": 0.037,
+    "age": 0
+   },
+   "facts": {
+    "buildings": 6,
+    "hiddenCells": 17.25,
+    "water": 0,
+    "burnable": 31,
+    "cut": 14,
+    "typology": "building.residential"
+   },
+   "cutObjects": [
+    648,
+    1380,
+    5292
+   ],
+   "zone": 14,
+   "name": "residential blocks near Yau Ma Tei",
+   "area": "Yau Ma Tei",
+   "lon": 114.176,
    "lat": 22.305,
    "sample": true
   },
   {
-   "x0": 80,
-   "y0": 152,
+   "x0": 88,
+   "y0": 168,
    "cell": 2,
    "angle": -12,
    "toward": [
     1,
     1
    ],
-   "score": -0.067,
+   "score": -0.296,
    "parts": {
-    "readability": 0.397,
-    "interactables": 0.65,
-    "character": 0.318
+    "readability": 0.435,
+    "interactables": 0.633,
+    "character": 0.263
    },
    "terms": {
     "hidden": 0,
-    "terraced": 0.667,
-    "clearance": 0.789,
+    "terraced": 0.658,
+    "clearance": 0.949,
     "water": 0,
-    "fire": 0.333,
+    "fire": 0,
     "topples": 1,
-    "leaps": 0.333,
-    "bands": 1,
+    "leaps": 1,
+    "bands": 0.667,
     "chokepoints": 1,
     "landmark": 0,
-    "signature": 0.548,
-    "richness": 0.313,
-    "age": 0.5
+    "signature": 0.699,
+    "richness": 0.195,
+    "age": 0.029
    },
    "facts": {
-    "buildings": 7,
-    "hiddenCells": 19.75,
+    "buildings": 13,
+    "hiddenCells": 23.5,
     "water": 0,
-    "burnable": 1,
-    "cut": 54,
+    "burnable": 0,
+    "cut": 13,
     "typology": "building.tower.residential"
    },
    "cutObjects": [
-    1637,
-    3647,
-    3685,
-    5979,
-    6807
+    3162,
+    5401
    ],
-   "zone": 9,
+   "zone": 13,
    "name": "towers near Mong Kok",
    "area": "Mong Kok",
-   "lon": 114.164,
-   "lat": 22.316,
+   "lon": 114.165,
+   "lat": 22.314,
    "sample": true
   },
   {
-   "x0": 176,
-   "y0": 376,
+   "x0": 132,
+   "y0": 368,
    "cell": 1,
-   "angle": 0,
+   "angle": -10,
    "toward": [
-    -1,
-    -1
+    1,
+    1
    ],
-   "score": -0.243,
+   "score": -0.484,
    "parts": {
-    "readability": 0.117,
-    "interactables": 0.483,
-    "character": 0.435
+    "readability": 0.3,
+    "interactables": 0.433,
+    "character": 0.357
    },
    "terms": {
     "hidden": 0,
-    "terraced": 0.391,
-    "clearance": 0,
+    "terraced": 0.53,
+    "clearance": 0.563,
     "water": 0,
     "fire": 0,
     "topples": 1,
     "leaps": 0,
     "bands": 0.667,
-    "chokepoints": 1,
-    "landmark": 0.329,
-    "signature": 0.676,
-    "richness": 0.234,
-    "age": 0.5
+    "chokepoints": 0.667,
+    "landmark": 0.279,
+    "signature": 0.574,
+    "richness": 0.211,
+    "age": 0.325
    },
    "facts": {
-    "buildings": 6,
-    "hiddenCells": 20.75,
+    "buildings": 12,
+    "hiddenCells": 25,
     "water": 0,
     "burnable": 0,
-    "cut": 79,
+    "cut": 28,
     "landmark": "the-peninsula",
-    "typology": "building.tonglau"
+    "typology": "building.commercial"
    },
    "cutObjects": [
-    464,
-    759,
-    1429,
-    2710,
-    3023,
-    3316,
-    5732,
-    5792,
-    6192,
-    6914
+    1506,
+    6865
    ],
    "zone": 23,
-   "name": "by The Peninsula",
+   "name": "Tsim Sha Tsui",
    "area": "Tsim Sha Tsui",
-   "lon": 114.173,
+   "lon": 114.169,
    "lat": 22.296,
    "sample": true
   }

@@ -9,8 +9,8 @@ zones, and elects the best boards of each zone into a large pool of sites.
 
 Status: phase 1, the survey tool, is built (D-174): `node tools/survey-sites.mjs`
 writes a pool per city (see [Running it](#running-it) and
-[First results](#first-results)). Simulation, rooftop maps and the game drawing
-from the pool come after (see [Build order](#build-order)).
+[First results](#first-results)). Simulation and the game drawing from the
+pool come after (see [Build order](#build-order)).
 
 ## What a good board is
 
@@ -101,7 +101,7 @@ shoulders and head (0.1 to 1.6 steps up), each marched toward the camera over
 the raster's walls, rising as the fight's view does (three steps a world cell
 across each way). A house before a cell that hides a unit's feet hides a
 quarter or a half of it; a tower that hides all of the unit, the whole. The
-board's share is the sum over its cells (on a rooftop, its roofs) over 64.
+board's share is the sum over its cells over 64.
 Buildings outside the board don't count: the fight cuts them to the ground
 (D-168). Measured against the fight's own geometry (every ray over the objects'
 real footprints and heights) on the 432 boards of the pool before: within 0.45 cells
@@ -169,49 +169,14 @@ comes out as one zone or as mostly single tiles), zones are a plain grid of
   Building"), else a hand-kept list of neighbourhood centres per city (the old
   hand-picked sites seed it), else the zone's typology ("brownstone blocks").
 
-## Rooftop maps and chasms
+## Rooftop maps (removed)
 
-Where a board splits into towers and the street, the survey also tries it as a
-rooftop map (D-180): the roofs above a floor height are the playable cells, and
-every cell below is a **chasm**.
-
-**The rules** (`packages/tactics/src/combat.ts`). A rooftop arena
-(`rooftop(arena, floor)`) keeps the structures whose roofs are all at the floor
-or above; the rest are gone, and every cell is flagged `A_CHASM` (no water, nothing
-to burn). A chasm is a cell flagged so where no structure stands:
-
-- walkers can't enter it; flyers cross it;
-- one pushed into it, lifted into it by the crane, or standing on a tower
-  brought down falls in and is lost, as drowning is (a `fall`, then `down`);
-- every walker leaps a gap one cell wide between roofs within 6 m of each
-  other (on the ground only the wrecker, the pumper and the crawler do), else
-  the crane and the brute would be stuck on their towers;
-- an invader due to arrive on a roof that has fallen doesn't come;
-- puzzles place the squad and invaders on the roofs.
-
-**The floor** (`rooftopFloor`): the towers stand 15 m or more above the street,
-three or more of them, their roofs 30 to 70 % of the board; of the floors that
-do, the one with the widest gap below it. The survey looks for it on every
-position, scores the rooftop arena beside the flat one and keeps the better.
-On a rooftop the roofs are the open ground for the gates (three to fourteen
-buildings, roofs joined by leaps as one region), only the roofs count as
-hidden, and the water term is 1 (the chasm is everywhere to push into); the
-fine pass finds the floor again on the real roofs. A rooftop site carries its
-`floor` (steps) into the pool, `boards.json` and the game; it is named
-"rooftops by" its landmark, "of" or "near" its place, or "tower rooftops".
-Its fight is tried and simulated as its own (`play.json` keys it with `^floor`).
-
-**Drawn and picked** (D-183). A rooftop board is a plane at its floor: the
-glass's grid, marks, arrows and labels sit on each cell's `planeAt` (where one
-stands, but a chasm at the floor), the camera frames the board there, and the
-gallery's board outline does the same. Units stand where they stand; one that
-falls in drops to the street below the plane. The pointer's pick sees only the
-ground, through buildings, so a cell is found up the view ray from it: the first
-cell whose drawn top it meets from the camera's side (a roof, the floor over a
-chasm, else the ground). On the Chrysler rooftop board every cell's middle
-picks itself or the taller roof in front of it (53 and 11 of 64; before, every
-chasm cell and every roof picked another); on a flat board 58 of 64 pick
-themselves where 52 did.
+Boards played on towers' roofs over a chasm (D-180), drawn as a plane at their
+floor (D-183) with the street veiled below it (D-198), were removed (D-230):
+every board is played on the ground, and the survey scores each position only
+as it stands. The pick up the view ray stays (D-183): the pointer's pick sees
+only the ground, through buildings, so a cell is found as the first whose drawn
+top the ray from it meets on the camera's side (a roof, else the ground).
 
 ## Turned boards
 
@@ -226,7 +191,7 @@ turned to match (D-205), so the survey scores each board that way too:
   game turns each board as it was scored.
 - **The board** cut turned about its middle (`BoardSpec.angle`): the coarse
   pass reads the raster under its turned cells, the fine pass cuts the real
-  board turned. Rooftop floors are found on the turned board.
+  board turned.
 - **Each side** is a diagonal of the board's frame (`toward`), its camera's ray
   that diagonal turned in the world: `cameraRay` of the view turned by −angle.
   The hidden cells and the clearest side, the cut in front, the landmark
@@ -489,7 +454,6 @@ and the pairs held out ordered as rated went from 92 % to 98 %.
 4. **Simulation:** the bots and interaction measures, reranking the boards.
    *(done, D-181)*
 5. **Rooftop maps:** chasm cells in the rules, the rooftop variant in the survey.
-   *(done, D-180; the game builds a rooftop board's arena with `rooftop` in
-   its fight making)*
+   *(done, D-180; removed, D-230: every board is played on the ground)*
 6. **The game draws from the pool**, with the runs and loadouts. *(done,
    D-178: the pipeline above, and the draw)*

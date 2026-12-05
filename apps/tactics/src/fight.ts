@@ -38,7 +38,6 @@ import {
   unitPoses,
   resolveInvaders,
   arrowStyle,
-  planeAt,
   standAt,
   strike,
   strikeCell,
@@ -453,23 +452,14 @@ export class Fight {
       .add(this.veil)
       .then(() => this.veilAround())
       .catch(() => {});
-    // a rooftop board (D-180): what lies below its roofs dimmed too, over the board, so the roofs stand out of the towers
-    const floor = this.c.arena.floor;
-    this.under = floor === undefined ? null : veilLayer({ id: "fight-under", label: "Under the roofs", ramp: "asphalt", shade: 1, levels: [VEIL], below: floor - 0.5 });
-    if (this.under)
-      void this.view.layers
-        .add(this.under)
-        .then(() => this.veilUnder())
-        .catch(() => {});
   }
 
   /** The board baked from above for the map (D-155), again when what stands on it changes; the latest asked wins. */
   private artToken = 0;
   /** The rotation the board was framed in: turning the view frames it again (D-197). */
   private framedRotation = -1;
-  /** The city around the board dimmed (D-197); under a rooftop board, the street and the towers' faces too (D-198). */
+  /** The city around the board dimmed (D-197). */
   private readonly veil: VeilLayer;
-  private readonly under: VeilLayer | null;
   private refreshArt(): void {
     const token = ++this.artToken;
     const a = this.c.arena;
@@ -649,7 +639,7 @@ export class Fight {
     // what stands between each cell and the camera: from its middle and corners, at a unit's feet and head
     const rays: { centre: Set<number>; all: Set<number> }[] = [];
     for (let k = 0; k < a.w * a.h; k++) {
-      const h = planeAt(c, k) + 0.1;
+      const h = standAt(c, k) + 0.1;
       const centre = new Set<number>();
       const all = new Set<number>();
       for (const [di, dj] of [[0.5, 0.5], [0.05, 0.05], [0.95, 0.05], [0.95, 0.95], [0.05, 0.95]] as const)
@@ -721,8 +711,7 @@ export class Fight {
     const { camera, query, canvas } = this.view;
     const a = this.c.arena;
     const middle = toWorld(this.board, { x: a.w / 2, y: a.h / 2 });
-    // a rooftop board's plane is its floor (D-180), not the street
-    const at = (x: number, y: number) => Math.max(a.floor ?? -Infinity, query.heightAt(x, y) ?? 0);
+    const at = (x: number, y: number) => query.heightAt(x, y) ?? 0;
     camera.setFocus(middle.x, middle.y, at(middle.x, middle.y));
     this.framedRotation = camera.rotation;
     const free = this.freeSpace(canvas.clientWidth, canvas.clientHeight);
@@ -734,7 +723,7 @@ export class Fight {
         const k = this.c.pos[u]!;
         if (this.c.hp[u]! <= 0) return [];
         const p = toWorld(this.board, { x: (k % a.w) + 0.5, y: Math.floor(k / a.w) + 0.5 });
-        return [camera.project(p.x, p.y, planeAt(this.c, k) + 2)];
+        return [camera.project(p.x, p.y, standAt(this.c, k) + 2)];
       });
       const xs = [...ends, ...heads].map((p) => p.x);
       const ys = [...ends, ...heads].map((p) => p.y);
@@ -785,12 +774,6 @@ export class Fight {
       }
     }
     return { left: left + 8, right: right - 8, top: top + 8, bottom: bottom - 8 };
-  }
-
-  /** Under a rooftop board's roofs: the cleared area round the board, nothing outside where the veil around it lies (D-198). */
-  private veilUnder(): void {
-    const [x0, y0, w, h, near] = this.aroundBoard();
-    this.under!.set({ x0, y0, w, h }, near.map((n) => (n ? 255 : 0)));
   }
 
   /**
@@ -857,7 +840,7 @@ export class Fight {
         model: entityModel(kind, this.ramps, { renderScale: this.view.world.renderScale, frame, seed: k, scale: this.board.cell }),
         x: p.x,
         y: p.y,
-        h: h ?? planeAt(this.c, k),
+        h: h ?? standAt(this.c, k),
         wait: false,
         visible: frame === 0,
         headings: 1,
@@ -882,7 +865,7 @@ export class Fight {
       l.el.innerHTML = text;
       Object.assign(l, { text, cls, w: l.el.offsetWidth, hgt: l.el.offsetHeight, minor: cls === "building" || cls === "building empty" });
     }
-    Object.assign(l, { x: p.x, y: p.y, h: h ?? planeAt(this.c, k), dy });
+    Object.assign(l, { x: p.x, y: p.y, h: h ?? standAt(this.c, k), dy });
     if (!id) Object.assign(l, { born: this.now, until: this.now + 1100 });
   }
 
@@ -1611,7 +1594,7 @@ export class Fight {
                 <dl>
                   <dt>Weapons</dt><dd><b>■</b> damage · <b>↦ 1</b> melee · <b>↦ line</b> straight shot · <b>↦ 2–4</b> lob over buildings · <b>lift ⤴ 2</b> hoist a neighbour · <b>push</b> shoves the target one cell on (bump = +1 damage to both) · <b>push round</b> (lobs) shoves the 4 cells round where it lands outward, not the cell hit</dd>
                   <dt>Heights</dt><dd>Roof borders show height: <b>≤6 m</b> low · <b>≤15 m</b> rigs climb · <b>≤40 m</b> mid-rise · <b>40+</b> towers. Attacking from <b>${HIGH_GROUND_M} m+</b> above deals <b>+1</b> damage.</dd>
-                  <dt>Hazards</dt><dd><b>Red stripes</b> mark invader strikes · <b>Water</b> drowns walkers · <b>Chasms</b> (dark rooftop gaps) drop walkers · <b>Fire</b> burns units &amp; spreads on grass/trees · <b>Tall towers</b> topple when destroyed, crushing cells in line.</dd>
+                  <dt>Hazards</dt><dd><b>Red stripes</b> mark invader strikes · <b>Water</b> drowns walkers · <b>Fire</b> burns units &amp; spreads on grass/trees · <b>Tall towers</b> topple when destroyed, crushing cells in line.</dd>
                   <dt>Evacuate</dt><dd>Empties an adjacent building <b>after invaders strike</b> at round's end — safe from casualties in later rounds.</dd>
                   <dt>Arrivals</dt><dd><b>▼</b> beacons land at round's end. Anyone standing on one blocks it (and takes 1 damage): a rig, or an invader you hoist there.</dd>
                   <dt>Bosses</dt><dd><b>♛</b> A city's finale is led by its boss: hard to bring down, too heavy to hoist, and neither drowned nor hurt by a fall. Push it off its target, or block it.</dd>
@@ -1814,12 +1797,10 @@ export class Fight {
       const m = Math.round(riseAt(c, k));
       if (c.structHp[sid]! <= 0) lines.push("<b>rubble</b>");
       else {
-        const tall = Math.round((standAt(c, k) - a.height[k]!) * a.metersPerStep);
-        const rel = a.floor !== undefined ? ` (${m ? `+${m} m above floor` : "at roof floor"})` : "";
-        lines.push(`<b>${st.name.replace(/^building\./, "").replace(/\./g, " ")}</b> · ${a.floor !== undefined ? tall : m} m tall${rel}`);
+        lines.push(`<b>${st.name.replace(/^building\./, "").replace(/\./g, " ")}</b> · ${m} m tall`);
         const pop = c.evacuated[sid] ? "empty" : `${st.people} people${c.evacuating[sid] ? " · evacuating (empty next round)" : ""}`;
         lines.push(`${pop} · ${c.structHp[sid]} hp${st.topple ? ` · topples ${st.topple} cells` : ""}${st.flammable ? " · burns" : ""}`);
-        if (a.floor === undefined) lines.push(m <= 15 ? "rigs can climb onto it" : "too tall for the rigs to climb; crawlers can");
+        lines.push(m <= 15 ? "rigs can climb onto it" : "too tall for the rigs to climb; crawlers can");
       }
     } else if (a.flags[k]! & A_WATER) lines.push("<b>water</b>: a unit pushed in drowns (not flyers)");
     if (isBurning(c, k)) lines.push(`<b>burning</b>: hurts who stands here; spreads to the trees and grass beside it at the round's end${c.fire[k] === 2 ? ", then burns out" : ""}`);
@@ -1855,7 +1836,7 @@ export class Fight {
     const r = this.map.el.getBoundingClientRect();
     const m = { left: r.left - box.left, right: r.right - box.left, top: r.top - box.top, bottom: r.bottom - box.top };
     const p = this.centre(this.tipAt);
-    const q = this.view.camera.project(p.x, p.y, planeAt(this.c, this.tipAt));
+    const q = this.view.camera.project(p.x, p.y, standAt(this.c, this.tipAt));
     let [x, y] = [q.x + 26, q.y - 10];
     if (this.map.isBig) [x, y] = [m.right + 10 + tw <= W - 8 ? m.right + 10 : m.left - 10 - tw, m.top];
     else {
@@ -2031,8 +2012,7 @@ export class Fight {
    * The cell a click or hover means; for a building's face in the strike
    * phase, the cell of it a strike lands on. The board's cell under a picked point (the ground's, and its height): up
    * the view ray from it, the first cell whose drawn top it meets, from the
-   * camera's side: a roof, a rooftop board's floor over its chasm (D-180),
-   * else the ground. The pick sees only the ground, through buildings. As
+   * camera's side: a roof, else the ground. The pick sees only the ground, through buildings. As
    * drawn: a building the cutaway cuts is glass, met only at its roof, what's
    * behind it seen through; of what's seen there, a cell the move or strike in
    * hand can take is picked first, then a unit, then a unit's silhouette behind.
@@ -2047,7 +2027,7 @@ export class Fight {
       const hidden = this.cutting ? side.hidden : side.hiddenRest;
       const silhouette = (q: number) => c.occ[q]! >= 0 && !!hidden[q];
       let top = h;
-      for (let q = 0; q < c.arena.w * c.arena.h; q++) top = Math.max(top, planeAt(c, q));
+      for (let q = 0; q < c.arena.w * c.arena.h; q++) top = Math.max(top, standAt(c, q));
       const rise = rayRise(this.view);
       // the cells drawn under the pointer, nearest first: what the ray meets, through glass what's behind it, the ground last
       const seen: number[] = [];
@@ -2064,11 +2044,11 @@ export class Fight {
       };
       for (let t = (top - h) / rise; t > 0; t -= 0.05) {
         const q = boardCellAt(this.board, x + t * tx, y + t * ty);
-        if (q < 0 || h + rise * t > planeAt(c, q)) continue;
+        if (q < 0 || h + rise * t > standAt(c, q)) continue;
         const sid = structureAt(c, q);
         const isGlass = !!glass && sid >= 0 && glass.has(c.arena.structures[sid]!.object);
         // glass is met at its roof only
-        if (isGlass && boardCellAt(this.board, x + ((planeAt(c, q) - h) / rise) * tx, y + ((planeAt(c, q) - h) / rise) * ty) !== q) continue;
+        if (isGlass && boardCellAt(this.board, x + ((standAt(c, q) - h) / rise) * tx, y + ((standAt(c, q) - h) / rise) * ty) !== q) continue;
         meet(q, isGlass);
       }
       if (k >= 0) meet(k, false);
@@ -2076,7 +2056,7 @@ export class Fight {
       const usable = (q: number) =>
         this.selected >= 0 && (this.phase === "move" ? movesOf(c, this.selected).includes(q) : this.phase === "strike" && this.targets(this.selected).has(q));
       k = [...seen, ...behind].find(usable) ?? seen.find((q) => c.occ[q]! >= 0 && c.occ[q] !== this.selected) ?? behind[0] ?? seen[0] ?? k;
-      // on raised roofs, clicking inside a drawn usable cell's top quad should never slip off its edge onto the street/chasm below
+      // on raised roofs, clicking inside a drawn usable cell's top quad should never slip off its edge onto the street below
       if (this.selected >= 0 && !usable(k)) {
         const pt = this.view.camera.project(x, y, h);
         const candidates = this.phase === "move" ? movesOf(c, this.selected) : [...this.targets(this.selected).keys()];
@@ -2085,7 +2065,7 @@ export class Fight {
           return p.x * tx + p.y * ty;
         };
         for (const q of candidates.sort((p, r) => depth(r) - depth(p))) {
-          const z = planeAt(c, q) + 0.08;
+          const z = standAt(c, q) + 0.08;
           const quad = [
             [0, 0],
             [1, 0],
@@ -2514,7 +2494,6 @@ export class Fight {
     this.fx.clear();
     this.view.cutaway.clear();
     this.view.layers.remove(this.veil.id);
-    if (this.under) this.view.layers.remove(this.under.id);
     for (const l of this.labels.values()) l.el.remove();
     this.labels.clear();
     this.hud.remove();

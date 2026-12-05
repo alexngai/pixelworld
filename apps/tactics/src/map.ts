@@ -1,5 +1,5 @@
 import type { FireLine } from "./glass";
-import { A_CHASM, A_WATER, DIRS, FIGHTERS, FIRE_ASH, arriving, isBurning, INVADERS, riseAt, SQUAD, teamOf, type Arrow, type Combat, type Mark } from "@pixelworlds/tactics";
+import { A_WATER, DIRS, FIGHTERS, FIRE_ASH, arriving, isBurning, INVADERS, riseAt, SQUAD, teamOf, type Arrow, type Combat, type Mark } from "@pixelworlds/tactics";
 
 /**
  * The board from above (D-154, D-155): the city baked straight down
@@ -225,14 +225,6 @@ export class TacticalMap {
       else g.fillStyle = a.flags[k]! & A_WATER ? "#2d5b8a" : "#2c2b36";
       g.fill();
     }
-    // a rooftop board (D-180): the street between the roofs is the chasm, dark, so the roofs read as the floor
-    if (a.floor !== undefined)
-      for (let k = 0; k < a.w * a.h; k++) {
-        if (!(a.flags[k]! & A_CHASM) || (a.struct[k]! >= 0 && c.structHp[a.struct[k]!]! > 0)) continue;
-        rect(k);
-        g.fillStyle = "rgba(8,7,14,0.62)";
-        g.fill();
-      }
     // the grid, and each building's outline
     g.strokeStyle = this.art ? "rgba(255,255,255,0.16)" : "rgba(232,220,188,0.1)";
     g.lineWidth = 1;

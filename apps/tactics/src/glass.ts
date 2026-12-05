@@ -1,6 +1,6 @@
 import type { WorldQuery, WorldView } from "@pixelworlds/engine";
 import { toWorld, type Board } from "@pixelworlds/engine/boards";
-import { A_CHASM, planeAt, riseAt, standAt, structureAt, type Arena, type Arrow, type Combat, type Mark } from "@pixelworlds/tactics";
+import { riseAt, standAt, structureAt, type Arena, type Arrow, type Combat, type Mark } from "@pixelworlds/tactics";
 import { band } from "./map";
 import { PixelLayer, rgba } from "./pixels";
 
@@ -297,9 +297,9 @@ export class BoardGlass {
     const arc = (ka: number, kb: number, high: boolean, low = false) => {
       const pa = centre(ka);
       const pb = centre(kb);
-      const ha = planeAt(c, ka) + 1;
+      const ha = standAt(c, ka) + 1;
       // the arc comes down on the cell's own plane, where its marker is (D-192)
-      const hb = planeAt(c, kb) + 0.1;
+      const hb = standAt(c, kb) + 0.1;
       const len = Math.hypot(pb.x - pa.x, pb.y - pa.y);
       const up = high ? (low ? Math.max(0.8, len * 0.3) : Math.max(1.5, len * 0.8)) + Math.abs(hb - ha) * 0.3 : 0.5 + Math.abs(hb - ha) * 0.3;
       return (f: number) => {
@@ -357,18 +357,13 @@ export class BoardGlass {
         g.lineTo(...plane(r[n + 2]!, r[n + 3]!, h));
       }
     };
-    // the ground under every cell: a rooftop board's floor (D-180), else the ground
-    const base = (k: number) => a.floor ?? a.height[k]!;
+    // the ground under every cell
+    const base = (k: number) => a.height[k]!;
     // the grid, whole on the ground (D-228): light, dashed through a building (a little brighter over the veiled city, D-197),
-    // fainter under one; a rooftop board's chasm (D-180), the street between its roofs, filled dark at the roofs' floor, so it
-    // reads as a drop and not as more floor
+    // fainter under one
     g.lineWidth = 1;
     for (let k = 0; k < a.w * a.h; k++) {
       path(quad(k, base(k) + lift));
-      if (a.floor !== undefined && a.flags[k]! & A_CHASM && structureAt(c, k) < 0) {
-        g.fillStyle = "rgba(8,6,18,0.62)";
-        g.fill();
-      }
       const under = structureAt(c, k) >= 0 && standAt(c, k) - base(k) > 1;
       g.setLineDash(under ? [2, 3] : s.hidden[k] ? [3, 3] : []);
       g.strokeStyle = under ? "rgba(255,255,255,0.13)" : s.hidden[k] ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.2)";
@@ -475,7 +470,7 @@ export class BoardGlass {
       const k = m.j * a.w + m.i;
       const rgb = COLOUR[m.kind];
       const fill = FILL[m.kind];
-      const h = planeAt(c, k) + lift;
+      const h = standAt(c, k) + lift;
       const pts = quad(k, h, 0.04);
       // on a roof, just what of the roof the cell holds (D-228), outlined round it; and its place on the ground's grid glows
       // too, fainter and dashed (seen through the building), so where it is on the board reads at a glance
@@ -535,7 +530,7 @@ export class BoardGlass {
     g.restore();
     // where invaders land at the round's end: rings closing in on the cell, and marks falling to it from the sky
     for (const k of s.arrivals) {
-      const h = planeAt(c, k) + lift;
+      const h = standAt(c, k) + lift;
       g.save();
       g.lineWidth = 2;
       g.shadowColor = "rgba(255,170,60,0.9)";
@@ -594,7 +589,7 @@ export class BoardGlass {
       // a blow (D-194): a thick arrow lying on the striker's own plane, from its cell across the edge into the cell it hits, nudging
       // forward and back
       if (style === "flat") {
-        const h = planeAt(c, ka) + lift;
+        const h = standAt(c, ka) + lift;
         const [ai, aj, bi, bj] = [ka % a.w, Math.floor(ka / a.w), kb % a.w, Math.floor(kb / a.w)];
         const [ux, uy] = [Math.sign(bi - ai), Math.sign(bj - aj)];
         const nudge = 0.05 * Math.sin(now / 180);
@@ -613,10 +608,10 @@ export class BoardGlass {
         px.fill(shape(0), colour);
         continue;
       }
-      const at = style === "arc" || style === "shot" ? arc(ka, kb, true, style === "shot") : toward(ka, kb, 0, 1, planeAt(c, ka) + 0.4, planeAt(c, kb) + 0.4);
+      const at = style === "arc" || style === "shot" ? arc(ka, kb, true, style === "shot") : toward(ka, kb, 0, 1, standAt(c, ka) + 0.4, standAt(c, kb) + 0.4);
       // where an arc comes down: the cell marked (sparsely dithered, a one-pixel edge blinking), so which one it is reads at once
       if (style === "arc" || style === "shot") {
-        const q = quad(kb, planeAt(c, kb) + lift, 0.14).map(lo);
+        const q = quad(kb, standAt(c, kb) + lift, 0.14).map(lo);
         px.fill(q, colour, 4);
         const blink = Math.floor(now / 380) % 2 ? colour : WHITE;
         for (const [x, y] of PixelLayer.path([...q, q[0]!])) px.set(x, y, blink);
@@ -671,7 +666,7 @@ export class BoardGlass {
     }
     // units the strike looked at would move (D-191): a ghost of each sliding along its arrow, easing in, again and again
     for (const sl of s.slides ?? []) {
-      const at = toward(sl.from, sl.to, 0, 1, planeAt(c, sl.from) + 0.4, planeAt(c, sl.to) + 0.4);
+      const at = toward(sl.from, sl.to, 0, 1, standAt(c, sl.from) + 0.4, standAt(c, sl.to) + 0.4);
       const t = (now / 1100) % 1;
       if (t > 0.85) continue;
       const [x, y] = lo(at(1 - (1 - Math.min(1, t / 0.7)) ** 3));
@@ -700,7 +695,7 @@ export class BoardGlass {
       const [fi, fj, ti, tj] = [ln.from % a.w, Math.floor(ln.from / a.w), ln.to % a.w, Math.floor(ln.to / a.w)];
       const len = Math.max(Math.abs(ti - fi), Math.abs(tj - fj)) || 1;
       const stop = ln.ends === "wall" ? 1 - 0.5 / len : ln.ends === "edge" ? 1 + 0.5 / len : 1;
-      const at = (f: number) => lo(plane(fi + 0.5 + (ti - fi) * f, fj + 0.5 + (tj - fj) * f, ln.ends === "unit" ? ha + (planeAt(c, ln.to) + 0.6 - ha) * f : ha));
+      const at = (f: number) => lo(plane(fi + 0.5 + (ti - fi) * f, fj + 0.5 + (tj - fj) * f, ln.ends === "unit" ? ha + (standAt(c, ln.to) + 0.6 - ha) * f : ha));
       const colour = ln.ends === "unit" ? pixelColour("242,193,78") : ln.ends === "wall" ? WHITE : rgba(190, 190, 205);
       // dashes as thick as a shot's dots (D-194); off the board, sparser
       const pts = PixelLayer.path([at(0.3 / len), at(stop)]);
@@ -735,7 +730,7 @@ export class BoardGlass {
     g.lineWidth = 1.5;
     g.strokeStyle = "rgba(242,193,78,0.85)";
     for (const k of s.reach) {
-      path(quad(k, planeAt(c, k) + lift, 0.18));
+      path(quad(k, standAt(c, k) + lift, 0.18));
       g.stroke();
     }
     g.restore();
@@ -746,7 +741,7 @@ export class BoardGlass {
       g.textAlign = "center";
       g.textBaseline = "middle";
       for (const [k, up] of s.blocked) {
-        const h = planeAt(c, k) + lift;
+        const h = standAt(c, k) + lift;
         g.setLineDash([3, 3]);
         g.lineWidth = 1.2;
         g.strokeStyle = "rgba(255,150,80,0.75)";
@@ -770,7 +765,7 @@ export class BoardGlass {
       [s.cursor, "255,209,102", 2.5],
     ] as const) {
       if (k < 0) continue;
-      const h = planeAt(c, k) + lift;
+      const h = standAt(c, k) + lift;
       const top = quad(k, h, 0.02);
       g.save();
       g.shadowColor = `rgba(${rgb},1)`;

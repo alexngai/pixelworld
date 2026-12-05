@@ -3,7 +3,7 @@
  "zoning": "character",
  "zones": 29,
  "candidates": 10248,
- "passed": 1900,
+ "passed": 1652,
  "sites": [
   {
    "x0": 44,
@@ -107,6 +107,51 @@
    "lat": 35.66
   },
   {
+   "x0": 172,
+   "y0": 444,
+   "cell": 1,
+   "angle": 0,
+   "toward": [
+    -1,
+    1
+   ],
+   "score": 0.666,
+   "parts": {
+    "readability": 0.866,
+    "interactables": 0.783,
+    "character": 0.333
+   },
+   "terms": {
+    "hidden": 0.849,
+    "terraced": 0.778,
+    "clearance": 1,
+    "water": 0,
+    "fire": 1,
+    "topples": 1,
+    "leaps": 1,
+    "bands": 0.667,
+    "chokepoints": 1,
+    "landmark": 0.104,
+    "signature": 0.563,
+    "richness": 0.336,
+    "age": 0.327
+   },
+   "facts": {
+    "buildings": 10,
+    "hiddenCells": 2.9,
+    "water": 0,
+    "burnable": 15,
+    "cut": 0,
+    "landmark": "shibuya-109",
+    "typology": "building.civic"
+   },
+   "cutObjects": [],
+   "zone": 27,
+   "name": "civic blocks",
+   "lon": 139.707,
+   "lat": 35.658
+  },
+  {
    "x0": 156,
    "y0": 44,
    "cell": 1,
@@ -205,160 +250,6 @@
    "name": "towers",
    "lon": 139.691,
    "lat": 35.685
-  },
-  {
-   "x0": 84,
-   "y0": 416,
-   "cell": 1,
-   "angle": 0,
-   "toward": [
-    -1,
-    -1
-   ],
-   "score": 0.648,
-   "parts": {
-    "readability": 0.865,
-    "interactables": 0.483,
-    "character": 0.589
-   },
-   "terms": {
-    "hidden": 0.99,
-    "terraced": 0.76,
-    "clearance": 0.766,
-    "water": 1,
-    "fire": 0,
-    "topples": 1,
-    "leaps": 0,
-    "bands": 0.667,
-    "chokepoints": 0,
-    "landmark": 0.877,
-    "signature": 0.677,
-    "richness": 0.189,
-    "age": 0.5
-   },
-   "facts": {
-    "buildings": 5,
-    "hiddenCells": 0.2,
-    "water": 0,
-    "burnable": 0,
-    "cut": 15,
-    "landmark": "shibuya-109",
-    "typology": "building.zakkyo"
-   },
-   "cutObjects": [
-    3179,
-    7945,
-    8698,
-    17836
-   ],
-   "floor": 13,
-   "zone": 26,
-   "name": "rooftops by the Shibuya 109",
-   "lon": 139.697,
-   "lat": 35.66
-  },
-  {
-   "x0": 136,
-   "y0": 128,
-   "cell": 2,
-   "angle": -13,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.648,
-   "parts": {
-    "readability": 0.917,
-    "interactables": 0.417,
-    "character": 0.604
-   },
-   "terms": {
-    "hidden": 0.987,
-    "terraced": 0.799,
-    "clearance": 0.934,
-    "water": 1,
-    "fire": 0,
-    "topples": 1,
-    "leaps": 0,
-    "bands": 0.333,
-    "chokepoints": 0,
-    "landmark": 0.8,
-    "signature": 0.647,
-    "richness": 0.38,
-    "age": 0.5
-   },
-   "facts": {
-    "buildings": 8,
-    "hiddenCells": 0.25,
-    "water": 0,
-    "burnable": 0,
-    "cut": 17,
-    "landmark": "ntt-docomo-yoyogi-building",
-    "typology": "building.kodate"
-   },
-   "cutObjects": [
-    1040,
-    1671,
-    8958,
-    10010,
-    18224
-   ],
-   "floor": 19.14,
-   "zone": 8,
-   "name": "rooftops by the NTT Docomo Yoyogi Building",
-   "lon": 139.703,
-   "lat": 35.686
-  },
-  {
-   "x0": 108,
-   "y0": 416,
-   "cell": 1,
-   "angle": 18,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.636,
-   "parts": {
-    "readability": 0.83,
-    "interactables": 0.467,
-    "character": 0.607
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.758,
-    "clearance": 0.609,
-    "water": 1,
-    "fire": 0,
-    "topples": 1,
-    "leaps": 0.333,
-    "bands": 0.333,
-    "chokepoints": 0,
-    "landmark": 0.8,
-    "signature": 0.937,
-    "richness": 0.24,
-    "age": 0.174
-   },
-   "facts": {
-    "buildings": 4,
-    "hiddenCells": 0,
-    "water": 0,
-    "burnable": 0,
-    "cut": 25,
-    "landmark": "shibuya-109",
-    "typology": "building.zakkyo"
-   },
-   "cutObjects": [
-    1735,
-    7262,
-    7806,
-    17525
-   ],
-   "floor": 11.86,
-   "zone": 24,
-   "name": "rooftops by the Shibuya 109",
-   "lon": 139.7,
-   "lat": 35.66
   },
   {
    "x0": 68,
@@ -462,60 +353,6 @@
    "lat": 35.688
   },
   {
-   "x0": 92,
-   "y0": 100,
-   "cell": 1,
-   "angle": -20,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.604,
-   "parts": {
-    "readability": 0.791,
-    "interactables": 0.45,
-    "character": 0.565
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.537,
-    "clearance": 0.719,
-    "water": 1,
-    "fire": 0,
-    "topples": 1,
-    "leaps": 0.667,
-    "bands": 0,
-    "chokepoints": 0,
-    "landmark": 0.615,
-    "signature": 1,
-    "richness": 0.167,
-    "age": 0.259
-   },
-   "facts": {
-    "buildings": 11,
-    "hiddenCells": 0,
-    "water": 0,
-    "burnable": 0,
-    "cut": 18,
-    "landmark": "tokyo-metropolitan-government-building",
-    "typology": "building.zakkyo.quiet"
-   },
-   "cutObjects": [
-    3172,
-    6129,
-    6307,
-    6901,
-    11478,
-    14770,
-    16563
-   ],
-   "floor": 20.8,
-   "zone": 4,
-   "name": "tower rooftops",
-   "lon": 139.698,
-   "lat": 35.689
-  },
-  {
    "x0": 160,
    "y0": 200,
    "cell": 1,
@@ -564,55 +401,54 @@
    "lat": 35.68
   },
   {
-   "x0": 160,
-   "y0": 72,
+   "x0": 64,
+   "y0": 396,
    "cell": 2,
-   "angle": 25,
+   "angle": -37,
    "toward": [
     1,
     -1
    ],
-   "score": 0.597,
+   "score": 0.595,
    "parts": {
-    "readability": 0.888,
-    "interactables": 0.467,
-    "character": 0.409
+    "readability": 0.772,
+    "interactables": 0.733,
+    "character": 0.431
    },
    "terms": {
-    "hidden": 0.99,
-    "terraced": 0.765,
-    "clearance": 0.852,
+    "hidden": 0.651,
+    "terraced": 0.797,
+    "clearance": 0.961,
     "water": 1,
-    "fire": 0,
-    "topples": 0.5,
+    "fire": 1,
+    "topples": 0,
     "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 0,
-    "landmark": 0.097,
-    "signature": 0.852,
-    "richness": 0.198,
-    "age": 0.5
+    "bands": 0.667,
+    "chokepoints": 1,
+    "landmark": 0.239,
+    "signature": 0.849,
+    "richness": 0.291,
+    "age": 0.212
    },
    "facts": {
-    "buildings": 14,
-    "hiddenCells": 0.2,
-    "water": 0,
-    "burnable": 0,
-    "cut": 38,
-    "landmark": "ntt-docomo-yoyogi-building",
+    "buildings": 13,
+    "hiddenCells": 6.7,
+    "water": 1,
+    "burnable": 8,
+    "cut": 10,
+    "landmark": "shibuya-109",
     "typology": "building.zakkyo"
    },
    "cutObjects": [
-    2330,
-    2715,
-    16928,
-    17731
+    249,
+    8510,
+    8750,
+    15275
    ],
-   "floor": 19.02,
-   "zone": 5,
-   "name": "tower rooftops",
-   "lon": 139.706,
-   "lat": 35.691
+   "zone": 26,
+   "name": "zakkyo blocks",
+   "lon": 139.695,
+   "lat": 35.662
   },
   {
    "x0": 52,
@@ -666,103 +502,52 @@
    "lat": 35.686
   },
   {
-   "x0": 140,
-   "y0": 428,
+   "x0": 152,
+   "y0": 92,
    "cell": 1,
-   "angle": -19,
-   "toward": [
-    -1,
-    -1
-   ],
-   "score": 0.589,
-   "parts": {
-    "readability": 0.922,
-    "interactables": 0.417,
-    "character": 0.403
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.858,
-    "clearance": 0.859,
-    "water": 1,
-    "fire": 0,
-    "topples": 1,
-    "leaps": 0,
-    "bands": 0.333,
-    "chokepoints": 0,
-    "landmark": 0.243,
-    "signature": 0.553,
-    "richness": 0.356,
-    "age": 0.5
-   },
-   "facts": {
-    "buildings": 5,
-    "hiddenCells": 0,
-    "water": 0,
-    "burnable": 0,
-    "cut": 9,
-    "landmark": "shibuya-109",
-    "typology": "building.zakkyo"
-   },
-   "cutObjects": [
-    3192,
-    8207
-   ],
-   "floor": 13.02,
-   "zone": 28,
-   "name": "tower rooftops",
-   "lon": 139.703,
-   "lat": 35.659
-  },
-  {
-   "x0": 36,
-   "y0": 68,
-   "cell": 2,
    "angle": 0,
    "toward": [
     1,
     1
    ],
-   "score": 0.584,
+   "score": 0.583,
    "parts": {
-    "readability": 0.869,
-    "interactables": 0.35,
-    "character": 0.523
+    "readability": 0.7,
+    "interactables": 0.633,
+    "character": 0.413
    },
    "terms": {
-    "hidden": 0.997,
-    "terraced": 0.667,
-    "clearance": 0.879,
-    "water": 1,
-    "fire": 0,
+    "hidden": 0.875,
+    "terraced": 0.695,
+    "clearance": 0.391,
+    "water": 0,
+    "fire": 0.333,
     "topples": 1,
-    "leaps": 0,
-    "bands": 0,
-    "chokepoints": 0,
-    "landmark": 0.8,
-    "signature": 0.44,
-    "richness": 0.305,
-    "age": 0.5
+    "leaps": 0.667,
+    "bands": 0.667,
+    "chokepoints": 1,
+    "landmark": 0.171,
+    "signature": 0.824,
+    "richness": 0.303,
+    "age": 0.258
    },
    "facts": {
-    "buildings": 3,
-    "hiddenCells": 0.05,
+    "buildings": 10,
+    "hiddenCells": 2.4,
     "water": 0,
-    "burnable": 0,
-    "cut": 31,
-    "landmark": "tokyo-metropolitan-government-building",
-    "typology": "building.tower.shinjuku"
+    "burnable": 1,
+    "cut": 39,
+    "landmark": "ntt-docomo-yoyogi-building",
+    "typology": "building.zakkyo"
    },
    "cutObjects": [
-    5772,
-    5773,
-    5774
+    7053,
+    9082
    ],
-   "floor": 37,
-   "zone": 0,
-   "name": "rooftops by the Tokyo Metropolitan Government Building",
-   "lon": 139.692,
-   "lat": 35.691
+   "zone": 5,
+   "name": "zakkyo blocks",
+   "lon": 139.705,
+   "lat": 35.689
   },
   {
    "x0": 140,
@@ -815,106 +600,53 @@
    "lat": 35.663
   },
   {
-   "x0": 180,
-   "y0": 432,
+   "x0": 152,
+   "y0": 144,
    "cell": 1,
-   "angle": 0,
-   "toward": [
-    -1,
-    1
-   ],
-   "score": 0.579,
-   "parts": {
-    "readability": 0.78,
-    "interactables": 0.567,
-    "character": 0.364
-   },
-   "terms": {
-    "hidden": 0.958,
-    "terraced": 0.523,
-    "clearance": 0.766,
-    "water": 1,
-    "fire": 0,
-    "topples": 1,
-    "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 0,
-    "landmark": 0.082,
-    "signature": 0.756,
-    "richness": 0.325,
-    "age": 0.208
-   },
-   "facts": {
-    "buildings": 7,
-    "hiddenCells": 0.8,
-    "water": 0,
-    "burnable": 0,
-    "cut": 15,
-    "landmark": "shibuya-109",
-    "typology": "building.zakkyo.quiet"
-   },
-   "cutObjects": [
-    798,
-    14435,
-    16982
-   ],
-   "floor": 16.98,
-   "zone": 27,
-   "name": "tower rooftops",
-   "lon": 139.708,
-   "lat": 35.659
-  },
-  {
-   "x0": 128,
-   "y0": 84,
-   "cell": 1,
-   "angle": 0,
+   "angle": -41,
    "toward": [
     1,
     -1
    ],
-   "score": 0.559,
+   "score": 0.564,
    "parts": {
-    "readability": 0.813,
-    "interactables": 0.45,
-    "character": 0.391
+    "readability": 0.779,
+    "interactables": 0.552,
+    "character": 0.47
    },
    "terms": {
-    "hidden": 0.995,
-    "terraced": 0.581,
-    "clearance": 0.766,
-    "water": 1,
-    "fire": 0,
+    "hidden": 0.708,
+    "terraced": 0.79,
+    "clearance": 0.891,
+    "water": 0,
+    "fire": 0.125,
     "topples": 1,
-    "leaps": 0.667,
-    "bands": 0,
-    "chokepoints": 0,
-    "landmark": 0.141,
-    "signature": 0.852,
-    "richness": 0.148,
-    "age": 0.373
+    "leaps": 0.333,
+    "bands": 0.667,
+    "chokepoints": 1,
+    "landmark": 0.8,
+    "signature": 0.463,
+    "richness": 0.177,
+    "age": 0.31
    },
    "facts": {
-    "buildings": 8,
-    "hiddenCells": 0.1,
+    "buildings": 7,
+    "hiddenCells": 5.6,
     "water": 0,
-    "burnable": 0,
-    "cut": 15,
+    "burnable": 30,
+    "cut": 7,
     "landmark": "ntt-docomo-yoyogi-building",
-    "typology": "building.zakkyo"
+    "typology": "building.kodate"
    },
    "cutObjects": [
-    2452,
-    6360,
-    16460,
-    17235,
-    17524
+    1040,
+    3141,
+    11551
    ],
-   "floor": 19.62,
-   "zone": 7,
-   "name": "tower rooftops",
-   "lon": 139.702,
-   "lat": 35.69
+   "zone": 8,
+   "name": "by the NTT Docomo Yoyogi Building",
+   "lon": 139.705,
+   "lat": 35.685
   },
   {
    "x0": 44,
@@ -1016,61 +748,56 @@
    "lat": 35.663
   },
   {
-   "x0": 188,
-   "y0": 84,
-   "cell": 1,
-   "angle": 28,
+   "x0": 44,
+   "y0": 72,
+   "cell": 2,
+   "angle": -11,
    "toward": [
-    -1,
+    1,
     1
    ],
-   "score": 0.54,
+   "score": 0.535,
    "parts": {
-    "readability": 0.751,
-    "interactables": 0.467,
-    "character": 0.381
+    "readability": 0.648,
+    "interactables": 0.633,
+    "character": 0.458
    },
    "terms": {
-    "hidden": 1,
-    "terraced": 0.455,
-    "clearance": 0.656,
-    "water": 1,
-    "fire": 0,
+    "hidden": 0.682,
+    "terraced": 0.695,
+    "clearance": 0.531,
+    "water": 0,
+    "fire": 1,
     "topples": 1,
-    "leaps": 0.333,
-    "bands": 0.333,
-    "chokepoints": 0,
-    "landmark": 0.079,
-    "signature": 0.835,
-    "richness": 0.299,
-    "age": 0.211
+    "leaps": 0,
+    "bands": 0.667,
+    "chokepoints": 1,
+    "landmark": 0.8,
+    "signature": 0.312,
+    "richness": 0.272,
+    "age": 0.374
    },
    "facts": {
-    "buildings": 8,
-    "hiddenCells": 0,
+    "buildings": 5,
+    "hiddenCells": 6.1,
     "water": 0,
-    "burnable": 0,
-    "cut": 22,
-    "landmark": "ntt-docomo-yoyogi-building",
-    "typology": "building.zakkyo"
+    "burnable": 10,
+    "cut": 120,
+    "landmark": "tokyo-metropolitan-government-building",
+    "typology": "building.tower.shinjuku"
    },
    "cutObjects": [
-    2261,
-    3797,
-    5476,
-    8868,
-    10227,
-    12034,
-    13409,
-    13661,
-    14032,
-    14849
+    5771,
+    5772,
+    5773,
+    5774,
+    6736,
+    12921
    ],
-   "floor": 18.2,
-   "zone": 3,
-   "name": "tower rooftops",
-   "lon": 139.709,
-   "lat": 35.69
+   "zone": 0,
+   "name": "by the Tokyo Metropolitan Government Building",
+   "lon": 139.693,
+   "lat": 35.691
   },
   {
    "x0": 204,
@@ -1255,6 +982,59 @@
    "lat": 35.677
   },
   {
+   "x0": 72,
+   "y0": 72,
+   "cell": 2,
+   "angle": 0,
+   "toward": [
+    -1,
+    -1
+   ],
+   "score": 0.506,
+   "parts": {
+    "readability": 0.68,
+    "interactables": 0.65,
+    "character": 0.451
+   },
+   "terms": {
+    "hidden": 0.565,
+    "terraced": 0.782,
+    "clearance": 0.766,
+    "water": 0,
+    "fire": 1,
+    "topples": 1,
+    "leaps": 0.333,
+    "bands": 1,
+    "chokepoints": 0.333,
+    "landmark": 0.226,
+    "signature": 0.579,
+    "richness": 0.538,
+    "age": 0.5
+   },
+   "facts": {
+    "buildings": 11,
+    "hiddenCells": 8.35,
+    "water": 0,
+    "burnable": 7,
+    "cut": 60,
+    "landmark": "tokyo-metropolitan-government-building",
+    "typology": "building.tower.shinjuku"
+   },
+   "cutObjects": [
+    1819,
+    1820,
+    1821,
+    12823,
+    12824,
+    12825,
+    12921
+   ],
+   "zone": 4,
+   "name": "towers",
+   "lon": 139.696,
+   "lat": 35.691
+  },
+  {
    "x0": 172,
    "y0": 268,
    "cell": 1,
@@ -1303,58 +1083,52 @@
    "lat": 35.674
   },
   {
-   "x0": 204,
-   "y0": 380,
+   "x0": 112,
+   "y0": 112,
    "cell": 1,
-   "angle": 42,
+   "angle": -15,
    "toward": [
     1,
     -1
    ],
-   "score": 0.492,
+   "score": 0.501,
    "parts": {
-    "readability": 0.634,
-    "interactables": 0.417,
-    "character": 0.419
+    "readability": 0.781,
+    "interactables": 0.45,
+    "character": 0.286
    },
    "terms": {
-    "hidden": 0.948,
-    "terraced": 0.522,
-    "clearance": 0.203,
-    "water": 1,
-    "fire": 0,
-    "topples": 1,
-    "leaps": 0,
-    "bands": 0.333,
-    "chokepoints": 0,
-    "landmark": 0,
-    "signature": 0.848,
-    "richness": 0.387,
-    "age": 0.453
+    "hidden": 0.823,
+    "terraced": 0.757,
+    "clearance": 0.734,
+    "water": 0,
+    "fire": 1,
+    "topples": 0,
+    "leaps": 1,
+    "bands": 0,
+    "chokepoints": 1,
+    "landmark": 0.22,
+    "signature": 0.563,
+    "richness": 0.153,
+    "age": 0.088
    },
    "facts": {
-    "buildings": 4,
-    "hiddenCells": 1,
+    "buildings": 7,
+    "hiddenCells": 3.4,
     "water": 0,
-    "burnable": 0,
-    "cut": 51,
-    "typology": "building.zakkyo.quiet"
+    "burnable": 3,
+    "cut": 17,
+    "landmark": "ntt-docomo-yoyogi-building",
+    "typology": "building.zakkyo"
    },
    "cutObjects": [
-    966,
-    1347,
-    8348,
-    9375,
-    10354,
-    12221,
-    12326,
-    13506
+    3046,
+    14409
    ],
-   "floor": 17.6,
-   "zone": 20,
-   "name": "tower rooftops",
-   "lon": 139.71,
-   "lat": 35.663
+   "zone": 7,
+   "name": "zakkyo blocks",
+   "lon": 139.7,
+   "lat": 35.688
   },
   {
    "x0": 20,
@@ -1402,639 +1176,176 @@
    "name": "kodate blocks",
    "lon": 139.69,
    "lat": 35.658
-  }
- ],
- "references": [
-  {
-   "name": "Harajuku",
-   "score": 0.541,
-   "rank": 0.201
-  }
- ],
- "samples": [
-  {
-   "x0": 144,
-   "y0": 112,
-   "cell": 1,
-   "angle": -13,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.607,
-   "parts": {
-    "readability": 0.911,
-    "interactables": 0.45,
-    "character": 0.435
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.742,
-    "clearance": 0.953,
-    "water": 1,
-    "fire": 0,
-    "topples": 1,
-    "leaps": 0.667,
-    "bands": 0,
-    "chokepoints": 0,
-    "landmark": 0.256,
-    "signature": 0.867,
-    "richness": 0.284,
-    "age": 0.184
-   },
-   "facts": {
-    "buildings": 5,
-    "hiddenCells": 0,
-    "water": 0,
-    "burnable": 0,
-    "cut": 3,
-    "landmark": "ntt-docomo-yoyogi-building",
-    "typology": "building.zakkyo"
-   },
-   "cutObjects": [
-    2383,
-    12777
-   ],
-   "floor": 19.06,
-   "zone": 8,
-   "name": "tower rooftops",
-   "lon": 139.704,
-   "lat": 35.688,
-   "sample": true
   },
   {
-   "x0": 152,
-   "y0": 96,
-   "cell": 1,
-   "angle": 0,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.581,
-   "parts": {
-    "readability": 0.683,
-    "interactables": 0.633,
-    "character": 0.413
-   },
-   "terms": {
-    "hidden": 0.909,
-    "terraced": 0.719,
-    "clearance": 0.234,
-    "water": 0,
-    "fire": 0.667,
-    "topples": 0.5,
-    "leaps": 1,
-    "bands": 0.667,
-    "chokepoints": 1,
-    "landmark": 0.187,
-    "signature": 0.791,
-    "richness": 0.309,
-    "age": 0.287
-   },
-   "facts": {
-    "buildings": 14,
-    "hiddenCells": 1.75,
-    "water": 0,
-    "burnable": 2,
-    "cut": 49,
-    "landmark": "ntt-docomo-yoyogi-building",
-    "typology": "building.zakkyo"
-   },
-   "cutObjects": [
-    1648,
-    2444,
-    7053
-   ],
-   "zone": 5,
-   "name": "zakkyo blocks",
-   "lon": 139.705,
-   "lat": 35.689,
-   "sample": true
-  },
-  {
-   "x0": 180,
-   "y0": 96,
-   "cell": 1,
-   "angle": 28,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.561,
-   "parts": {
-    "readability": 0.849,
-    "interactables": 0.45,
-    "character": 0.354
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.587,
-    "clearance": 0.891,
-    "water": 1,
-    "fire": 0,
-    "topples": 1,
-    "leaps": 0.667,
-    "bands": 0,
-    "chokepoints": 0,
-    "landmark": 0.137,
-    "signature": 0.697,
-    "richness": 0.328,
-    "age": 0.149
-   },
-   "facts": {
-    "buildings": 7,
-    "hiddenCells": 0,
-    "water": 0,
-    "burnable": 0,
-    "cut": 7,
-    "landmark": "ntt-docomo-yoyogi-building",
-    "typology": "building.zakkyo"
-   },
-   "cutObjects": [
-    1710,
-    3334,
-    5352,
-    11521
-   ],
-   "floor": 19.4,
-   "zone": 5,
-   "name": "tower rooftops",
-   "lon": 139.708,
-   "lat": 35.689,
-   "sample": true
-  },
-  {
-   "x0": 52,
-   "y0": 52,
-   "cell": 1,
-   "angle": 27,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.553,
-   "parts": {
-    "readability": 0.818,
-    "interactables": 0.533,
-    "character": 0.268
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.759,
-    "clearance": 0.563,
-    "water": 0,
-    "fire": 1,
-    "topples": 1,
-    "leaps": 0,
-    "bands": 0.667,
-    "chokepoints": 0.333,
-    "landmark": 0.231,
-    "signature": 0.191,
-    "richness": 0.265,
-    "age": 0.5
-   },
-   "facts": {
-    "buildings": 7,
-    "hiddenCells": 0,
-    "water": 0,
-    "burnable": 6,
-    "cut": 28,
-    "landmark": "tokyo-metropolitan-government-building",
-    "typology": "building.commercial"
-   },
-   "cutObjects": [
-    1819,
-    1820,
-    1821
-   ],
-   "zone": 0,
-   "name": "commercial blocks",
-   "lon": 139.694,
-   "lat": 35.693,
-   "sample": true
-  },
-  {
-   "x0": 148,
-   "y0": 164,
-   "cell": 1,
-   "angle": 45,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.547,
-   "parts": {
-    "readability": 0.674,
-    "interactables": 0.683,
-    "character": 0.477
-   },
-   "terms": {
-    "hidden": 0.622,
-    "terraced": 0.674,
-    "clearance": 0.766,
-    "water": 0,
-    "fire": 0.667,
-    "topples": 1,
-    "leaps": 0.667,
-    "bands": 0.667,
-    "chokepoints": 1,
-    "landmark": 0.327,
-    "signature": 0.851,
-    "richness": 0.309,
-    "age": 0.308
-   },
-   "facts": {
-    "buildings": 10,
-    "hiddenCells": 7.25,
-    "water": 0,
-    "burnable": 2,
-    "cut": 15,
-    "landmark": "ntt-docomo-yoyogi-building",
-    "typology": "building.kodate"
-   },
-   "cutObjects": [
-    2995,
-    5551,
-    12633,
-    16177
-   ],
-   "zone": 8,
-   "name": "by the NTT Docomo Yoyogi Building",
-   "lon": 139.704,
-   "lat": 35.683,
-   "sample": true
-  },
-  {
-   "x0": 60,
-   "y0": 116,
+   "x0": 120,
+   "y0": 444,
    "cell": 2,
-   "angle": -24,
-   "toward": [
-    1,
-    -1
-   ],
-   "score": 0.528,
-   "parts": {
-    "readability": 0.618,
-    "interactables": 0.683,
-    "character": 0.481
-   },
-   "terms": {
-    "hidden": 0.622,
-    "terraced": 0.406,
-    "clearance": 0.863,
-    "water": 1,
-    "fire": 0.667,
-    "topples": 0.5,
-    "leaps": 0.333,
-    "bands": 0.667,
-    "chokepoints": 1,
-    "landmark": 0.235,
-    "signature": 0.785,
-    "richness": 0.4,
-    "age": 0.5
-   },
-   "facts": {
-    "buildings": 9,
-    "hiddenCells": 7.25,
-    "water": 7,
-    "burnable": 2,
-    "cut": 35,
-    "landmark": "tokyo-metropolitan-government-building",
-    "typology": "building.zakkyo.quiet"
-   },
-   "cutObjects": [
-    413,
-    9271,
-    15544
-   ],
-   "zone": 4,
-   "name": "zakkyo blocks",
-   "lon": 139.695,
-   "lat": 35.687,
-   "sample": true
-  },
-  {
-   "x0": 132,
-   "y0": 276,
-   "cell": 1,
    "angle": 0,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.514,
-   "parts": {
-    "readability": 0.874,
-    "interactables": 0.367,
-    "character": 0.276
-   },
-   "terms": {
-    "hidden": 0.922,
-    "terraced": 0.697,
-    "clearance": 1,
-    "water": 0,
-    "fire": 0,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 1,
-    "landmark": 0.883,
-    "signature": 0,
-    "richness": 0,
-    "age": 0.077
-   },
-   "facts": {
-    "buildings": 5,
-    "hiddenCells": 1.5,
-    "water": 0,
-    "burnable": 33,
-    "cut": 0,
-    "landmark": "meiji-jingu-otorii",
-    "typology": "building.commercial"
-   },
-   "cutObjects": [],
-   "zone": 17,
-   "name": "by the Meiji Jingu Otorii",
-   "area": "Harajuku",
-   "lon": 139.702,
-   "lat": 35.673,
-   "sample": true
-  },
-  {
-   "x0": 140,
-   "y0": 156,
-   "cell": 1,
-   "angle": 44,
    "toward": [
     -1,
     -1
    ],
-   "score": 0.508,
+   "score": 0.48,
    "parts": {
-    "readability": 0.659,
-    "interactables": 0.583,
-    "character": 0.611
+    "readability": 0.709,
+    "interactables": 0.433,
+    "character": 0.448
    },
    "terms": {
-    "hidden": 0.531,
-    "terraced": 0.591,
-    "clearance": 0.969,
+    "hidden": 0.669,
+    "terraced": 0.761,
+    "clearance": 0.719,
     "water": 0,
-    "fire": 0,
+    "fire": 0.333,
     "topples": 1,
-    "leaps": 0.667,
+    "leaps": 0,
     "bands": 0.667,
-    "chokepoints": 1,
-    "landmark": 0.8,
-    "signature": 0.809,
-    "richness": 0.323,
-    "age": 0.318
+    "chokepoints": 0.333,
+    "landmark": 0.264,
+    "signature": 0.736,
+    "richness": 0.292,
+    "age": 0.5
    },
    "facts": {
-    "buildings": 11,
-    "hiddenCells": 9,
+    "buildings": 5,
+    "hiddenCells": 6.35,
     "water": 0,
-    "burnable": 0,
-    "cut": 2,
-    "landmark": "ntt-docomo-yoyogi-building",
-    "typology": "building.zakkyo.quiet"
+    "burnable": 1,
+    "cut": 72,
+    "landmark": "shibuya-109",
+    "typology": "building.zakkyo"
    },
    "cutObjects": [
-    16286,
-    45842
+    2925,
+    5100,
+    9987
    ],
-   "zone": 8,
-   "name": "by the NTT Docomo Yoyogi Building",
-   "lon": 139.703,
-   "lat": 35.684,
-   "sample": true
+   "zone": 28,
+   "name": "zakkyo blocks",
+   "lon": 139.702,
+   "lat": 35.657
   },
   {
-   "x0": 60,
-   "y0": 156,
+   "x0": 64,
+   "y0": 104,
    "cell": 2,
    "angle": -15,
    "toward": [
     -1,
     1
    ],
-   "score": 0.501,
+   "score": 0.472,
    "parts": {
-    "readability": 0.798,
-    "interactables": 0.317,
-    "character": 0.378
+    "readability": 0.626,
+    "interactables": 0.7,
+    "character": 0.488
    },
    "terms": {
-    "hidden": 0.935,
-    "terraced": 0.432,
-    "clearance": 0.992,
-    "water": 0,
-    "fire": 0,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 0.667,
-    "landmark": 0.099,
-    "signature": 0.919,
-    "richness": 0.214,
-    "age": 0.123
-   },
-   "facts": {
-    "buildings": 14,
-    "hiddenCells": 1.25,
-    "water": 0,
-    "burnable": 0,
-    "cut": 2,
-    "landmark": "tokyo-metropolitan-government-building",
-    "typology": "building.kodate"
-   },
-   "cutObjects": [
-    14091
-   ],
-   "zone": 10,
-   "name": "kodate blocks",
-   "lon": 139.695,
-   "lat": 35.683,
-   "sample": true
-  },
-  {
-   "x0": 24,
-   "y0": 264,
-   "cell": 1,
-   "angle": 0,
-   "toward": [
-    -1,
-    -1
-   ],
-   "score": 0.496,
-   "parts": {
-    "readability": 0.695,
-    "interactables": 0.517,
-    "character": 0.281
-   },
-   "terms": {
-    "hidden": 0.844,
-    "terraced": 0.348,
-    "clearance": 0.844,
+    "hidden": 0.474,
+    "terraced": 0.593,
+    "clearance": 0.938,
     "water": 0,
     "fire": 1,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 1,
-    "landmark": 0.009,
-    "signature": 0.678,
-    "richness": 0.255,
-    "age": 0.077
+    "topples": 1,
+    "leaps": 0.333,
+    "bands": 1,
+    "chokepoints": 0.667,
+    "landmark": 0.251,
+    "signature": 0.689,
+    "richness": 0.524,
+    "age": 0.5
    },
    "facts": {
-    "buildings": 7,
-    "hiddenCells": 3,
+    "buildings": 9,
+    "hiddenCells": 10.1,
     "water": 0,
-    "burnable": 12,
-    "cut": 10,
-    "landmark": "meiji-jingu-otorii",
-    "typology": "building.kodate"
+    "burnable": 9,
+    "cut": 16,
+    "landmark": "tokyo-metropolitan-government-building",
+    "typology": "building.zakkyo.quiet"
    },
    "cutObjects": [
-    11030,
-    11138,
-    13919
+    15780
    ],
-   "zone": 14,
-   "name": "kodate blocks",
-   "lon": 139.691,
-   "lat": 35.674,
-   "sample": true
-  },
+   "zone": 4,
+   "name": "zakkyo blocks",
+   "lon": 139.695,
+   "lat": 35.688
+  }
+ ],
+ "references": [
   {
-   "x0": 76,
-   "y0": 428,
+   "name": "Harajuku",
+   "score": 0.541,
+   "rank": 0.148
+  }
+ ],
+ "samples": [
+  {
+   "x0": 96,
+   "y0": 144,
    "cell": 2,
-   "angle": 32,
+   "angle": -33,
    "toward": [
-    1,
-    -1
+    -1,
+    1
    ],
-   "score": 0.49,
+   "score": 0.631,
    "parts": {
-    "readability": 0.739,
-    "interactables": 0.433,
-    "character": 0.443
+    "readability": 0.915,
+    "interactables": 0.483,
+    "character": 0.481
    },
    "terms": {
-    "hidden": 0.674,
-    "terraced": 0.768,
-    "clearance": 0.82,
+    "hidden": 0.922,
+    "terraced": 0.835,
+    "clearance": 1,
     "water": 0,
-    "fire": 0,
+    "fire": 0.333,
     "topples": 0,
     "leaps": 1,
     "bands": 0.667,
     "chokepoints": 1,
-    "landmark": 0.308,
-    "signature": 0.866,
-    "richness": 0.197,
-    "age": 0.278
+    "landmark": 0.242,
+    "signature": 0.845,
+    "richness": 0.321,
+    "age": 0.5
    },
    "facts": {
-    "buildings": 13,
-    "hiddenCells": 6.25,
+    "buildings": 12,
+    "hiddenCells": 1.5,
     "water": 0,
-    "burnable": 0,
-    "cut": 46,
-    "landmark": "shibuya-109",
-    "typology": "building.zakkyo"
+    "burnable": 1,
+    "cut": 0,
+    "landmark": "ntt-docomo-yoyogi-building",
+    "typology": "building.kodate"
    },
-   "cutObjects": [
-    3574,
-    4585,
-    5038,
-    7318,
-    9521,
-    13357,
-    15240,
-    15559
-   ],
-   "zone": 26,
-   "name": "by the Shibuya 109",
-   "lon": 139.697,
-   "lat": 35.659,
+   "cutObjects": [],
+   "zone": 10,
+   "name": "kodate blocks",
+   "lon": 139.699,
+   "lat": 35.684,
    "sample": true
   },
   {
-   "x0": 156,
-   "y0": 52,
-   "cell": 1,
-   "angle": 18,
+   "x0": 132,
+   "y0": 324,
+   "cell": 2,
+   "angle": -15,
    "toward": [
     -1,
-    1
+    -1
    ],
-   "score": 0.476,
+   "score": 0.547,
    "parts": {
-    "readability": 0.727,
-    "interactables": 0.35,
-    "character": 0.332
-   },
-   "terms": {
-    "hidden": 1,
-    "terraced": 0.675,
-    "clearance": 0.297,
-    "water": 1,
-    "fire": 0,
-    "topples": 1,
-    "leaps": 0,
-    "bands": 0,
-    "chokepoints": 0,
-    "landmark": 0.011,
-    "signature": 0.714,
-    "richness": 0.304,
-    "age": 0.253
-   },
-   "facts": {
-    "buildings": 3,
-    "hiddenCells": 0,
-    "water": 0,
-    "burnable": 0,
-    "cut": 45,
-    "landmark": "ntt-docomo-yoyogi-building",
-    "typology": "building.zakkyo"
-   },
-   "cutObjects": [
-    6792,
-    8787,
-    10805,
-    12558,
-    17924
-   ],
-   "floor": 17.74,
-   "zone": 2,
-   "name": "tower rooftops",
-   "lon": 139.705,
-   "lat": 35.693,
-   "sample": true
-  },
-  {
-   "x0": 28,
-   "y0": 400,
-   "cell": 1,
-   "angle": -35,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.469,
-   "parts": {
-    "readability": 0.71,
+    "readability": 0.803,
     "interactables": 0.517,
-    "character": 0.338
+    "character": 0.322
    },
    "terms": {
-    "hidden": 0.648,
-    "terraced": 0.561,
+    "hidden": 0.844,
+    "terraced": 0.579,
     "clearance": 1,
     "water": 0,
     "fire": 1,
@@ -2042,173 +1353,522 @@
     "leaps": 1,
     "bands": 0.333,
     "chokepoints": 1,
-    "landmark": 0.094,
-    "signature": 0.763,
-    "richness": 0.269,
-    "age": 0.092
+    "landmark": 0.129,
+    "signature": 0.632,
+    "richness": 0.326,
+    "age": 0.083
    },
    "facts": {
-    "buildings": 7,
-    "hiddenCells": 6.75,
+    "buildings": 13,
+    "hiddenCells": 3,
     "water": 0,
-    "burnable": 8,
+    "burnable": 3,
     "cut": 0,
-    "landmark": "shibuya-109",
-    "typology": "building.kodate"
+    "landmark": "meiji-jingu-otorii",
+    "typology": "building.zakkyo.quiet"
    },
    "cutObjects": [],
-   "zone": 23,
-   "name": "kodate blocks",
-   "lon": 139.691,
-   "lat": 35.662,
+   "zone": 17,
+   "name": "Harajuku",
+   "area": "Harajuku",
+   "lon": 139.703,
+   "lat": 35.668,
    "sample": true
   },
   {
-   "x0": 188,
-   "y0": 20,
+   "x0": 148,
+   "y0": 16,
    "cell": 1,
-   "angle": 0,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.454,
-   "parts": {
-    "readability": 0.734,
-    "interactables": 0.333,
-    "character": 0.332
-   },
-   "terms": {
-    "hidden": 0.805,
-    "terraced": 0.836,
-    "clearance": 0.484,
-    "water": 0,
-    "fire": 0.333,
-    "topples": 0.5,
-    "leaps": 0,
-    "bands": 0.667,
-    "chokepoints": 0.333,
-    "landmark": 0,
-    "signature": 0.588,
-    "richness": 0.323,
-    "age": 0.5
-   },
-   "facts": {
-    "buildings": 5,
-    "hiddenCells": 3.75,
-    "water": 0,
-    "burnable": 1,
-    "cut": 33,
-    "typology": "building.mansion"
-   },
-   "cutObjects": [
-    18643
-   ],
-   "zone": 3,
-   "name": "mansion blocks",
-   "lon": 139.709,
-   "lat": 35.696,
-   "sample": true
-  },
-  {
-   "x0": 24,
-   "y0": 40,
-   "cell": 1,
-   "angle": 26,
+   "angle": 12,
    "toward": [
     1,
     -1
    ],
-   "score": 0.447,
+   "score": 0.536,
    "parts": {
-    "readability": 0.511,
-    "interactables": 0.417,
-    "character": 0.441
+    "readability": 0.781,
+    "interactables": 0.583,
+    "character": 0.297
    },
    "terms": {
-    "hidden": 0.857,
-    "terraced": 0.417,
-    "clearance": 0,
-    "water": 1,
-    "fire": 0,
-    "topples": 1,
-    "leaps": 0,
-    "bands": 0.333,
-    "chokepoints": 0,
-    "landmark": 0.193,
-    "signature": 0.745,
-    "richness": 0.34,
-    "age": 0.5
+    "hidden": 0.753,
+    "terraced": 0.786,
+    "clearance": 0.828,
+    "water": 0,
+    "fire": 1,
+    "topples": 0,
+    "leaps": 1,
+    "bands": 0.667,
+    "chokepoints": 1,
+    "landmark": 0,
+    "signature": 0.733,
+    "richness": 0.248,
+    "age": 0.1
    },
    "facts": {
-    "buildings": 6,
-    "hiddenCells": 2.75,
+    "buildings": 8,
+    "hiddenCells": 4.75,
     "water": 0,
-    "burnable": 0,
-    "cut": 84,
-    "landmark": "tokyo-metropolitan-government-building",
-    "typology": "building.tower.shinjuku"
+    "burnable": 5,
+    "cut": 11,
+    "typology": "building.zakkyo"
    },
    "cutObjects": [
-    8711,
-    9153,
-    17570
+    10423,
+    18295,
+    18823
    ],
-   "floor": 21.52,
-   "zone": 1,
-   "name": "tower rooftops",
-   "lon": 139.691,
-   "lat": 35.694,
+   "zone": 2,
+   "name": "zakkyo blocks",
+   "lon": 139.704,
+   "lat": 35.696,
    "sample": true
   },
   {
-   "x0": 192,
-   "y0": 420,
+   "x0": 148,
+   "y0": 260,
    "cell": 1,
    "angle": 0,
    "toward": [
     -1,
     -1
    ],
-   "score": 0.437,
+   "score": 0.53,
    "parts": {
-    "readability": 0.716,
-    "interactables": 0.383,
-    "character": 0.365
+    "readability": 0.801,
+    "interactables": 0.417,
+    "character": 0.357
    },
    "terms": {
-    "hidden": 0.661,
-    "terraced": 0.704,
-    "clearance": 0.828,
+    "hidden": 0.922,
+    "terraced": 0.455,
+    "clearance": 1,
     "water": 0,
-    "fire": 0,
+    "fire": 1,
     "topples": 0,
-    "leaps": 0.667,
-    "bands": 0.667,
+    "leaps": 0.333,
+    "bands": 0.333,
     "chokepoints": 1,
-    "landmark": 0.036,
-    "signature": 0.78,
-    "richness": 0.327,
-    "age": 0.254
+    "landmark": 0.295,
+    "signature": 0.591,
+    "richness": 0.306,
+    "age": 0.099
    },
    "facts": {
-    "buildings": 7,
-    "hiddenCells": 6.5,
+    "buildings": 6,
+    "hiddenCells": 1.5,
+    "water": 0,
+    "burnable": 10,
+    "cut": 0,
+    "landmark": "meiji-jingu-otorii",
+    "typology": "building.zakkyo.quiet"
+   },
+   "cutObjects": [],
+   "zone": 17,
+   "name": "by the Meiji Jingu Otorii",
+   "area": "Harajuku",
+   "lon": 139.704,
+   "lat": 35.674,
+   "sample": true
+  },
+  {
+   "x0": 88,
+   "y0": 48,
+   "cell": 2,
+   "angle": 0,
+   "toward": [
+    -1,
+    -1
+   ],
+   "score": 0.522,
+   "parts": {
+    "readability": 0.783,
+    "interactables": 0.433,
+    "character": 0.423
+   },
+   "terms": {
+    "hidden": 0.753,
+    "terraced": 0.775,
+    "clearance": 0.848,
+    "water": 0,
+    "fire": 0,
+    "topples": 0.5,
+    "leaps": 1,
+    "bands": 0.667,
+    "chokepoints": 0.333,
+    "landmark": 0.124,
+    "signature": 0.719,
+    "richness": 0.378,
+    "age": 0.5
+   },
+   "facts": {
+    "buildings": 11,
+    "hiddenCells": 4.75,
     "water": 0,
     "burnable": 0,
-    "cut": 11,
-    "landmark": "shibuya-109",
+    "cut": 39,
+    "landmark": "tokyo-metropolitan-government-building",
     "typology": "building.zakkyo.quiet"
    },
    "cutObjects": [
-    1122,
-    2375,
-    13151
+    220,
+    5032,
+    9259,
+    10554,
+    11161,
+    15000,
+    18314
    ],
-   "zone": 27,
+   "zone": 4,
    "name": "zakkyo blocks",
-   "lon": 139.709,
+   "lon": 139.698,
+   "lat": 35.693,
+   "sample": true
+  },
+  {
+   "x0": 92,
+   "y0": 412,
+   "cell": 2,
+   "angle": 23,
+   "toward": [
+    1,
+    -1
+   ],
+   "score": 0.513,
+   "parts": {
+    "readability": 0.707,
+    "interactables": 0.433,
+    "character": 0.571
+   },
+   "terms": {
+    "hidden": 0.661,
+    "terraced": 0.717,
+    "clearance": 0.777,
+    "water": 0,
+    "fire": 0,
+    "topples": 0,
+    "leaps": 1,
+    "bands": 0.667,
+    "chokepoints": 1,
+    "landmark": 0.6,
+    "signature": 0.865,
+    "richness": 0.225,
+    "age": 0.5
+   },
+   "facts": {
+    "buildings": 12,
+    "hiddenCells": 6.5,
+    "water": 0,
+    "burnable": 0,
+    "cut": 57,
+    "landmark": "shibuya-109",
+    "typology": "building.zakkyo"
+   },
+   "cutObjects": [
+    1735,
+    2956,
+    3914,
+    7262,
+    8170,
+    10644,
+    10787,
+    11001,
+    13996,
+    14950
+   ],
+   "zone": 26,
+   "name": "by the Shibuya 109",
+   "lon": 139.698,
    "lat": 35.66,
+   "sample": true
+  },
+  {
+   "x0": 180,
+   "y0": 32,
+   "cell": 2,
+   "angle": 0,
+   "toward": [
+    1,
+    -1
+   ],
+   "score": 0.506,
+   "parts": {
+    "readability": 0.785,
+    "interactables": 0.383,
+    "character": 0.379
+   },
+   "terms": {
+    "hidden": 0.818,
+    "terraced": 0.668,
+    "clearance": 0.867,
+    "water": 0,
+    "fire": 0,
+    "topples": 0,
+    "leaps": 1,
+    "bands": 0.667,
+    "chokepoints": 0.667,
+    "landmark": 0,
+    "signature": 0.905,
+    "richness": 0.252,
+    "age": 0.295
+   },
+   "facts": {
+    "buildings": 12,
+    "hiddenCells": 3.5,
+    "water": 0,
+    "burnable": 0,
+    "cut": 34,
+    "typology": "building.kodate"
+   },
+   "cutObjects": [
+    5592,
+    16086
+   ],
+   "zone": 3,
+   "name": "kodate blocks",
+   "lon": 139.708,
+   "lat": 35.694,
+   "sample": true
+  },
+  {
+   "x0": 180,
+   "y0": 196,
+   "cell": 2,
+   "angle": 26,
+   "toward": [
+    1,
+    1
+   ],
+   "score": 0.485,
+   "parts": {
+    "readability": 0.799,
+    "interactables": 0.3,
+    "character": 0.4
+   },
+   "terms": {
+    "hidden": 0.805,
+    "terraced": 0.67,
+    "clearance": 0.941,
+    "water": 0,
+    "fire": 0,
+    "topples": 0,
+    "leaps": 1,
+    "bands": 0,
+    "chokepoints": 1,
+    "landmark": 0.125,
+    "signature": 0.872,
+    "richness": 0.323,
+    "age": 0.134
+   },
+   "facts": {
+    "buildings": 9,
+    "hiddenCells": 3.75,
+    "water": 0,
+    "burnable": 0,
+    "cut": 15,
+    "landmark": "ntt-docomo-yoyogi-building",
+    "typology": "building.kodate"
+   },
+   "cutObjects": [
+    1290,
+    5879,
+    9615,
+    12690
+   ],
+   "zone": 12,
+   "name": "kodate blocks",
+   "lon": 139.708,
+   "lat": 35.68,
+   "sample": true
+  },
+  {
+   "x0": 36,
+   "y0": 244,
+   "cell": 1,
+   "angle": 27,
+   "toward": [
+    1,
+    1
+   ],
+   "score": 0.468,
+   "parts": {
+    "readability": 0.81,
+    "interactables": 0.267,
+    "character": 0.352
+   },
+   "terms": {
+    "hidden": 0.831,
+    "terraced": 0.622,
+    "clearance": 1,
+    "water": 0,
+    "fire": 0,
+    "topples": 0,
+    "leaps": 1,
+    "bands": 0.333,
+    "chokepoints": 0.333,
+    "landmark": 0.049,
+    "signature": 0.854,
+    "richness": 0.293,
+    "age": 0.05
+   },
+   "facts": {
+    "buildings": 13,
+    "hiddenCells": 3.25,
+    "water": 0,
+    "burnable": 0,
+    "cut": 0,
+    "landmark": "meiji-jingu-otorii",
+    "typology": "building.kodate"
+   },
+   "cutObjects": [],
+   "zone": 14,
+   "name": "kodate blocks",
+   "lon": 139.692,
+   "lat": 35.676,
+   "sample": true
+  },
+  {
+   "x0": 196,
+   "y0": 224,
+   "cell": 1,
+   "angle": 0,
+   "toward": [
+    -1,
+    -1
+   ],
+   "score": 0.459,
+   "parts": {
+    "readability": 0.684,
+    "interactables": 0.467,
+    "character": 0.301
+   },
+   "terms": {
+    "hidden": 0.74,
+    "terraced": 0.454,
+    "clearance": 0.859,
+    "water": 0,
+    "fire": 1,
+    "topples": 0,
+    "leaps": 0.667,
+    "bands": 0.333,
+    "chokepoints": 1,
+    "landmark": 0.067,
+    "signature": 0.597,
+    "richness": 0.339,
+    "age": 0.111
+   },
+   "facts": {
+    "buildings": 12,
+    "hiddenCells": 5,
+    "water": 0,
+    "burnable": 8,
+    "cut": 9,
+    "landmark": "meiji-jingu-otorii",
+    "typology": "building.civic"
+   },
+   "cutObjects": [
+    15879
+   ],
+   "zone": 15,
+   "name": "civic blocks",
+   "lon": 139.71,
+   "lat": 35.677,
+   "sample": true
+  },
+  {
+   "x0": 92,
+   "y0": 84,
+   "cell": 2,
+   "angle": 0,
+   "toward": [
+    -1,
+    1
+   ],
+   "score": 0.451,
+   "parts": {
+    "readability": 0.707,
+    "interactables": 0.367,
+    "character": 0.429
+   },
+   "terms": {
+    "hidden": 0.674,
+    "terraced": 0.528,
+    "clearance": 0.98,
+    "water": 0,
+    "fire": 0.333,
+    "topples": 0,
+    "leaps": 0.667,
+    "bands": 0.333,
+    "chokepoints": 1,
+    "landmark": 0.156,
+    "signature": 0.84,
+    "richness": 0.366,
+    "age": 0.256
+   },
+   "facts": {
+    "buildings": 11,
+    "hiddenCells": 6.25,
+    "water": 0,
+    "burnable": 1,
+    "cut": 5,
+    "landmark": "tokyo-metropolitan-government-building",
+    "typology": "building.zakkyo"
+   },
+   "cutObjects": [
+    6129,
+    6307,
+    15295
+   ],
+   "zone": 4,
+   "name": "zakkyo blocks",
+   "lon": 139.698,
+   "lat": 35.69,
+   "sample": true
+  },
+  {
+   "x0": 104,
+   "y0": 228,
+   "cell": 2,
+   "angle": 0,
+   "toward": [
+    1,
+    -1
+   ],
+   "score": 0.446,
+   "parts": {
+    "readability": 0.955,
+    "interactables": 0.217,
+    "character": 0.118
+   },
+   "terms": {
+    "hidden": 1,
+    "terraced": 0.851,
+    "clearance": 1,
+    "water": 0,
+    "fire": 0,
+    "topples": 0,
+    "leaps": 0.333,
+    "bands": 0.333,
+    "chokepoints": 0.667,
+    "landmark": 0.269,
+    "signature": 0.068,
+    "richness": 0,
+    "age": 0.115
+   },
+   "facts": {
+    "buildings": 5,
+    "hiddenCells": 0,
+    "water": 0,
+    "burnable": 44,
+    "cut": 0,
+    "landmark": "meiji-jingu-otorii",
+    "typology": "building.shrine"
+   },
+   "cutObjects": [],
+   "zone": 13,
+   "name": "shrine blocks",
+   "lon": 139.7,
+   "lat": 35.677,
    "sample": true
   },
   {
@@ -2261,667 +1921,659 @@
    "sample": true
   },
   {
-   "x0": 152,
-   "y0": 308,
+   "x0": 80,
+   "y0": 392,
    "cell": 1,
-   "angle": 45,
+   "angle": -43,
    "toward": [
-    1,
+    -1,
     1
    ],
-   "score": 0.41,
+   "score": 0.414,
    "parts": {
-    "readability": 0.581,
-    "interactables": 0.533,
-    "character": 0.414
+    "readability": 0.595,
+    "interactables": 0.7,
+    "character": 0.417
    },
    "terms": {
-    "hidden": 0.544,
-    "terraced": 0.481,
-    "clearance": 0.766,
-    "water": 0,
-    "fire": 0,
-    "topples": 0.5,
-    "leaps": 1,
-    "bands": 0.667,
-    "chokepoints": 1,
-    "landmark": 0.179,
-    "signature": 0.884,
-    "richness": 0.243,
-    "age": 0.23
-   },
-   "facts": {
-    "buildings": 8,
-    "hiddenCells": 8.75,
-    "water": 0,
-    "burnable": 0,
-    "cut": 15,
-    "landmark": "meiji-jingu-otorii",
-    "typology": "building.zakkyo"
-   },
-   "cutObjects": [
-    14076
-   ],
-   "zone": 17,
-   "name": "Harajuku",
-   "area": "Harajuku",
-   "lon": 139.705,
-   "lat": 35.67,
-   "sample": true
-  },
-  {
-   "x0": 156,
-   "y0": 32,
-   "cell": 1,
-   "angle": 12,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.398,
-   "parts": {
-    "readability": 0.69,
-    "interactables": 0.417,
-    "character": 0.345
-   },
-   "terms": {
-    "hidden": 0.57,
-    "terraced": 0.611,
-    "clearance": 1,
-    "water": 0,
-    "fire": 0.333,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0.333,
-    "chokepoints": 1,
-    "landmark": 0,
-    "signature": 0.864,
-    "richness": 0.215,
-    "age": 0.21
-   },
-   "facts": {
-    "buildings": 14,
-    "hiddenCells": 8.25,
-    "water": 0,
-    "burnable": 1,
-    "cut": 0,
-    "typology": "building.zakkyo"
-   },
-   "cutObjects": [],
-   "zone": 2,
-   "name": "zakkyo blocks",
-   "lon": 139.705,
-   "lat": 35.695,
-   "sample": true
-  },
-  {
-   "x0": 168,
-   "y0": 412,
-   "cell": 1,
-   "angle": -39,
-   "toward": [
-    1,
-    1
-   ],
-   "score": 0.388,
-   "parts": {
-    "readability": 0.717,
-    "interactables": 0.267,
-    "character": 0.415
-   },
-   "terms": {
-    "hidden": 0.596,
-    "terraced": 0.715,
-    "clearance": 0.938,
+    "hidden": 0.427,
+    "terraced": 0.652,
+    "clearance": 0.828,
     "water": 0,
     "fire": 0,
     "topples": 1,
-    "leaps": 0,
-    "bands": 0.333,
-    "chokepoints": 0,
-    "landmark": 0.129,
-    "signature": 0.805,
-    "richness": 0.402,
-    "age": 0.23
+    "leaps": 1,
+    "bands": 1,
+    "chokepoints": 1,
+    "landmark": 0.25,
+    "signature": 0.728,
+    "richness": 0.192,
+    "age": 0.5
    },
    "facts": {
-    "buildings": 13,
-    "hiddenCells": 7.75,
+    "buildings": 12,
+    "hiddenCells": 11,
     "water": 0,
     "burnable": 0,
-    "cut": 4,
+    "cut": 11,
     "landmark": "shibuya-109",
-    "typology": "building.zakkyo.quiet"
+    "typology": "building.zakkyo"
    },
    "cutObjects": [
-    9732,
-    16092,
-    18089
+    249,
+    9796,
+    18573
    ],
    "zone": 24,
    "name": "zakkyo blocks",
-   "lon": 139.706,
-   "lat": 35.661,
+   "lon": 139.697,
+   "lat": 35.662,
    "sample": true
   },
   {
-   "x0": 164,
-   "y0": 216,
+   "x0": 96,
+   "y0": 128,
    "cell": 1,
-   "angle": 43,
+   "angle": 0,
+   "toward": [
+    1,
+    1
+   ],
+   "score": 0.403,
+   "parts": {
+    "readability": 0.494,
+    "interactables": 0.65,
+    "character": 0.396
+   },
+   "terms": {
+    "hidden": 0.518,
+    "terraced": 0.597,
+    "clearance": 0.328,
+    "water": 0,
+    "fire": 1,
+    "topples": 1,
+    "leaps": 0,
+    "bands": 1,
+    "chokepoints": 0.667,
+    "landmark": 0.209,
+    "signature": 0.667,
+    "richness": 0.318,
+    "age": 0.358
+   },
+   "facts": {
+    "buildings": 6,
+    "hiddenCells": 9.25,
+    "water": 0,
+    "burnable": 10,
+    "cut": 43,
+    "landmark": "ntt-docomo-yoyogi-building",
+    "typology": "building.tower.shinjuku"
+   },
+   "cutObjects": [
+    6110,
+    10733,
+    18093
+   ],
+   "zone": 10,
+   "name": "towers",
+   "lon": 139.698,
+   "lat": 35.686,
+   "sample": true
+  },
+  {
+   "x0": 108,
+   "y0": 440,
+   "cell": 1,
+   "angle": 0,
    "toward": [
     -1,
     -1
    ],
-   "score": 0.372,
+   "score": 0.369,
    "parts": {
-    "readability": 0.582,
-    "interactables": 0.533,
-    "character": 0.436
+    "readability": 0.445,
+    "interactables": 0.7,
+    "character": 0.466
    },
    "terms": {
-    "hidden": 0.453,
-    "terraced": 0.546,
-    "clearance": 0.859,
+    "hidden": 0.414,
+    "terraced": 0.68,
+    "clearance": 0.219,
     "water": 0,
-    "fire": 0.333,
-    "topples": 0.5,
+    "fire": 0,
+    "topples": 1,
     "leaps": 1,
-    "bands": 0.667,
-    "chokepoints": 0.667,
-    "landmark": 0.151,
-    "signature": 0.874,
-    "richness": 0.337,
-    "age": 0.298
+    "bands": 1,
+    "chokepoints": 1,
+    "landmark": 0.326,
+    "signature": 0.85,
+    "richness": 0.155,
+    "age": 0.5
    },
    "facts": {
-    "buildings": 12,
-    "hiddenCells": 10.5,
+    "buildings": 14,
+    "hiddenCells": 11.25,
     "water": 0,
-    "burnable": 1,
-    "cut": 9,
+    "burnable": 0,
+    "cut": 50,
+    "landmark": "shibuya-109",
+    "typology": "building.zakkyo"
+   },
+   "cutObjects": [
+    4398,
+    5099,
+    5100
+   ],
+   "zone": 24,
+   "name": "by the Shibuya 109",
+   "lon": 139.7,
+   "lat": 35.658,
+   "sample": true
+  },
+  {
+   "x0": 28,
+   "y0": 260,
+   "cell": 1,
+   "angle": 11,
+   "toward": [
+    -1,
+    -1
+   ],
+   "score": 0.359,
+   "parts": {
+    "readability": 0.608,
+    "interactables": 0.367,
+    "character": 0.347
+   },
+   "terms": {
+    "hidden": 0.583,
+    "terraced": 0.462,
+    "clearance": 0.828,
+    "water": 0,
+    "fire": 0,
+    "topples": 0,
+    "leaps": 1,
+    "bands": 0.333,
+    "chokepoints": 1,
+    "landmark": 0.025,
+    "signature": 0.853,
+    "richness": 0.248,
+    "age": 0.147
+   },
+   "facts": {
+    "buildings": 9,
+    "hiddenCells": 8,
+    "water": 0,
+    "burnable": 0,
+    "cut": 11,
     "landmark": "meiji-jingu-otorii",
     "typology": "building.kodate"
    },
    "cutObjects": [
-    11932,
-    15613,
-    16421
+    10735,
+    11030,
+    11138,
+    11715
    ],
-   "zone": 12,
+   "zone": 14,
    "name": "kodate blocks",
+   "lon": 139.691,
+   "lat": 35.674,
+   "sample": true
+  },
+  {
+   "x0": 188,
+   "y0": 88,
+   "cell": 1,
+   "angle": 28,
+   "toward": [
+    1,
+    -1
+   ],
+   "score": 0.347,
+   "parts": {
+    "readability": 0.578,
+    "interactables": 0.783,
+    "character": 0.394
+   },
+   "terms": {
+    "hidden": 0.297,
+    "terraced": 0.842,
+    "clearance": 0.766,
+    "water": 0,
+    "fire": 1,
+    "topples": 1,
+    "leaps": 1,
+    "bands": 0.667,
+    "chokepoints": 1,
+    "landmark": 0.092,
+    "signature": 0.878,
+    "richness": 0.304,
+    "age": 0.183
+   },
+   "facts": {
+    "buildings": 13,
+    "hiddenCells": 13.5,
+    "water": 0,
+    "burnable": 7,
+    "cut": 15,
+    "landmark": "ntt-docomo-yoyogi-building",
+    "typology": "building.zakkyo"
+   },
+   "cutObjects": [
+    307,
+    5107,
+    15150,
+    16228
+   ],
+   "zone": 3,
+   "name": "zakkyo blocks",
+   "lon": 139.709,
+   "lat": 35.69,
+   "sample": true
+  },
+  {
+   "x0": 168,
+   "y0": 20,
+   "cell": 1,
+   "angle": 12,
+   "toward": [
+    -1,
+    -1
+   ],
+   "score": 0.331,
+   "parts": {
+    "readability": 0.541,
+    "interactables": 0.633,
+    "character": 0.331
+   },
+   "terms": {
+    "hidden": 0.401,
+    "terraced": 0.643,
+    "clearance": 0.672,
+    "water": 0,
+    "fire": 0,
+    "topples": 1,
+    "leaps": 1,
+    "bands": 0.667,
+    "chokepoints": 1,
+    "landmark": 0,
+    "signature": 0.837,
+    "richness": 0.231,
+    "age": 0.145
+   },
+   "facts": {
+    "buildings": 13,
+    "hiddenCells": 11.5,
+    "water": 0,
+    "burnable": 0,
+    "cut": 21,
+    "typology": "building.zakkyo"
+   },
+   "cutObjects": [
+    1538,
+    8932,
+    9719,
+    13044,
+    18110
+   ],
+   "zone": 2,
+   "name": "zakkyo blocks",
    "lon": 139.706,
-   "lat": 35.678,
+   "lat": 35.696,
+   "sample": true
+  },
+  {
+   "x0": 24,
+   "y0": 44,
+   "cell": 2,
+   "angle": 25,
+   "toward": [
+    -1,
+    1
+   ],
+   "score": 0.298,
+   "parts": {
+    "readability": 0.497,
+    "interactables": 0.65,
+    "character": 0.417
+   },
+   "terms": {
+    "hidden": 0.323,
+    "terraced": 0.655,
+    "clearance": 0.621,
+    "water": 0,
+    "fire": 1,
+    "topples": 1,
+    "leaps": 0,
+    "bands": 1,
+    "chokepoints": 0.667,
+    "landmark": 0.227,
+    "signature": 0.548,
+    "richness": 0.439,
+    "age": 0.5
+   },
+   "facts": {
+    "buildings": 10,
+    "hiddenCells": 13,
+    "water": 0,
+    "burnable": 11,
+    "cut": 97,
+    "landmark": "tokyo-metropolitan-government-building",
+    "typology": "building.tower.shinjuku"
+   },
+   "cutObjects": [
+    986,
+    9416,
+    13318,
+    13545,
+    13925
+   ],
+   "zone": 1,
+   "name": "towers",
+   "lon": 139.691,
+   "lat": 35.693,
+   "sample": true
+  },
+  {
+   "x0": 172,
+   "y0": 248,
+   "cell": 1,
+   "angle": -12,
+   "toward": [
+    1,
+    1
+   ],
+   "score": 0.255,
+   "parts": {
+    "readability": 0.562,
+    "interactables": 0.417,
+    "character": 0.36
+   },
+   "terms": {
+    "hidden": 0.375,
+    "terraced": 0.477,
+    "clearance": 1,
+    "water": 0,
+    "fire": 0.333,
+    "topples": 1,
+    "leaps": 0,
+    "bands": 0.333,
+    "chokepoints": 0.667,
+    "landmark": 0.192,
+    "signature": 0.609,
+    "richness": 0.34,
+    "age": 0.231
+   },
+   "facts": {
+    "buildings": 7,
+    "hiddenCells": 12,
+    "water": 0,
+    "burnable": 1,
+    "cut": 0,
+    "landmark": "meiji-jingu-otorii",
+    "typology": "building.zakkyo.quiet"
+   },
+   "cutObjects": [],
+   "zone": 15,
+   "name": "zakkyo blocks near Harajuku",
+   "area": "Harajuku",
+   "lon": 139.707,
+   "lat": 35.675,
+   "sample": true
+  },
+  {
+   "x0": 92,
+   "y0": 104,
+   "cell": 1,
+   "angle": -25,
+   "toward": [
+    -1,
+    -1
+   ],
+   "score": 0.235,
+   "parts": {
+    "readability": 0.529,
+    "interactables": 0.233,
+    "character": 0.418
+   },
+   "terms": {
+    "hidden": 0.44,
+    "terraced": 0.451,
+    "clearance": 0.781,
+    "water": 0,
+    "fire": 0,
+    "topples": 0,
+    "leaps": 0.333,
+    "bands": 0.667,
+    "chokepoints": 0.333,
+    "landmark": 0.166,
+    "signature": 0.994,
+    "richness": 0.19,
+    "age": 0.15
+   },
+   "facts": {
+    "buildings": 12,
+    "hiddenCells": 10.75,
+    "water": 0,
+    "burnable": 0,
+    "cut": 14,
+    "landmark": "tokyo-metropolitan-government-building",
+    "typology": "building.zakkyo.quiet"
+   },
+   "cutObjects": [
+    3331,
+    6005,
+    8741,
+    9186,
+    13537,
+    18761
+   ],
+   "zone": 4,
+   "name": "zakkyo blocks",
+   "lon": 139.698,
+   "lat": 35.688,
+   "sample": true
+  },
+  {
+   "x0": 44,
+   "y0": 112,
+   "cell": 2,
+   "angle": 0,
+   "toward": [
+    -1,
+    -1
+   ],
+   "score": 0.144,
+   "parts": {
+    "readability": 0.466,
+    "interactables": 0.483,
+    "character": 0.425
+   },
+   "terms": {
+    "hidden": 0.206,
+    "terraced": 0.544,
+    "clearance": 0.84,
+    "water": 0,
+    "fire": 1,
+    "topples": 1,
+    "leaps": 0,
+    "bands": 0.667,
+    "chokepoints": 0,
+    "landmark": 0.286,
+    "signature": 0.561,
+    "richness": 0.383,
+    "age": 0.5
+   },
+   "facts": {
+    "buildings": 9,
+    "hiddenCells": 15.25,
+    "water": 0,
+    "burnable": 12,
+    "cut": 41,
+    "landmark": "tokyo-metropolitan-government-building",
+    "typology": "building.tower.shinjuku"
+   },
+   "cutObjects": [
+    14578,
+    18783,
+    18784,
+    18785
+   ],
+   "zone": 4,
+   "name": "by the Tokyo Metropolitan Government Building",
+   "lon": 139.693,
+   "lat": 35.687,
+   "sample": true
+  },
+  {
+   "x0": 116,
+   "y0": 20,
+   "cell": 2,
+   "angle": 15,
+   "toward": [
+    -1,
+    1
+   ],
+   "score": 0.102,
+   "parts": {
+    "readability": 0.399,
+    "interactables": 0.683,
+    "character": 0.383
+   },
+   "terms": {
+    "hidden": 0.115,
+    "terraced": 0.43,
+    "clearance": 0.875,
+    "water": 0,
+    "fire": 0.333,
+    "topples": 1,
+    "leaps": 1,
+    "bands": 0.667,
+    "chokepoints": 1,
+    "landmark": 0,
+    "signature": 0.788,
+    "richness": 0.286,
+    "age": 0.5
+   },
+   "facts": {
+    "buildings": 10,
+    "hiddenCells": 17,
+    "water": 0,
+    "burnable": 1,
+    "cut": 32,
+    "typology": "building.zakkyo"
+   },
+   "cutObjects": [
+    8884,
+    8885
+   ],
+   "zone": 2,
+   "name": "zakkyo blocks",
+   "lon": 139.701,
+   "lat": 35.696,
+   "sample": true
+  },
+  {
+   "x0": 52,
+   "y0": 44,
+   "cell": 1,
+   "angle": 28,
+   "toward": [
+    -1,
+    -1
+   ],
+   "score": 0.038,
+   "parts": {
+    "readability": 0.418,
+    "interactables": 0.55,
+    "character": 0.342
+   },
+   "terms": {
+    "hidden": 0.102,
+    "terraced": 0.629,
+    "clearance": 0.734,
+    "water": 1,
+    "fire": 0,
+    "topples": 1,
+    "leaps": 0,
+    "bands": 1,
+    "chokepoints": 0,
+    "landmark": 0.201,
+    "signature": 0.461,
+    "richness": 0.326,
+    "age": 0.413
+   },
+   "facts": {
+    "buildings": 9,
+    "hiddenCells": 17.25,
+    "water": 6,
+    "burnable": 0,
+    "cut": 17,
+    "landmark": "tokyo-metropolitan-government-building",
+    "typology": "building.commercial"
+   },
+   "cutObjects": [
+    1619,
+    1752,
+    13501,
+    14774
+   ],
+   "zone": 0,
+   "name": "commercial blocks",
+   "lon": 139.694,
+   "lat": 35.694,
    "sample": true
   },
   {
    "x0": 140,
-   "y0": 356,
+   "y0": 352,
    "cell": 1,
    "angle": 38,
    "toward": [
     1,
     -1
    ],
-   "score": 0.357,
+   "score": -0.097,
    "parts": {
-    "readability": 0.616,
-    "interactables": 0.467,
-    "character": 0.404
+    "readability": 0.4,
+    "interactables": 0.317,
+    "character": 0.305
    },
    "terms": {
-    "hidden": 0.466,
-    "terraced": 0.663,
-    "clearance": 0.828,
+    "hidden": 0.063,
+    "terraced": 0.602,
+    "clearance": 0.766,
     "water": 0,
     "fire": 0,
     "topples": 1,
-    "leaps": 0.333,
+    "leaps": 0,
     "bands": 0.333,
-    "chokepoints": 1,
-    "landmark": 0.09,
-    "signature": 0.823,
-    "richness": 0.321,
-    "age": 0.329
+    "chokepoints": 0.333,
+    "landmark": 0.076,
+    "signature": 0.565,
+    "richness": 0.301,
+    "age": 0.252
    },
    "facts": {
-    "buildings": 8,
-    "hiddenCells": 10.25,
+    "buildings": 7,
+    "hiddenCells": 18,
     "water": 0,
     "burnable": 0,
-    "cut": 11,
+    "cut": 15,
     "landmark": "shibuya-109",
-    "typology": "building.kodate"
+    "typology": "building.office"
    },
    "cutObjects": [
-    1315,
-    3805,
-    7396,
-    11440,
-    15226,
-    16351
+    7319,
+    10905,
+    12211
    ],
    "zone": 22,
-   "name": "kodate blocks near Harajuku",
+   "name": "office blocks near Harajuku",
    "area": "Harajuku",
    "lon": 139.703,
    "lat": 35.666,
-   "sample": true
-  },
-  {
-   "x0": 168,
-   "y0": 288,
-   "cell": 2,
-   "angle": 34,
-   "toward": [
-    -1,
-    -1
-   ],
-   "score": 0.34,
-   "parts": {
-    "readability": 0.501,
-    "interactables": 0.65,
-    "character": 0.444
-   },
-   "terms": {
-    "hidden": 0.375,
-    "terraced": 0.406,
-    "clearance": 0.84,
-    "water": 0,
-    "fire": 1,
-    "topples": 0.5,
-    "leaps": 0.333,
-    "bands": 1,
-    "chokepoints": 1,
-    "landmark": 0.166,
-    "signature": 0.768,
-    "richness": 0.354,
-    "age": 0.5
-   },
-   "facts": {
-    "buildings": 7,
-    "hiddenCells": 12,
-    "water": 0,
-    "burnable": 14,
-    "cut": 41,
-    "landmark": "meiji-jingu-otorii",
-    "typology": "building.zakkyo"
-   },
-   "cutObjects": [
-    4624,
-    14224,
-    16856
-   ],
-   "zone": 18,
-   "name": "Harajuku",
-   "area": "Harajuku",
-   "lon": 139.707,
-   "lat": 35.671,
-   "sample": true
-  },
-  {
-   "x0": 100,
-   "y0": 96,
-   "cell": 1,
-   "angle": -14,
-   "toward": [
-    -1,
-    1
-   ],
-   "score": 0.316,
-   "parts": {
-    "readability": 0.634,
-    "interactables": 0.317,
-    "character": 0.354
-   },
-   "terms": {
-    "hidden": 0.505,
-    "terraced": 0.639,
-    "clearance": 0.859,
-    "water": 0,
-    "fire": 0,
-    "topples": 0.5,
-    "leaps": 0.667,
-    "bands": 0.333,
-    "chokepoints": 0.333,
-    "landmark": 0.14,
-    "signature": 0.806,
-    "richness": 0.244,
-    "age": 0.06
-   },
-   "facts": {
-    "buildings": 9,
-    "hiddenCells": 9.5,
-    "water": 0,
-    "burnable": 0,
-    "cut": 9,
-    "landmark": "ntt-docomo-yoyogi-building",
-    "typology": "building.zakkyo.quiet"
-   },
-   "cutObjects": [
-    6129,
-    11141
-   ],
-   "zone": 4,
-   "name": "zakkyo blocks",
-   "lon": 139.699,
-   "lat": 35.689,
-   "sample": true
-  },
-  {
-   "x0": 168,
-   "y0": 188,
-   "cell": 1,
-   "angle": 31,
-   "toward": [
-    -1,
-    1
-   ],
-   "score": 0.297,
-   "parts": {
-    "readability": 0.467,
-    "interactables": 0.333,
-    "character": 0.423
-   },
-   "terms": {
-    "hidden": 0.531,
-    "terraced": 0.668,
-    "clearance": 0.109,
-    "water": 0,
-    "fire": 0,
-    "topples": 0,
-    "leaps": 0.667,
-    "bands": 0.667,
-    "chokepoints": 0.667,
-    "landmark": 0.203,
-    "signature": 0.846,
-    "richness": 0.307,
-    "age": 0.213
-   },
-   "facts": {
-    "buildings": 11,
-    "hiddenCells": 9,
-    "water": 0,
-    "burnable": 0,
-    "cut": 57,
-    "landmark": "ntt-docomo-yoyogi-building",
-    "typology": "building.zakkyo.quiet"
-   },
-   "cutObjects": [
-    7326,
-    14655
-   ],
-   "zone": 12,
-   "name": "zakkyo blocks",
-   "lon": 139.706,
-   "lat": 35.681,
-   "sample": true
-  },
-  {
-   "x0": 188,
-   "y0": 340,
-   "cell": 1,
-   "angle": 30,
-   "toward": [
-    1,
-    -1
-   ],
-   "score": 0.273,
-   "parts": {
-    "readability": 0.564,
-    "interactables": 0.267,
-    "character": 0.287
-   },
-   "terms": {
-    "hidden": 0.544,
-    "terraced": 0.466,
-    "clearance": 0.719,
-    "water": 0,
-    "fire": 1,
-    "topples": 0,
-    "leaps": 0,
-    "bands": 0.333,
-    "chokepoints": 0.333,
-    "landmark": 0,
-    "signature": 0.611,
-    "richness": 0.34,
-    "age": 0.123
-   },
-   "facts": {
-    "buildings": 6,
-    "hiddenCells": 8.75,
-    "water": 0,
-    "burnable": 6,
-    "cut": 18,
-    "typology": "building.zakkyo.quiet"
-   },
-   "cutObjects": [
-    738,
-    16752,
-    17688
-   ],
-   "zone": 18,
-   "name": "zakkyo blocks near Harajuku",
-   "area": "Harajuku",
-   "lon": 139.709,
-   "lat": 35.667,
-   "sample": true
-  },
-  {
-   "x0": 144,
-   "y0": 408,
-   "cell": 2,
-   "angle": -19,
-   "toward": [
-    -1,
-    1
-   ],
-   "score": 0.175,
-   "parts": {
-    "readability": 0.39,
-    "interactables": 0.433,
-    "character": 0.415
-   },
-   "terms": {
-    "hidden": 0.31,
-    "terraced": 0.495,
-    "clearance": 0.41,
-    "water": 0,
-    "fire": 0.667,
-    "topples": 0,
-    "leaps": 0.333,
-    "bands": 0.667,
-    "chokepoints": 1,
-    "landmark": 0.207,
-    "signature": 0.728,
-    "richness": 0.345,
-    "age": 0.321
-   },
-   "facts": {
-    "buildings": 14,
-    "hiddenCells": 13.25,
-    "water": 0,
-    "burnable": 2,
-    "cut": 151,
-    "landmark": "shibuya-109",
-    "typology": "building.zakkyo"
-   },
-   "cutObjects": [
-    494,
-    1338,
-    3325,
-    6145,
-    6266,
-    9987,
-    11023,
-    14767,
-    15747
-   ],
-   "zone": 24,
-   "name": "zakkyo blocks",
-   "lon": 139.704,
-   "lat": 35.661,
-   "sample": true
-  },
-  {
-   "x0": 100,
-   "y0": 108,
-   "cell": 1,
-   "angle": -24,
-   "toward": [
-    -1,
-    1
-   ],
-   "score": 0.138,
-   "parts": {
-    "readability": 0.31,
-    "interactables": 0.333,
-    "character": 0.389
-   },
-   "terms": {
-    "hidden": 0.362,
-    "terraced": 0.451,
-    "clearance": 0.047,
-    "water": 0,
-    "fire": 0,
-    "topples": 0,
-    "leaps": 1,
-    "bands": 0.667,
-    "chokepoints": 0.333,
-    "landmark": 0.176,
-    "signature": 0.79,
-    "richness": 0.361,
-    "age": 0.058
-   },
-   "facts": {
-    "buildings": 12,
-    "hiddenCells": 12.25,
-    "water": 0,
-    "burnable": 0,
-    "cut": 61,
-    "landmark": "ntt-docomo-yoyogi-building",
-    "typology": "building.zakkyo"
-   },
-   "cutObjects": [
-    2615,
-    4905,
-    4910,
-    4912,
-    4913,
-    4914,
-    4916,
-    16815,
-    17564,
-    18705
-   ],
-   "zone": 4,
-   "name": "zakkyo blocks",
-   "lon": 139.699,
-   "lat": 35.688,
-   "sample": true
-  },
-  {
-   "x0": 160,
-   "y0": 396,
-   "cell": 1,
-   "angle": 41,
-   "toward": [
-    1,
-    -1
-   ],
-   "score": 0.071,
-   "parts": {
-    "readability": 0.26,
-    "interactables": 0.8,
-    "character": 0.423
-   },
-   "terms": {
-    "hidden": 0.076,
-    "terraced": 0.363,
-    "clearance": 0.469,
-    "water": 0,
-    "fire": 1,
-    "topples": 1,
-    "leaps": 0.667,
-    "bands": 1,
-    "chokepoints": 1,
-    "landmark": 0.141,
-    "signature": 0.813,
-    "richness": 0.247,
-    "age": 0.5
-   },
-   "facts": {
-    "buildings": 8,
-    "hiddenCells": 17.75,
-    "water": 0,
-    "burnable": 4,
-    "cut": 34,
-    "landmark": "shibuya-109",
-    "typology": "building.zakkyo"
-   },
-   "cutObjects": [
-    3189,
-    5194,
-    7365,
-    7438,
-    10811,
-    12659,
-    15474
-   ],
-   "zone": 22,
-   "name": "zakkyo blocks",
-   "lon": 139.706,
-   "lat": 35.662,
-   "sample": true
-  },
-  {
-   "x0": 100,
-   "y0": 128,
-   "cell": 1,
-   "angle": 0,
-   "toward": [
-    -1,
-    1
-   ],
-   "score": -0.061,
-   "parts": {
-    "readability": 0.239,
-    "interactables": 0.6,
-    "character": 0.324
-   },
-   "terms": {
-    "hidden": 0.049,
-    "terraced": 0.721,
-    "clearance": 0,
-    "water": 0,
-    "fire": 1,
-    "topples": 1,
-    "leaps": 0,
-    "bands": 1,
-    "chokepoints": 0.333,
-    "landmark": 0.224,
-    "signature": 0.48,
-    "richness": 0.237,
-    "age": 0.358
-   },
-   "facts": {
-    "buildings": 7,
-    "hiddenCells": 18.25,
-    "water": 0,
-    "burnable": 3,
-    "cut": 69,
-    "landmark": "ntt-docomo-yoyogi-building",
-    "typology": "building.tower.shinjuku"
-   },
-   "cutObjects": [
-    6112,
-    14465,
-    18093
-   ],
-   "zone": 10,
-   "name": "towers",
-   "lon": 139.699,
-   "lat": 35.686,
    "sample": true
   }
  ]
