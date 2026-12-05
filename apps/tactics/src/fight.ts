@@ -1,4 +1,4 @@
-import { cameraRay, veilLayer, type Entity, type Rotation, type VeilLayer, type WorldView } from "@pixelworlds/engine";
+import { cameraRay, veilLayer, type Entity, type Rotation, type TopDownSprite, type VeilLayer, type WorldView } from "@pixelworlds/engine";
 import { boardBounds, boardCellAt, toBoard, toWorld, type Board } from "@pixelworlds/engine/boards";
 import {
   A_BURNS,
@@ -64,6 +64,7 @@ import {
   fallen,
 } from "@pixelworlds/tactics";
 import type { Brain, } from "./brain";
+import { holdArt, weaponArt } from "./actionArt";
 import { BoardGlass, type FireLine, type Shot } from "./glass";
 import { TacticalMap, mapAxis } from "./map";
 import { sound } from "./sound";
@@ -228,6 +229,43 @@ const UNIT_SIZE = 0.8;
 /** How far the city round the board moves toward dark asphalt (D-197, D-221): the board the fight's ground, the city still seen. */
 const VEIL = 0.465;
 /** Hit points as a bar of segments, one a point (after Into the Breach): lit in the text's colour while it lasts. */
+/** A baked sprite on a canvas of its own. */
+function spriteCanvas(img: TopDownSprite): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [img.width, img.height];
+  canvas.getContext("2d")!.putImageData(new ImageData(img.rgba, img.width, img.height), 0, 0);
+  return canvas;
+}
+
+/**
+ * A unit's square portrait (D-232): its picture and its idle pose side by
+ * side, each where its anchor puts it, in a square round both (32 pixels, or
+ * more for a big one) with the unit in its middle; without an idle pose, its
+ * picture again a pixel higher.
+ */
+function portrait(base: TopDownSprite, idle: TopDownSprite | null): { src: string; side: number } {
+  const frames = [base, idle ?? { ...base, top: base.top - 1 }];
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const f of frames)
+    for (let j = 0; j < f.height; j++)
+      for (let i = 0; i < f.width; i++)
+        if (f.rgba[(j * f.width + i) * 4 + 3]) [x0, y0, x1, y1] = [Math.min(x0, f.left + i), Math.min(y0, f.top + j), Math.max(x1, f.left + i + 1), Math.max(y1, f.top + j + 1)];
+  const side = Math.max(32, x1 - x0 + 4, y1 - y0 + 4);
+  const [ox, oy] = [Math.floor((x0 + x1 - side) / 2), Math.floor((y0 + y1 - side) / 2)];
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [side * 2, side];
+  const g = canvas.getContext("2d")!;
+  frames.forEach((f, n) => {
+    g.save();
+    g.beginPath();
+    g.rect(n * side, 0, side, side);
+    g.clip();
+    g.drawImage(spriteCanvas(f), n * side + f.left - ox, f.top - oy);
+    g.restore();
+  });
+  return { src: canvas.toDataURL(), side };
+}
+
 const pips = (hp: number, max: number) => `<span class="hpbar">${"<i></i>".repeat(Math.max(0, hp))}${'<i class="off"></i>'.repeat(Math.max(0, max - hp))}</span>`;
 /** People, as a mark: a figure before a count. */
 const PERSON = `<svg class="person" viewBox="0 0 5 8" aria-label="people"><rect x="1.5" width="2" height="2"/><rect x="1" y="2.5" width="3" height="3"/><rect x="1" y="5.5" width="1" height="2.5"/><rect x="3" y="5.5" width="1" height="2.5"/></svg>`;
@@ -488,12 +526,12 @@ export class Fight {
       // and as the city view draws it, for the strike list: one size whatever the board's cells
       const face = this.unitModel(kind, 0, { scale: FACE_SCALE, renderScale: rs });
       if (!("boxes" in face)) continue;
-      void this.view.bakeSpriteImage(face.boxes, { projection: "steep", ...palette }).then((img) => {
+      // and its idle pose, for its portrait (D-232)
+      const bake = (boxes?: typeof face.boxes) => (boxes ? this.view.bakeSpriteImage(boxes, { projection: "steep", ...palette }) : Promise.resolve(null));
+      void Promise.all([bake(face.boxes), bake(face.poses?.idle)]).then(([img, idle]) => {
         if (!img || this.phase === "over") return;
-        const canvas = document.createElement("canvas");
-        [canvas.width, canvas.height] = [img.width, img.height];
-        canvas.getContext("2d")!.putImageData(new ImageData(img.rgba, img.width, img.height), 0, 0);
-        this.faces.set(kind, canvas.toDataURL());
+        this.faces.set(kind, spriteCanvas(img).toDataURL());
+        this.portraits.set(kind, portrait(img, idle));
         this.panels();
       });
     }
@@ -501,6 +539,18 @@ export class Fight {
 
   /** Each kind of unit's picture for the strike list (D-221), once baked. */
   private readonly faces = new Map<FighterKind, string>();
+  /** Each kind's square portrait (D-232): its picture and its idle pose side by side. */
+  private readonly portraits = new Map<FighterKind, { src: string; side: number }>();
+
+  /** A kind of unit's portrait at a whole multiple of its pixels, its two frames by turns when `idle`; its name till it's baked. */
+  private portrait(kind: FighterKind, scale: number, idle = false): string {
+    const p = this.portraits.get(kind);
+    if (!p) return `<i class="portrait none">${FIGHTERS[kind].name}</i>`;
+    const s = p.side * scale;
+    // the idle's phase kept from when the fight began, so redrawing the panel doesn't restart it
+    const phase = idle ? `;animation-delay:-${Math.round(performance.now() % 1100)}ms` : "";
+    return `<i class="portrait${idle ? " idle" : ""}" style="width:${s}px;height:${s}px;background-image:url(${p.src})${phase}"></i>`;
+  }
 
   /** A kind of unit in the strike list: its picture on its side's colour, as on the board; its name on hover (its name till the picture's baked). */
   private face = (kind: FighterKind): string => {
@@ -1514,28 +1564,48 @@ export class Fight {
     return cells.reduce((a, b) => (Math.hypot((b % w) - mx, Math.floor(b / w) - my) < Math.hypot((a % w) - mx, Math.floor(a / w) - my) ? b : a));
   }
 
+  /**
+   * The rig chosen (D-232): its name, pilot, hit points and how it moves in
+   * a row over its portrait idling, and beside the portrait each of its
+   * actions as a picture of what it does, to choose by a click (in its move,
+   * struck from where it stands), and holding fire.
+   */
+  private detail(u: number): string {
+    const c = this.c;
+    const f = FIGHTERS[c.roster[u]!];
+    const moves = `move ${f.move} · climb ${f.climb} m${f.flying ? " · flies" : f.leaps ? " · leaps" : ""}`;
+    const acts = weaponsOf(c, u)
+      .map((w, i) => {
+        const on = i === this.weapon && this.phase === "strike";
+        const dmg = w.damage ? `<small class="dmg">${"<i></i>".repeat(w.damage)}</small>` : "";
+        return `<button class="act${on ? " on" : ""}" data-rig="${u}" data-weapon="${i}" title="${w.name}: ${weaponWhat(w)}">${weaponArt(w, weaponWhat(w))}<span>${w.name}</span>${dmg}</button>`;
+      })
+      .join("");
+    const hold = `<button class="act hold" data-act="hold" title="Hold fire: this rig does nothing more this turn (X)">${holdArt()}<span>hold</span></button>`;
+    return `<div class="detail">
+      <div class="who"><b>${f.name}</b>${this.pilots[u] ? `<small class="pilot">${this.pilots[u]}</small>` : ""}<span class="hp">${pips(c.hp[u]!, this.maxHp(u))}</span><small class="moves">${moves}</small></div>
+      <div class="row">${this.portrait(c.roster[u]!, 3, true)}<div class="acts">${acts}${hold}</div></div>
+    </div>`;
+  }
+
   private panels(): void {
     const c = this.c;
     const o = outcome(this.start, c);
+    // the squad (D-232): each rig's portrait and hit points, its name, pilot and where it stands on hover
     const rigs = c.roster
       .map((k, u) => ({ k, u }))
       .filter(({ u }) => teamOf(c, u) === SQUAD)
       .map(({ k, u }) => {
         const f = FIGHTERS[k];
         const state = c.hp[u]! <= 0 ? "down" : this.acted.has(u) ? "done" : u === this.selected ? "selected" : "";
-        const roof = structureAt(c, c.pos[u]!) >= 0 ? `<span class="tag">on a roof</span>` : "";
-        // each weapon a card (D-172): its name, what it does in short, the whole on hover
-        const weapons = weaponsOf(c, u)
-          .map(
-            (w, i) =>
-              `<button class="weapon${u === this.selected && i === this.weapon && this.phase === "strike" ? " on" : ""}" data-rig="${u}" data-weapon="${i}" title="${w.name}: ${weaponWhat(w)}">${w.name}<small>${weaponShort(w)}</small></button>`,
-          )
-          .join("");
+        const roof = structureAt(c, c.pos[u]!) >= 0 ? " · on a roof" : "";
+        const said = `${f.name}${this.pilots[u] ? ` (${this.pilots[u]})` : ""} · ${c.hp[u]!} of ${this.maxHp(u)}${roof}${state === "done" ? " · done" : state === "down" ? " · down" : ""}`;
         // a joint finale (D-187): the other squad's rigs named as theirs
-        const theirs = this.joint && !this.joint.mine.has(u) ? ` <small class="theirs">${this.joint.partner}</small>` : "";
-        return `<div class="card ${state}${theirs ? " partner" : ""}" data-rig="${u}"><b>${f.name}</b>${this.pilots[u] ? ` <small class="pilot">${this.pilots[u]}</small>` : ""}${theirs} <span class="hp">${pips(c.hp[u]!, this.maxHp(u))}</span> ${roof}<div class="weapons">${weapons}</div></div>`;
+        const theirs = this.joint && !this.joint.mine.has(u) ? `<small class="theirs">${this.joint.partner}</small>` : "";
+        return `<div class="card ${state}${theirs ? " partner" : ""}" data-rig="${u}" title="${said}">${this.portrait(k, 2)}<span class="hp">${pips(c.hp[u]!, this.maxHp(u))}</span>${theirs}</div>`;
       })
       .join("");
+    const detail = this.selected >= 0 && teamOf(c, this.selected) === SQUAD ? this.detail(this.selected) : "";
     const said = this.strikesSaid(c);
     const threats = [...this.order(c).entries()]
       .map(([u, n]) => {
@@ -1578,10 +1648,9 @@ export class Fight {
     this.hud.innerHTML = `
       <div class="top"><b>${this.title}</b> · round ${round} of ${this.rounds} · ${Math.round(o.lost)} people lost${outlook}</div>
       ${bonus}
-      <div class="squad">${rigs}<div class="keys">Click a rig, a cell, a target. <kbd>←↑→↓</kbd> cursor · <kbd>Space</kbd> act there · <kbd>Tab</kbd> next rig / weapon · <kbd>X</kbd> hold fire · right-click, <kbd>Esc</kbd> back · <kbd>WASD</kbd>/drag pan · <kbd>Q</kbd>/<kbd>E</kbd> turn · <kbd>1</kbd>–<kbd>6</kbd> zoom · <kbd>M</kbd> larger map · <kbd>C</kbd> the city · <kbd>V</kbd> cutaway ${this.pinned ? "on" : "auto"}</div></div>
+      <div class="squad">${rigs}</div>
+      <div class="side">
       <div class="threats"><div class="head">Invaders strike in order</div>${threats || "<div class=threat>none aiming</div>"}${arrivals}</div>
-      <div class="foot">
-      <div class="say"></div>
       <div class="bar">
         ${this.phase === "strike" ? `<button data-act="back" title="Take back this rig's move (right-click or Esc)">Undo <kbd>Esc</kbd></button>` : ""}
         <button data-act="end" ${this.phase === "busy" || this.phase === "over" ? "disabled" : ""}>End turn <kbd>Enter</kbd></button>
@@ -1592,12 +1661,14 @@ export class Fight {
         <button data-act="help" title="Symbols and rules (?)">Help <kbd>?</kbd></button>
       </div>
       </div>
+      <div class="foot">${detail}<div class="say"></div></div>
       ${
         this.helpOpen
           ? `<div class="help-overlay" data-act="help">
               <div class="help-box" data-stop>
                 <h3>Field Guide</h3>
                 <dl>
+                  <dt>Keys</dt><dd>Click a rig, a cell, a target. <kbd>←↑→↓</kbd> cursor · <kbd>Space</kbd> act there · <kbd>Tab</kbd> next rig / weapon · <kbd>X</kbd> hold fire · right-click, <kbd>Esc</kbd> back · <kbd>WASD</kbd>/drag pan · <kbd>Q</kbd>/<kbd>E</kbd> turn · <kbd>1</kbd>–<kbd>6</kbd> zoom · <kbd>M</kbd> larger map · <kbd>C</kbd> the city · <kbd>V</kbd> cutaway ${this.pinned ? "on" : "auto"}</dd>
                   <dt>Weapons</dt><dd><b>■</b> damage · <b>↦ 1</b> melee · <b>↦ line</b> straight shot · <b>↦ 2–4</b> lob over buildings · <b>lift ⤴ 2</b> hoist a neighbour · <b>push</b> shoves the target one cell on (bump = +1 damage to both) · <b>push round</b> (lobs) shoves the 4 cells round where it lands outward, not the cell hit</dd>
                   <dt>Heights</dt><dd>Roof borders show height: <b>≤6 m</b> low · <b>≤15 m</b> rigs climb · <b>≤40 m</b> mid-rise · <b>40+</b> towers. Attacking from <b>${HIGH_GROUND_M} m+</b> above deals <b>+1</b> damage.</dd>
                   <dt>Hazards</dt><dd><b>Red stripes</b> mark invader strikes · <b>Water</b> drowns walkers · <b>Fire</b> burns units &amp; spreads on grass/trees · <b>Tall towers</b> topple when destroyed, crushing cells in line.</dd>
@@ -1612,6 +1683,12 @@ export class Fight {
           : ""
       }`;
     this.hud.querySelector<HTMLElement>(".say")!.textContent = this.message;
+    // the right column ends over the small map, the bottom row beside it (D-232)
+    const map = this.map.el;
+    if (!map.classList.contains("big") && map.offsetHeight) {
+      this.hud.style.setProperty("--map-w", `${map.offsetWidth}px`);
+      this.hud.style.setProperty("--map-h", `${map.offsetHeight}px`);
+    }
     this.hud.onclick = (e) => {
       const t = e.target as HTMLElement;
       const act = t.closest<HTMLElement>("[data-act]")?.dataset.act;
@@ -1625,7 +1702,7 @@ export class Fight {
         this.helpOpen = !this.helpOpen;
         return this.panels();
       }
-      if (act) return void this.key({ end: "enter", reset: "u", hint: "h", assist: "o" }[act]!);
+      if (act) return void this.key({ end: "enter", reset: "u", hint: "h", assist: "o", hold: "x" }[act]!);
       const weapon = t.closest<HTMLElement>("[data-weapon]");
       if (weapon) return this.chooseWeapon(Number(weapon.dataset.rig), Number(weapon.dataset.weapon));
       const card = t.closest<HTMLElement>("[data-rig]");
@@ -1682,7 +1759,12 @@ export class Fight {
   }
 
   private chooseWeapon(u: number, w: number): void {
-    if (u !== this.selected || this.phase !== "strike") return;
+    if (u !== this.selected || (this.phase !== "strike" && this.phase !== "move")) return;
+    // an action chosen in the rig's move (D-232): struck from where it stands
+    if (this.phase === "move") {
+      this.phase = "strike";
+      this.sync();
+    }
     this.weapon = w;
     this.lift = -1;
     this.preview = null;
