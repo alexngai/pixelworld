@@ -92,7 +92,7 @@ void main() {
   float e = floor(z * 16777215.0 + 0.5);
   vec4 m = texelFetch(uFrame, ivec2(fc), 0);
   float em = dot(floor(m.gba * 255.0 + 0.5), vec3(65536.0, 256.0, 1.0));
-  if (e + 2.0 >= em) discard;  // only where it stood in front of what's drawn
+  if (e + 4.0 >= em) discard;  // only where it stood in front of what's drawn (past the depth's last two bits)
   o = vec4(texelFetch(uPalette, ivec2(int(t.r * 255.0 + 0.5), uLut), 0).rgb, uAlpha);
 }
 `;
@@ -148,6 +148,7 @@ uniform vec4 uReveal[${MAX_REVEALS}];       // each reveal's ellipse: centre, ra
 uniform float uRevealS[${MAX_REVEALS}];     // its sprite's u + v
 uniform float uRevealDensity[${MAX_REVEALS}];
 uniform vec3 uSumUV;        // a surface's u + v from its screen point and depth (D-195)
+uniform int uPage;          // kept in the depth's last two bits: 1 the entities' own palette (D-223), 2 a sprite (D-226)
 out vec4 o;
 
 const float BAYER[16] = float[16](
@@ -188,11 +189,12 @@ void main() {
   gl_FragDepth = z;
   if (uMode == 1) {
     if (((tp.x + tp.y) & 1) == 1) discard;  // a checker on the sprite's own art pixels
-    o = vec4(uSilhouette, 0.0, 0.0, 1.0);
+    o = vec4(uSilhouette, 0.0, 0.0, 0.0);  // depth 0, so the world's palette
   } else {
     // the depth again, 24 bits in the spare channels, for atmosphere passes
     // (cheaper to read back than a depth texture; the palette pass reads R only)
     float e = floor(z * 16777215.0 + 0.5);
+    e = e - mod(e, 4.0) + float(uPage);
     o = vec4(t.r, floor(e / 65536.0) / 255.0, mod(floor(e / 256.0), 256.0) / 255.0, mod(e, 256.0) / 255.0);
   }
 }
@@ -212,11 +214,20 @@ uniform highp sampler2D uIndex;
 uniform highp sampler2D uPalette;
 uniform vec2 uCanvas;
 uniform int uLut;
+uniform int uEntityRow;  // the entities' own palette, for a pixel whose depth's last bit is set (D-223)
+uniform highp sampler2D uUnder;  // a canvas over the world and under its sprites, premultiplied (D-226)
+uniform int uUnderOn;
 out vec4 o;
 void main() {
   ivec2 q = ivec2(gl_FragCoord.x, uCanvas.y - gl_FragCoord.y);  // the target's rows run top down
-  int index = int(texelFetch(uIndex, q, 0).r * 255.0 + 0.5);
-  o = texelFetch(uPalette, ivec2(index, uLut), 0);
+  vec4 t = texelFetch(uIndex, q, 0);
+  int index = int(t.r * 255.0 + 0.5);
+  int page = int(t.a * 255.0 + 0.5) & 3;
+  o = texelFetch(uPalette, ivec2(index, (page & 1) == 1 ? uEntityRow : uLut), 0);
+  if (uUnderOn == 1 && (page & 2) == 0) {
+    vec4 u = texture(uUnder, (vec2(q) + 0.5) / uCanvas);
+    o.rgb = u.rgb + o.rgb * (1.0 - u.a);
+  }
 }
 `;
 
@@ -244,6 +255,8 @@ export interface SpriteInstance {
   reveal?: Reveal | null;
   /** An outline round it in this colour (0–255 each), drawn over everything (D-170), or none. */
   outline?: readonly [number, number, number] | null;
+  /** Its indices are the entities' own palette's (`setEntityPalette`, D-223), not the world's. */
+  ownPalette?: boolean;
 }
 
 export interface Reveal {
@@ -298,6 +311,14 @@ export class Compositor {
   private readonly fogPasses = new Map<string, FogPass>();
   private steamPass: SteamPass | null = null;
   lut = 0;
+  /** What's laid over the world and under its sprites (D-226), uploaded each frame drawn; its texture. */
+  private underlay: TexImageSource | null = null;
+  private underTex: WebGLTexture | null = null;
+
+  /** A canvas (or other image) the canvas's size, drawn over the world and under its sprites each frame from now on (D-226); null for none. */
+  setUnderlay(source: TexImageSource | null): void {
+    this.underlay = source;
+  }
 
   constructor(readonly canvas: HTMLCanvasElement) {
     const gl = canvas.getContext("webgl2", {
@@ -320,9 +341,28 @@ export class Compositor {
   }
 
   setPalette(rgba: Uint8Array, rows = 1): void {
+    this.world = { rgba, rows };
+    this.buildPalette();
+  }
+
+  /** The palette sprites marked `ownPalette` read (256 RGBA entries, D-223), or none: they read the world's. */
+  setEntityPalette(rgba: Uint8Array | null): void {
+    this.entityRgba = rgba;
+    if (this.world) this.buildPalette();
+  }
+
+  private world: { rgba: Uint8Array; rows: number } | null = null;
+  private entityRgba: Uint8Array | null = null;
+
+  /** The world's rows, then the entities' own (or the world's first again). */
+  private buildPalette(): void {
     const gl = this.gl;
+    const { rgba, rows } = this.world!;
+    const all = new Uint8Array(256 * 4 * (rows + 1));
+    all.set(rgba.subarray(0, 256 * 4 * rows));
+    all.set((this.entityRgba ?? rgba).subarray(0, 256 * 4), 256 * 4 * rows);
     if (this.paletteTex) gl.deleteTexture(this.paletteTex);
-    this.paletteTex = rgba8Texture(gl, 256, rows, rgba);
+    this.paletteTex = rgba8Texture(gl, 256, rows + 1, all);
   }
 
   upload(image: BakedImage): GpuImage {
@@ -360,6 +400,8 @@ export class Compositor {
     this.fogPasses.clear();
     this.steamPass?.dispose();
     this.steamPass = null;
+    if (this.underTex) gl.deleteTexture(this.underTex);
+    this.underTex = null;
     gl.deleteProgram(this.quadProg);
     gl.deleteProgram(this.palProg);
     gl.deleteProgram(this.loneProg);
@@ -476,6 +518,7 @@ export class Compositor {
       gl.uniform1i(u.loc("uRevealCount"), reveals.length);
     }
     gl.uniform1i(u.loc("uRevealOn"), box ? 1 : 0);
+    gl.uniform1i(u.loc("uPage"), 0);
     for (const tile of tiles) draw(tile, tile.image.left, tile.image.top, tile.image.depthBase, 0);
     gl.uniform1i(u.loc("uRevealOn"), 0);
     // the bare tiles fill what the reveal let through: the depth test keeps what's still there
@@ -484,8 +527,10 @@ export class Compositor {
     for (const tile of behind) draw(tile, tile.image.left, tile.image.top, tile.image.depthBase - BEHIND_DEPTH, 0);
     for (const s of sprites) {
       const [l, tp, d] = spriteAt(s);
+      gl.uniform1i(u.loc("uPage"), 2 | (s.ownPalette ? 1 : 0));
       draw(s.sprite, l, tp, d, 0);
     }
+    gl.uniform1i(u.loc("uPage"), 0);
     // Occluded parts of player sprites: dithered highlight where the depth test fails.
     gl.depthFunc(gl.GREATER);
     gl.depthMask(false);
@@ -532,7 +577,21 @@ export class Compositor {
     gl.uniform1i(p.loc("uPalette"), 1);
     gl.uniform2f(p.loc("uCanvas"), this.canvas.width, this.canvas.height);
     gl.uniform1i(p.loc("uLut"), this.lut);
+    gl.uniform1i(p.loc("uEntityRow"), this.world?.rows ?? 1);
+    gl.uniform1i(p.loc("uUnderOn"), this.underlay ? 1 : 0);
+    if (this.underlay) {
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, (this.underTex ??= rgba8Texture(gl, 1, 1)));
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.underlay);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.uniform1i(p.loc("uUnder"), 2);
+    }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (this.underlay) {
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.activeTexture(gl.TEXTURE0);
+    }
     gl.activeTexture(gl.TEXTURE0);
 
     // Buildings on their own (D-162), far to near, each at its opacity, where it stood in front of what's drawn

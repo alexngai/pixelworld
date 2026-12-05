@@ -69,6 +69,7 @@ void main() {
   o = src;
   ivec4 c = ivec4(src * 255.0 + 0.5);
   if (c.r == 0) return;  // nothing drawn
+  if ((c.a & 1) == 1) return;  // an entity in its own palette (D-223): the LUT is the world's
   float z = float(c.g * 65536 + c.b * 256 + c.a) / 16777215.0;
   float d = uDepthRange.x + (1.0 - z) * (uDepthRange.y - uDepthRange.x);
   ivec2 ap = ivec2(floor(uOrigin + (vec2(p) + 0.5) / uZoom));

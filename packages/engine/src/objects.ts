@@ -1,4 +1,5 @@
 import {
+  footprintMask,
   generateModel,
   objectVoxelScale,
   rotateModel,
@@ -26,7 +27,10 @@ import type { LandmarkInfo, ObjectHit, WorldEdits } from "./types";
  *   draws it: a crest height where the object has one, else its real height
  *   at the object voxel scale and the level's height stretch (D-010,
  *   D-047). Objects without a real height (trees, props, city blocks) have
- *   no top.
+ *   no top. Asked for drawn tops (`at(x, y, true)`, D-227), a building's or
+ *   a landmark's top is its model's at the point, generated as the bake
+ *   generates it: under a spire, a crown or a ridge, the roof, not the
+ *   highest point it reaches.
  * - **Edits:** an object taken out of the world (`WorldEdits`, D-124) isn't
  *   there for any query until it is put back.
  */
@@ -58,11 +62,13 @@ interface Entry {
   plan: ModelPlan | null | undefined;
   /** Cached base height (steps), once the terrain under it was loaded. */
   base: number | null;
+  /** A footprint building's model in plan, for its drawn tops (D-227); undefined until they're first asked for. */
+  drawn?: ModelPlan | null;
   /** The edits' version it was read at: a terrain edit (D-147) may have moved the ground under it since. */
   baseAt?: number;
 }
 
-/** Where a model drawn from an anchor stands, in plan: the columns its voxels fill. */
+/** Where a model stands, in plan: the columns its voxels fill, and how high each is drawn (D-227). */
 export interface ModelPlan {
   /** Bounds of the filled columns (cells) [x0, y0, x1, y1]. */
   bounds: [number, number, number, number];
@@ -72,15 +78,18 @@ export interface ModelPlan {
   sx: number;
   sy: number;
   cell: number;
-  /** Whether each column (row-major from the corner) has a voxel. */
-  filled: Uint8Array;
+  /** Each column's top (row-major from the corner): voxels over the model's base, 0 where it has none. */
+  tops: Uint16Array;
+  /** A voxel's height (steps). */
+  step: number;
 }
 
-/** The plan of a voxel model drawn centred on an anchor (cells), its voxels `cell` cells across. */
-export function modelPlan(model: VoxelModel, x: number, y: number, cell: number): ModelPlan {
+/** The plan of a voxel model drawn centred on (x, y) (cells), its voxels `cell` cells across and `step` steps tall. */
+export function modelPlan(model: VoxelModel, x: number, y: number, cell: number, step: number): ModelPlan {
   const { sx, sy, data } = model;
-  const filled = new Uint8Array(sx * sy);
-  for (let i = 0; i < data.length; i++) if (data[i]) filled[i % (sx * sy)] = 1;
+  const tops = new Uint16Array(sx * sy);
+  // a layer at a time from the ground: a column's last voxel is its top
+  for (let i = 0; i < data.length; i++) if (data[i]) tops[i % (sx * sy)] = Math.floor(i / (sx * sy)) + 1;
   const x0 = x - (sx * cell) / 2;
   const y0 = y - (sy * cell) / 2;
   let bx0 = Infinity;
@@ -89,7 +98,7 @@ export function modelPlan(model: VoxelModel, x: number, y: number, cell: number)
   let by1 = -Infinity;
   for (let j = 0; j < sy; j++)
     for (let i = 0; i < sx; i++) {
-      if (!filled[j * sx + i]) continue;
+      if (!tops[j * sx + i]) continue;
       bx0 = Math.min(bx0, i);
       by0 = Math.min(by0, j);
       bx1 = Math.max(bx1, i + 1);
@@ -97,17 +106,22 @@ export function modelPlan(model: VoxelModel, x: number, y: number, cell: number)
     }
   const bounds: [number, number, number, number] =
     bx0 === Infinity ? [x, y, x, y] : [x0 + bx0 * cell, y0 + by0 * cell, x0 + bx1 * cell, y0 + by1 * cell];
-  return { bounds, x0, y0, sx, sy, cell, filled };
+  return { bounds, x0, y0, sx, sy, cell, tops, step };
+}
+
+/** A model's column top at a point (voxels over its base; 0 where it has none there), or null off its plan. */
+function planTop(p: ModelPlan, x: number, y: number): number | null {
+  const i = Math.floor((x - p.x0) / p.cell);
+  const j = Math.floor((y - p.y0) / p.cell);
+  return i >= 0 && j >= 0 && i < p.sx && j < p.sy ? p.tops[j * p.sx + i]! : null;
 }
 
 /** Whether a model's plan covers a point (cells). */
 function inPlan(p: ModelPlan, x: number, y: number): boolean {
-  const i = Math.floor((x - p.x0) / p.cell);
-  const j = Math.floor((y - p.y0) / p.cell);
-  return i >= 0 && j >= 0 && i < p.sx && j < p.sy && p.filled[j * p.sx + i] === 1;
+  return !!planTop(p, x, y);
 }
 
-/** What it takes to generate a landmark's model as the bake does (`landmarkPlan`). */
+/** What it takes to generate an object's model as the bake does (`landmarkPlan`, `footprintPlan`). */
 export interface PlanSource {
   catalog: AssetCatalog;
   rampIds: Map<string, number>;
@@ -135,7 +149,31 @@ export function landmarkPlan(inst: ObjectInstance, src: PlanSource): ModelPlan |
       : undefined;
   try {
     const model = generateModel(src.catalog, src.rampIds, inst.g, { seed: inst.s, heightVox, hints });
-    return modelPlan(inst.r ? rotateModel(model, inst.r) : model, inst.x, inst.y, voxel.h);
+    return modelPlan(inst.r ? rotateModel(model, inst.r) : model, inst.x, inst.y, voxel.h, voxel.v);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A footprint building's model generated as the bake generates it (its
+ * footprint's mask, height, seed and hints), in plan (D-227): how high it is
+ * drawn column by column. Null for other objects (a line object, one with a
+ * crest), or where the model can't be generated here.
+ */
+export function footprintPlan(inst: ObjectInstance, src: PlanSource): ModelPlan | null {
+  if (!inst.fp?.length || inst.hm === undefined || inst.top !== undefined || inst.ln) return null;
+  const voxel = objectVoxelScale(src.renderScale);
+  const heightVox = (inst.hm / (voxel.h * (inst.m ?? src.metersPerCell))) * src.heightStretch;
+  const hints =
+    inst.rs || inst.fm || inst.fr !== undefined || inst.fl !== undefined
+      ? { roof: inst.rs, ridge: inst.rd, facade: inst.fm, front: inst.fr, corner: inst.cn === 1, year: inst.yr, floors: inst.fl }
+      : undefined;
+  // ponytail: voxelised in the world's frame; a view turned (D-205) voxelises in its own, a column or so different at the edges
+  const fpm = footprintMask(inst.fp, voxel.h, inst.fh);
+  try {
+    const model = generateModel(src.catalog, src.rampIds, inst.g, { seed: inst.s, mask: fpm.mask, heightVox, hints, frame: { x0: fpm.x0, y0: fpm.y0, voxel: voxel.h } });
+    return modelPlan(model, fpm.x0 + (model.sx * voxel.h) / 2, fpm.y0 + (model.sy * voxel.h) / 2, voxel.h, voxel.v);
   } catch {
     return null;
   }
@@ -196,7 +234,10 @@ export class ObjectIndex {
     /** Whether the style draws a group (objects it doesn't draw aren't there). */
     private readonly drawn: (group: string) => boolean,
     private readonly heightAt: (x: number, y: number) => number | null,
-    /** Where a landmark drawn from its anchor stands (`landmarkPlan`), or null for its anchor's cell. */
+    /**
+     * An object's model in plan, or null: where a landmark drawn from its anchor stands (`landmarkPlan`; else its anchor's
+     * cell), and how high a footprint building is drawn (`footprintPlan`, D-227; else its real height).
+     */
     private readonly plan: (inst: ObjectInstance) => ModelPlan | null = () => null,
     /** Objects taken out of the world (D-124). */
     private readonly edits: Pick<WorldEdits, "isRemoved" | "version"> | null = null,
@@ -252,7 +293,7 @@ export class ObjectIndex {
     return lo;
   }
 
-  private hit(e: Entry): ObjectHit {
+  private hit(e: Entry, x: number, y: number, drawn: boolean): ObjectHit {
     const inst = e.inst;
     const base = this.base(e);
     let top: number | null = null;
@@ -261,6 +302,13 @@ export class ObjectIndex {
       const m = inst.m ?? this.world.metersPerCell;
       // object voxels are 1/16 cell across and 1/8 step tall (D-010)
       top = base + (2 * inst.hm * this.world.heightStretch) / m;
+      // drawn (D-227): its model's column here, generated the first time it's asked for
+      if (drawn) {
+        if (inst.fp?.length && e.drawn === undefined) e.drawn = this.plan(inst);
+        const p = inst.fp?.length ? e.drawn : e.plan;
+        const t = p ? planTop(p, x, y) : null;
+        if (t !== null) top = base + t * p!.step;
+      }
     }
     return {
       index: e.index,
@@ -275,8 +323,11 @@ export class ObjectIndex {
     };
   }
 
-  /** Objects standing at a point: footprints that contain it, landmarks' plans, other footprint-less objects in its cell. */
-  at(x: number, y: number): ObjectHit[] {
+  /**
+   * Objects standing at a point: footprints that contain it, landmarks' plans, other footprint-less objects in its cell.
+   * `drawn`: their tops as their models are drawn there (D-227), each model generated the first time.
+   */
+  at(x: number, y: number, drawn = false): ObjectHit[] {
     const entries = this.build();
     if (x < 0 || y < 0 || x >= this.world.cellsX || y >= this.world.cellsY) return [];
     const list = this.buckets.get(Math.floor(y / BUCKET) * this.cols + Math.floor(x / BUCKET));
@@ -298,7 +349,7 @@ export class ObjectIndex {
       } else if (e.plan) {
         if (!inPlan(e.plan, x, y)) continue;
       } else if (x >= x1 || y >= y1) continue; // a point object's cell is half-open
-      out.push(this.hit(e));
+      out.push(this.hit(e, x, y, drawn));
     }
     return out;
   }
@@ -369,13 +420,13 @@ export class ChunkedObjects {
     private readonly index: (instances: readonly ObjectInstance[]) => ObjectIndex,
   ) {}
 
-  at(x: number, y: number): ObjectHit[] {
+  at(x: number, y: number, drawn = false): ObjectHit[] {
     const file = this.ofChunk(x, y);
-    const marks = this.landmarkIndex.at(x, y);
+    const marks = this.landmarkIndex.at(x, y, drawn);
     if (!file) return marks;
     let idx = this.indexes.get(file);
     if (!idx) this.indexes.set(file, (idx = this.index(file.instances)));
-    return [...marks, ...idx.at(x, y)];
+    return [...marks, ...idx.at(x, y, drawn)];
   }
 
   landmarks(): LandmarkInfo[] {

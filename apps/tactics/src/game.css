@@ -1,7 +1,16 @@
 :root {
+  /* the UI drawn as pixel art (D-225): a pixel of it, its frames' dark line and lit rim, a raised button's bevel, its corners notched a pixel in */
+  --px: 2px;
+  --line: #0b0a12;
+  --rimmed: inset 0 0 0 var(--px) rgba(232, 220, 188, 0.26), inset 0 calc(-2 * var(--px)) 0 0 rgba(0, 0, 0, 0.25);
+  --raised: inset var(--px) var(--px) 0 0 rgba(232, 220, 188, 0.3), inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 0 rgba(0, 0, 0, 0.45);
+  --sunk: inset var(--px) var(--px) 0 0 rgba(0, 0, 0, 0.45), inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 0 rgba(232, 220, 188, 0.12);
+  --notch: polygon(var(--px) 0, calc(100% - var(--px)) 0, calc(100% - var(--px)) var(--px), 100% var(--px), 100% calc(100% - var(--px)), calc(100% - var(--px)) calc(100% - var(--px)), calc(100% - var(--px)) 100%, var(--px) 100%, var(--px) calc(100% - var(--px)), 0 calc(100% - var(--px)), 0 var(--px), var(--px) var(--px));
+  /* a screen behind a box: dithered dark, every other pixel */
+  --dither: repeating-conic-gradient(rgba(10, 9, 16, 0.82) 0 25%, transparent 0 50%) 0 0 / calc(2 * var(--px)) calc(2 * var(--px));
   --ink: #e8dcbc;
   --dim: #a99f86;
-  --panel: rgba(20, 19, 32, 0.86);
+  --panel: rgba(20, 19, 32, 0.93);
   --edge: rgba(232, 220, 188, 0.18);
   --rig: #7fc8ff;
   --enemy: #ff7a6b;
@@ -44,14 +53,19 @@ body {
 button {
   font: inherit;
   color: var(--ink);
-  background: rgba(232, 220, 188, 0.08);
-  border: 1px solid var(--edge);
-  border-radius: 4px;
+  background: #2c2a3d;
+  border: var(--px) solid var(--line);
+  box-shadow: var(--raised);
+  clip-path: var(--notch);
   padding: 5px 10px;
   cursor: pointer;
 }
 button:hover:not(:disabled) {
-  background: rgba(232, 220, 188, 0.18);
+  background: #3b3850;
+}
+button:active:not(:disabled) {
+  box-shadow: var(--sunk);
+  padding: 6px 9px 4px 11px;
 }
 button:disabled {
   opacity: 0.4;
@@ -68,7 +82,7 @@ kbd {
   inset: 0;
   display: grid;
   place-items: center;
-  background: rgba(14, 13, 22, 0.55);
+  background: var(--dither);
   z-index: 10;
 }
 .screen.title {
@@ -86,14 +100,16 @@ kbd {
   overflow-y: auto;
   box-sizing: border-box;
   padding: 20px 24px;
-  border-radius: 6px;
   background: var(--panel);
-  border: 1px solid var(--edge);
+  border: var(--px) solid var(--line);
+  box-shadow: var(--rimmed);
+  clip-path: var(--notch);
 }
 .screen h1 {
   margin: 0 0 12px;
   font-size: 28px;
   letter-spacing: 0.04em;
+  text-shadow: var(--px) var(--px) 0 var(--line);
 }
 .screen h2 {
   margin: 0 0 8px;
@@ -133,8 +149,9 @@ kbd {
 .fight > div {
   position: fixed;
   background: var(--panel);
-  border: 1px solid var(--edge);
-  border-radius: 5px;
+  border: var(--px) solid var(--line);
+  box-shadow: var(--rimmed);
+  clip-path: var(--notch);
   padding: 6px 10px;
 }
 /* the top bars hold nothing to click: the pointer goes through to the roofs under them */
@@ -203,8 +220,8 @@ kbd {
 }
 .fight .card {
   padding: 5px 7px;
-  border-radius: 4px;
-  border: 1px solid transparent;
+  border: var(--px) solid transparent;
+  clip-path: var(--notch);
   cursor: pointer;
 }
 .fight .card b {
@@ -242,7 +259,7 @@ kbd {
 .fight .keys {
   color: var(--dim);
   font-size: 11px;
-  border-top: 1px solid var(--edge);
+  border-top: var(--px) solid var(--edge);
   padding-top: 5px;
 }
 .fight .tag {
@@ -293,14 +310,17 @@ kbd {
   gap: 6px;
   background: none;
   border: 0;
+  box-shadow: none;
+  clip-path: none;
   padding: 0;
   pointer-events: none;
 }
 .fight .foot > div {
   pointer-events: auto;
   background: var(--panel);
-  border: 1px solid var(--edge);
-  border-radius: 5px;
+  border: var(--px) solid var(--line);
+  box-shadow: var(--rimmed);
+  clip-path: var(--notch);
   padding: 6px 10px;
 }
 .fight .bar {
@@ -320,9 +340,10 @@ kbd {
   inset: 0;
   display: grid;
   place-items: center;
-  background: rgba(14, 13, 22, 0.65);
+  background: var(--dither);
   border: 0;
-  border-radius: 0;
+  box-shadow: none;
+  clip-path: none;
   padding: 16px;
   z-index: 12;
 }
@@ -331,9 +352,10 @@ kbd {
   max-height: calc(100vh - 32px);
   overflow: auto;
   padding: 16px 20px;
-  border-radius: 6px;
   background: var(--panel);
-  border: 1px solid var(--edge);
+  border: var(--px) solid var(--line);
+  box-shadow: var(--rimmed);
+  clip-path: var(--notch);
 }
 .help-box h3 {
   margin: 0 0 10px;
@@ -407,8 +429,9 @@ kbd {
   position: fixed;
   inset: 40px 24px 70px;
   z-index: 8;
-  border: 1px solid var(--edge);
-  border-radius: 6px;
+  border: var(--px) solid var(--line);
+  box-shadow: var(--rimmed);
+  clip-path: var(--notch);
   overflow: hidden;
   background: #1e1c2b;
 }
@@ -423,7 +446,6 @@ kbd {
   left: 8px;
   top: 8px;
   padding: 4px 8px;
-  border-radius: 4px;
   background: var(--panel);
   color: var(--dim);
   font-size: 12px;
@@ -434,9 +456,10 @@ kbd {
   position: fixed;
   right: 8px;
   bottom: 56px;
-  border-radius: 6px;
   background: var(--panel);
-  border: 1px solid var(--edge);
+  border: var(--px) solid var(--line);
+  box-shadow: var(--rimmed);
+  clip-path: var(--notch);
   cursor: pointer;
 }
 .map.big {
@@ -454,9 +477,10 @@ kbd {
   z-index: 3;
   max-width: 300px;
   padding: 6px 8px;
-  border-radius: 4px;
   background: rgba(14, 13, 22, 0.92);
-  border: 1px solid var(--edge);
+  border: var(--px) solid var(--line);
+  box-shadow: var(--rimmed);
+  clip-path: var(--notch);
   font-size: 12px;
   line-height: 1.4;
   color: var(--dim);
@@ -482,8 +506,9 @@ kbd {
   font-size: 13px;
   line-height: 1;
   padding: 3px 5px;
-  border-radius: 3px;
-  background: rgba(14, 13, 22, 0.78);
+  background: rgba(14, 13, 22, 0.82);
+  /* a pixel's dark line about it, its corners left out */
+  box-shadow: 0 -1px var(--line), 0 1px var(--line), -1px 0 var(--line), 1px 0 var(--line);
   will-change: transform;
 }
 /* a unit's: its hit points as a bar (an invader's place in the order before it), framed close */
@@ -520,7 +545,7 @@ kbd {
 .label.striking {
   outline: 2px solid var(--enemy);
   font-weight: bold;
-  animation: pulse 0.38s ease-in-out infinite alternate;
+  animation: pulse 0.38s steps(3) infinite alternate;
 }
 @keyframes pulse {
   to {
@@ -543,7 +568,7 @@ kbd {
 }
 /* a word that rises and fades (a hit's damage, a building's loss) pops out first (D-171) */
 .label.rise {
-  animation: rise-pop 0.26s cubic-bezier(0.2, 1.6, 0.4, 1);
+  animation: rise-pop 0.26s steps(4);
 }
 @keyframes rise-pop {
   from {
@@ -683,8 +708,9 @@ kbd {
 }
 .weapon-card {
   padding: 6px 8px;
-  border: 1px solid var(--edge);
-  border-radius: 4px;
+  border: var(--px) solid var(--line);
+  box-shadow: var(--rimmed);
+  clip-path: var(--notch);
   background: rgba(232, 220, 188, 0.05);
   cursor: pointer;
 }
@@ -710,8 +736,7 @@ kbd {
   gap: 8px;
   min-height: 34px;
   padding: 4px;
-  border: 1px dashed transparent;
-  border-radius: 4px;
+  border: var(--px) dashed transparent;
 }
 .sale .weapon-card,
 .store .weapon-card {
@@ -750,9 +775,10 @@ kbd {
   overflow-y: auto;
   z-index: 9;
   padding: 14px 16px;
-  border-radius: 6px;
   background: var(--panel);
-  border: 1px solid var(--edge);
+  border: var(--px) solid var(--line);
+  box-shadow: var(--rimmed);
+  clip-path: var(--notch);
 }
 .front-panel h2 {
   margin: 0 0 6px;
@@ -788,7 +814,6 @@ kbd {
   gap: 8px;
   align-items: center;
   padding: 6px;
-  border-radius: 4px;
   cursor: pointer;
 }
 .front-panel .threats li:hover {
@@ -873,9 +898,9 @@ kbd {
   transform: translateX(-50%);
   z-index: 11;
   padding: 6px 12px;
-  border-radius: 4px;
   background: var(--panel);
-  border: 1px solid var(--warn);
+  border: var(--px) solid var(--warn);
+  clip-path: var(--notch);
   color: var(--warn);
   font-size: 12px;
 }
@@ -1050,8 +1075,9 @@ kbd {
   display: grid;
   gap: 1px;
   padding: 6px 8px;
-  border: 1px solid var(--edge);
-  border-radius: 4px;
+  border: var(--px) solid var(--line);
+  box-shadow: var(--rimmed);
+  clip-path: var(--notch);
   opacity: 0.72;
 }
 .achievements li.got {

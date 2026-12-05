@@ -16,6 +16,9 @@ import {
   cloneCombat,
   endRound,
   entityModel,
+  invaderPalette,
+  INVADER_VARIANTS,
+  type ModelOptions,
   movePath,
   movesOf,
   moveUnit,
@@ -32,6 +35,7 @@ import {
   type Feats,
   planInvaders,
   rampsFor,
+  unitPoses,
   resolveInvaders,
   arrowStyle,
   planeAt,
@@ -220,6 +224,8 @@ interface Side {
 const heading = (b: Board, dir = -1) => (dir < 0 ? 0 : Math.atan2(DIRS[dir]![1], DIRS[dir]![0])) + ((b.angle ?? 0) * Math.PI) / 180;
 /** The model scale of the strike list's pictures of units: a board of 1-cell squares' units, a row's height or so. */
 const FACE_SCALE = 1;
+/** A unit on the board, of a cell (D-223): a little inside it, the board's lines clear about it. */
+const UNIT_SIZE = 0.8;
 /** How far the city round the board moves toward dark asphalt (D-197, D-221): the board the fight's ground, the city still seen. */
 const VEIL = 0.465;
 /** Hit points as a bar of segments, one a point (after Into the Breach): lit in the text's colour while it lasts. */
@@ -257,6 +263,8 @@ export class Fight {
   private readonly title: string;
   private readonly ramps: ReturnType<typeof rampsFor>;
   private readonly rigRamps: ReturnType<typeof rampsFor>;
+  /** The invaders' own palette (D-223): bright hues, a little different from unit to unit. */
+  private readonly invaders: ReturnType<typeof invaderPalette>;
   private c: Combat;
   private readonly start: Combat;
   private turnStart: Combat;
@@ -299,6 +307,10 @@ export class Fight {
   /** Each unit's idle rise now (steps, D-171), on top of where the timeline or the state puts it; when each was chosen (it hops). */
   private readonly idleDh: number[] = [];
   private readonly hopAt = new Map<number, number>();
+  /** Units striking now, till when (D-223): drawn in their `strike` pose. */
+  private readonly strikingTill = new Map<number, number>();
+  /** Units mid-step, till when (D-223): drawn in their `walk` pose, a stride a hop. */
+  private readonly walkingTill = new Map<number, number>();
   /** The world shaken (D-171): how hard (px), from when, till when. */
   private shakePx = 0;
   private shakeFrom = 0;
@@ -377,9 +389,11 @@ export class Fight {
     this.hints = s.hints;
     this.minorLost = s.minorLost ?? MINOR_LOST;
     this.pilots = s.pilots ?? [];
-    this.ramps = rampsFor(s.view.world.palette.rampIds);
+    this.ramps = rampsFor(s.view.world.palette.rampIds, s.view.world.palette.rgba);
     // the squad's rigs in their paint: their yellow in another of the city's colours
     this.rigRamps = s.paint ? { ...this.ramps, yellow: this.ramps[s.paint] } : this.ramps;
+    this.invaders = invaderPalette(s.view.world.palette.rgba, this.ramps);
+    s.view.entities.setPalette(this.invaders.rgba);
     this.save = s.save ?? null;
     this.c = cloneCombat(s.puzzle.combat);
     this.start = cloneCombat(this.c);
@@ -422,6 +436,8 @@ export class Fight {
     this.bakeUnitArt();
     for (let u = 0; u < this.c.roster.length; u++) this.spawnEntity(u);
     this.offFrame = this.view.onFrame((e) => this.frame(e.now));
+    // the board's marks under the units (D-226), drawn as the view draws each frame
+    this.view.setUnderlay(() => this.glass.frame());
     this.checkOutlook();
     // the opening words before the board's framed: the message box, empty till then, takes room under it
     const f = s.puzzle.fight;
@@ -473,15 +489,16 @@ export class Fight {
     const rs = this.view.world.renderScale;
     const px = (TacticalMap.SMALL * (window.devicePixelRatio || 1)) / (this.board.cell * rs);
     for (const kind of Object.keys(FIGHTERS) as (keyof typeof FIGHTERS)[]) {
-      const model = entityModel(kind, FIGHTERS[kind].team === SQUAD ? this.rigRamps : this.ramps, { scale: this.board.cell, renderScale: rs });
+      const model = this.unitModel(kind, 0, { scale: this.board.cell, renderScale: rs });
       if (!("boxes" in model)) continue;
-      void this.view.bakeSpriteTopDown(model.boxes, { px, sun: TOP_SUN }).then((img) => {
+      const palette = model.ownPalette ? { palette: this.invaders.rgba } : {};
+      void this.view.bakeSpriteTopDown(model.boxes, { px, sun: TOP_SUN, ...palette }).then((img) => {
         if (img && this.phase !== "over") this.map.setUnitArt(kind, img.rgba, img.width, img.height, img.left, img.top);
       });
       // and as the city view draws it, for the strike list: one size whatever the board's cells
-      const face = entityModel(kind, FIGHTERS[kind].team === SQUAD ? this.rigRamps : this.ramps, { scale: FACE_SCALE, renderScale: rs });
+      const face = this.unitModel(kind, 0, { scale: FACE_SCALE, renderScale: rs });
       if (!("boxes" in face)) continue;
-      void this.view.bakeSpriteImage(face.boxes, { projection: "steep" }).then((img) => {
+      void this.view.bakeSpriteImage(face.boxes, { projection: "steep", ...palette }).then((img) => {
         if (!img || this.phase === "over") return;
         const canvas = document.createElement("canvas");
         [canvas.width, canvas.height] = [img.width, img.height];
@@ -815,7 +832,7 @@ export class Fight {
     const k = this.c.pos[u]!;
     const p = this.centre(k);
     this.entities[u] = this.view.entities.add({
-      model: entityModel(this.c.roster[u]!, teamOf(this.c, u) === SQUAD ? this.rigRamps : this.ramps, { scale: this.board.cell, renderScale: this.view.world.renderScale }),
+      model: this.unitModel(this.c.roster[u]!, u, { scale: this.board.cell * UNIT_SIZE, renderScale: this.view.world.renderScale }),
       x: p.x,
       y: p.y,
       h: h ?? standAt(this.c, k),
@@ -825,6 +842,12 @@ export class Fight {
       ...(teamOf(this.c, u) === INVADERS ? { silhouetteRamp: this.ramps.red } : {}),
       wait: false,
     });
+  }
+
+  /** A unit's model: a rig in the city's colours, an invader in its own (D-223), in variation `v` of them. */
+  private unitModel(kind: FighterKind, v: number, o: ModelOptions) {
+    if (FIGHTERS[kind].team === SQUAD) return entityModel(kind, this.rigRamps, o);
+    return entityModel(kind, this.invaders.ramps[v % INVADER_VARIANTS]!, { ...o, ownPalette: true });
   }
 
   private effect(kind: FxKind, k: number, frames: number, seconds: number, h?: number): Entity[] {
@@ -876,7 +899,10 @@ export class Fight {
   /**
    * Idle (D-171): flyers hover, the other invaders breathe, the chosen rig
    * bounces, a rig just chosen hops. A rise on top of wherever the unit is
-   * put, so it carries on through moves and strikes.
+   * put, so it carries on through moves and strikes. A unit with poses
+   * (D-223) strikes in its `strike`, strides in its `walk` as it steps,
+   * breathes between its `windup` and `aim` while it aims, and else turns
+   * between itself and its `idle` frame.
    */
   private idleMotion(now: number): void {
     const c = this.c;
@@ -885,7 +911,14 @@ export class Fight {
       if (!e || c.hp[u]! <= 0) continue;
       const f = FIGHTERS[c.roster[u]!];
       const t = now / 1000 + u * 0.7;
-      let dh = f.flying ? 0.35 * Math.sin(t * 2.2) : teamOf(c, u) === INVADERS ? 0.12 * Math.sin(t * 3) : 0;
+      const poses = unitPoses(c.roster[u]!);
+      const has = (p: string) => poses.includes(p);
+      const beat = Math.floor(t / 0.55) % 2 === 1;
+      if ((this.strikingTill.get(u) ?? 0) > now && has("strike")) e.pose = "strike";
+      else if ((this.walkingTill.get(u) ?? 0) > now && has("walk")) e.pose = "walk";
+      else if (teamOf(c, u) === INVADERS && c.aim[u]! >= 0 && has("windup")) e.pose = beat && has("aim") ? "aim" : "windup";
+      else e.pose = beat && has("idle") ? "idle" : null;
+      let dh = f.flying ? 0.35 * Math.sin(t * 2.2) : teamOf(c, u) === INVADERS && !has("idle") ? 0.12 * Math.sin(t * 3) : 0;
       if (u === this.selected && this.phase !== "busy") dh += 0.25 * Math.abs(Math.sin(t * 3.4));
       const hop = now - (this.hopAt.get(u) ?? -Infinity);
       if (hop < 280) dh += 0.9 * Math.sin((Math.PI * hop) / 280);
@@ -910,6 +943,7 @@ export class Fight {
       if (!this.entities[u]) this.spawnEntity(u);
       const e = this.entities[u]!;
       e.visible = c.hp[u]! > 0;
+      e.roll = 0;
       const p = this.centre(c.pos[u]!);
       e.moveTo(p.x, p.y, standAt(c, c.pos[u]!) + (this.idleDh[u] ?? 0));
       if (teamOf(c, u) === INVADERS && c.aim[u]! >= 0) e.heading = heading(this.board, c.aim[u]!);
@@ -935,7 +969,6 @@ export class Fight {
     this.now = now;
     if (this.view.camera.rotation !== this.framedRotation) this.frameBoard(false);
     this.clearView();
-    this.glass.frame();
     if (!this.tip.hidden && this.tipAt >= 0) this.placeTip();
     // the timeline
     for (let guard = 0; guard < 64; guard++) {
@@ -1111,7 +1144,8 @@ export class Fight {
           const path = movePath(c, e.unit, e.from, e.to);
           for (let n = 1; n < path.length; n++) {
             const leap = manhattan(c.arena.w, path[n - 1]!, path[n]!) >= 2;
-            steps.push({ ms: 0, start: () => sound.move(leap) }, tween(e.unit, path[n - 1]!, path[n]!, leap ? 380 : path.length > 2 ? 115 : 160, leap ? 6 : 0.35));
+            const ms = leap ? 380 : path.length > 2 ? 115 : 160;
+            steps.push({ ms: 0, start: () => (sound.move(leap), this.walkingTill.set(e.unit, this.now + ms * 0.55)) }, tween(e.unit, path[n - 1]!, path[n]!, ms, leap ? 6 : 0.35));
           }
           steps.push(dust(e.to));
           break;
@@ -1120,7 +1154,7 @@ export class Fight {
           lastAt = e.at;
           const w = weaponsOf(c, e.unit)[e.weapon]!;
           const from = c.pos[e.unit]!;
-          steps.push({ ms: 0, start: () => sound.strike(w.kind, !!w.douses) }, nudge(e.unit, e.at, 160));
+          steps.push({ ms: 0, start: () => (sound.strike(w.kind, !!w.douses), this.strikingTill.set(e.unit, this.now + 420)) }, nudge(e.unit, e.at, 160));
           // a shot flies to what's struck from further than the next cell
           if (w.kind !== "hoist" && w.kind !== "evacuate" && manhattan(c.arena.w, from, e.at) > 1) {
             const ms = 160 + 45 * manhattan(c.arena.w, from, e.at);
@@ -1142,13 +1176,24 @@ export class Fight {
           steps.push({ ms: 0, start: () => sound.hit() }, word(c.pos[e.unit]!, `−${e.amount}`, "hurt"), hit(e.unit, 320));
           break;
         case "down": {
+          // it keels over and sinks (D-223), then it's gone
           const at = e.at;
+          let h0 = 0;
           steps.push({
-            ms: 220,
+            ms: 420,
             start: () => {
               if (e.drowned) sound.drown();
               this.effect(c.arena.flags[at]! & A_WATER && structureAt(c, at) < 0 ? "jet" : "blast", at, 4, 0.9);
               this.shake(6, 300);
+              h0 = this.baseH(e.unit);
+              const ent = this.entities[e.unit];
+              if (ent) ent.pose = null;
+            },
+            tick: (t) => {
+              const ent = this.entities[e.unit];
+              if (!ent) return;
+              ent.roll = 1.5 * Math.min(1, t * 1.6);
+              this.place(e.unit, ent.x, ent.y, h0 - Math.max(0, t - 0.4) * 1.6);
             },
             end: () => {
               const ent = this.entities[e.unit];
@@ -2474,8 +2519,10 @@ export class Fight {
     this.labels.clear();
     this.hud.remove();
     this.map.el.remove();
+    this.view.setUnderlay(null);
     this.glass.dispose();
     this.tip.remove();
+    this.view.entities.setPalette(null);
   }
 
 }

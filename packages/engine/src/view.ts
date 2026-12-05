@@ -252,6 +252,8 @@ class View implements WorldView {
   private renderMs = 0;
   /** The last frame drawn, again (timeFrames). */
   private redrawLast: (() => void) | null = null;
+  /** What's laid under the entities (D-226), drawn as each frame is. */
+  private underlay: (() => TexImageSource) | null = null;
   /** The fog field each layer's pass last had (by layer id). */
   private readonly fogFields = new Map<string, FogField>();
   private raf = 0;
@@ -361,6 +363,10 @@ class View implements WorldView {
       heightAt: (x, y) => this.query.heightAt(x, y),
       invalidate,
       redraw: () => (this.dirty = true),
+      setPalette: (rgba) => {
+        this.compositor.setEntityPalette(rgba);
+        this.dirty = true;
+      },
     }, viewTurn(projection));
     this.entities = this.entityList;
     this.layerList = new Layers((layer) => this.layerContext(layer.id), invalidate);
@@ -835,6 +841,8 @@ class View implements WorldView {
       grounds.length = 0;
     }
 
+    // ponytail: an underlay redraws the whole frame every frame; draw only when it changed if a still view's frames cost too much
+    if (this.underlay) this.dirty = true;
     let drawn = this.dirty;
     if (this.dirty) {
       const sprites: SpriteInstance[] = [];
@@ -904,6 +912,7 @@ class View implements WorldView {
         };
         const lone = this.loneList.length ? this.loneFor(r) : [];
         this.redrawLast = () => this.compositor.render(frameParams, drawTiles, sprites, fog, bare, grounds, lone);
+        if (this.underlay) this.compositor.setUnderlay(this.underlay());
         this.redrawLast();
         this.renderMs = performance.now() - t0;
         this.dirty = !complete; // keep redrawing while tiles stream in
@@ -1010,6 +1019,12 @@ class View implements WorldView {
       }
       this.service.forget(key);
     }
+  }
+
+  setUnderlay(draw: (() => TexImageSource) | null): void {
+    this.underlay = draw;
+    if (!draw) this.compositor.setUnderlay(null);
+    this.dirty = true;
   }
 
   onFrame(listener: (e: FrameEvent) => void): () => void {
@@ -1255,15 +1270,20 @@ class View implements WorldView {
     return { width, height, rgba: paletteImage(image, this.w.palette), image, px, ...at };
   }
 
-  async bakeSpriteTopDown(boxes: Box[], opts: { px?: number; sun?: [number, number, number] } = {}): Promise<TopDownSprite | null> {
+  async bakeSpriteTopDown(boxes: Box[], opts: { px?: number; sun?: [number, number, number]; palette?: Uint8Array } = {}): Promise<TopDownSprite | null> {
     const px = opts.px ?? 8;
     const img = await this.service.bakeSprite(0, boxes, { projection: topDownProjection(px), ...(opts.sun ? { sun: opts.sun } : {}) });
-    return img ? { width: img.width, height: img.height, rgba: paletteImage(img, this.w.palette), left: img.left, top: img.top } : null;
+    return img ? { width: img.width, height: img.height, rgba: paletteImage(img, this.spritePalette(opts.palette)), left: img.left, top: img.top } : null;
   }
 
-  async bakeSpriteImage(boxes: Box[], opts: { projection?: ProjectionPreset | Projection; rotation?: Rotation } = {}): Promise<TopDownSprite | null> {
+  async bakeSpriteImage(boxes: Box[], opts: { projection?: ProjectionPreset | Projection; rotation?: Rotation; palette?: Uint8Array } = {}): Promise<TopDownSprite | null> {
     const img = await this.service.bakeSprite(opts.rotation ?? 0, boxes, opts.projection === undefined ? {} : { projection: resolveProjection(opts.projection) });
-    return img ? { width: img.width, height: img.height, rgba: paletteImage(img, this.w.palette), left: img.left, top: img.top } : null;
+    return img ? { width: img.width, height: img.height, rgba: paletteImage(img, this.spritePalette(opts.palette)), left: img.left, top: img.top } : null;
+  }
+
+  /** The world's palette, or its colours replaced (the entities' own, D-223). */
+  private spritePalette(rgba?: Uint8Array): Palette {
+    return rgba ? { ...this.w.palette, rgba } : this.w.palette;
   }
 
   serialize(): ViewState {

@@ -226,6 +226,11 @@ Status values:
 | D-219 | Roof shapes from lidar: each roof flat, gabled, hipped or pyramidal from the survey's returns off it | Accepted |
 | D-220 | A measured gable's ridge drawn the way it runs; Rec and Park's bins, bollards, signs and basketball hoops; roofs fitted on every core | Accepted |
 | D-221 | The fight's board read at a glance: the city dimmed from a board cell past it, the board's edge drawn, units on their side's colour, the strike list in pictures | Accepted |
+| D-223 | The tactics units posed and redrawn: an idle, a wind-up, an aim and a blow for each invader, an idle and a blow for each rig, a fall on dying; round boxes, poses and an invaders' palette in the engine | Accepted |
+| D-225 | The tactics game's panels and buttons in pixel style: hard two-pixel edges, notched corners, bevels and dithered backdrops | Accepted |
+| D-226 | What lies on a board drawn under its units: a canvas the view lays over the world and under its entities | Accepted |
+| D-227 | A board cell's roof from its building as drawn: the 75th percentile of the model's column tops under it | Accepted |
+| D-228 | The board's grid whole on the ground; on a roof, what of the roof each cell holds, tinted and edged | Accepted |
 
 ---
 
@@ -3274,3 +3279,49 @@ The point is more room for visual interest; both halves are wanted.
   - **`view.bakeSpriteImage(boxes, { projection, rotation })`** (engine): an entity model's boxes drawn as a view draws them, in a projection (default the view's) at the world's pixel size, the image as `bakeSpriteTopDown`'s. The fight bakes each kind once a fight, in the higher camera unturned, at model scale 1 (a 1-cell board's units, 17 to 38 px tall), shown at most 28 px tall.
 - **Measured:** New York's Tower rooftops (a rooftop board turned 29°) and a San Francisco rowhouse board, at 1280×800 and on a phone (375×812): the board's outline reads whole and each of the strike list's rows is one line. The engine as an app bundles it: 104.63 kB of 106.
 - **Not done:** the invaders' models are much alike (dark green blocks), so a Burrower, a Flyer and a Mortar are hard to tell apart in the list without hovering. Models of their own for them are art apart from this.
+
+### D-223: The tactics units posed and redrawn: an idle, a wind-up, an aim and a blow for each invader, an idle and a blow for each rig, a fall on dying; round boxes, poses and an invaders' palette in the engine (accepted)
+- **Why:** the owner asked for the units animated and redesigned. They stood still but for a bob, an invader held its wind-up all turn while it aimed, and the rigs were boxes in the city's own colours.
+- **What:**
+  - **Poses** (`EntityModel.poses`, `entity.pose`, engine): other poses by name, each the whole model again, baked when first shown (the last sprite staying up meanwhile) and let go when not drawn for a while; a name a model hasn't is its own boxes.
+  - **Every unit's** (`models.ts`): an invader's `idle`, `windup`, `aim` (a breath, by turns with the wind-up while it aims) and `strike`; a rig's `idle` and `strike`; a `walk` for those on legs, wheels or tracks. The fight (`fight.ts`) shows the blow while it lands and the walk while it moves, else the idle by turns with rest every 0.55 s. A unit dying keels over (`entity.roll`) and sinks.
+  - **The rigs redrawn:** the ladder yellow and the beacons blue, each the palette's nearest by colour, not by name (Hong Kong's taxis are red, Tokyo's navy); round wheels and track ends; a sturdier drone; the crane's hook.
+  - **Round boxes** (`Box.shape`, `axis`, `taper`, `facets`, `shift`, generators): an ellipsoid, or a cylinder narrowing to a cone at `taper` 0, within a box's bounds, lit by its true normals, smooth or cut in flat faces; `shift` puts a part tilted about the origin where it goes, as a limb at a slant.
+  - **The invaders' own palette** (`entities.setPalette`, `ownPalette`, engine): a vivid hue and two variations of it, so they stand apart from the city. A sprite's depth keeps a page in its last two bits; the palette pass reads a page-1 pixel's colours from the entities' row. They take no fog or steam.
+  - **Units at 80 % of a cell** (`UNIT_SIZE`), so a cell's edge shows round them.
+  - **`view.bakeSpriteImage(boxes, { palette })`:** a unit's picture in the entities' palette.
+- **Not done:** easing from one pose to the next: each is a frame, held.
+
+### D-225: The tactics game's panels and buttons in pixel style: hard two-pixel edges, notched corners, bevels and dithered backdrops (accepted)
+- **Why:** the owner asked for the panels to suit the pixel art, though they aren't drawn at its pixel size.
+- **What** (`game.css`): a panel's one-pixel border and round corners became a two-pixel dark edge (`--px`, `--line`), a light rim inside it (`--rimmed`) and corners notched a step (`--notch`); buttons bevelled (`--raised`), pressed in while held (`--sunk`); the screens' and the help's backdrops a two-pixel checker (`--dither`); labels outlined a pixel round; animations in steps. The fight's bottom bar keeps square ends.
+- **Not done:** a pixel font: one would be downloaded and bundled.
+
+### D-226: What lies on a board drawn under its units: a canvas the view lays over the world and under its entities (accepted)
+- **Why:** the owner found the glowing cell marks drawn over the units standing on them: the glass (D-156) was a canvas over the city view's.
+- **What:**
+  - **`view.setUnderlay(draw)`** (engine): `draw` is called as each frame is drawn and returns a canvas the view's canvas's size; the palette pass lays it (premultiplied) over the world where no sprite is. A sprite's depth keeps a flag in its second bit (D-223's page).
+  - **The glass** (`glass.ts`): what lies on the board (the grid, the marked cells, the buildings picked out, where invaders land) is drawn on it; what points (arrows, shots, lines of fire, the cursor) on its own canvas, over everything.
+- **Measured:** about 0.3 ms more a frame, at 60 fps. The view draws every frame while an underlay is set (a `ponytail:` note: only when it changes, if that matters).
+
+### D-227: A board cell's roof from its building as drawn: the 75th percentile of the model's column tops under it (accepted)
+- **Why:** the owner found a cell's height sometimes far above the building drawn on it. A cell's top was its building's Overture height, its highest point, the same over all its footprint: a gable's ridge, a tower's crown or a setback's top over the whole.
+- **What:**
+  - **`query.objectsAt(x, y, { drawn: true })`** (engine): a building's `top` where its model is drawn at the point, the model generated as the bake does (`footprintPlan`, once a building); a landmark's from its plan. Without the model (no plugin for it), its height as before.
+  - **A board cell** (`sampleCell`): each object's top the 75th percentile (`TOP_QUANTILE`) of what its sample points find, not its height.
+- **Measured** (roof cells; lowered by more than 1 m; most lowered):
+  - Hong Kong (172,376,2): 30; 19; 6.2 m, typically 4 m.
+  - Tokyo, the board beside (124,416,1)'s: 36; 1; 15.4 m.
+  - San Francisco, Paris and Kyoto: 18 to 50; 0 to 6; up to 8 m.
+  - New York (404,516,2): 20; none.
+  - Cutting a board whose buildings' models aren't made yet: 12 to 127 ms (Hong Kong's towers), was 0 to 2 ms.
+- **Not done:** a turned board's (D-205) models are voxelised in the world's frame, a column or so off at a building's edge; the fight's camera cut (`occluders`) keeps the heights, which only cuts a little more.
+
+### D-228: The board's grid whole on the ground; on a roof, what of the roof each cell holds, tinted and edged (accepted)
+- **Why:** the owner found the grid on the roofs read as a grid floating in the air: a cell on a roof was drawn whole at the roof's height, past the roof's edge.
+- **What** (`glass.ts`):
+  - **The grid** lies whole on the ground (a rooftop board's floor, D-180), dashed and faint under a building; the board's edge too.
+  - **On a roof,** what of the roof each cell holds is tinted in its height's colour (D-201) and edged where the roof ends; the grid on it only where the roof runs on into the next cell. Sampled once a fight from the drawn tops (D-227): 8 points a side a cell, a point its roof where its building is drawn within 2 m of where a unit there stands; a cell with none of them is whole (`roofCells`, tested).
+  - **Marked cells and the cursor** on a roof are cut to their piece of it.
+- **Measured:** 2 to 4 ms once a fight (Hong Kong, San Francisco, New York).
+- **Not done:** the buildings drawn whole (struck, a goal, cut down), where invaders land, and the reach and climb outlines are still drawn as cells.
