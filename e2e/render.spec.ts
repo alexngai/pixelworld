@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { expect, test, type Page } from "@playwright/test";
+import type { DepthOfField } from "../packages/engine/src/types";
 import { decodePng } from "../packages/world-format/src/png";
 
 /**
@@ -205,7 +206,9 @@ test.describe("Pixel detail experiment (M1.5)", () => {
     expect(s.tilesPerRotation).toBe(1);
     expect(s.tilesBaked).toBe(1);
     expect(s.objects).toBeGreaterThan(1000);
-    await expect(page.locator("#view")).toHaveScreenshot("exp-strip-k4-r0.png");
+    // the golden is CI's (x86 SwiftShader); on arm64 the bake draws some of this fine world's thin facade edges as the
+    // surface beside them, 0.28% of the frame on an M4, over the suite's 0.2%
+    await expect(page.locator("#view")).toHaveScreenshot("exp-strip-k4-r0.png", { maxDiffPixelRatio: 0.004 });
     const withObjects = await pixels(page);
     await open(page, STRIP + "&objects=0");
     expect((await stats(page)).objects).toBe(0);
@@ -234,6 +237,31 @@ test.describe("Pixel detail experiment (M1.5)", () => {
     }
     expect(darker).toBeGreaterThan(day.data.length / 4 / 2);
     expect(glowing).toBeGreaterThan(50);
+  });
+
+  test("depth of field keeps what's in focus sharp and blurs the rest (D-224)", async ({ page }) => {
+    await open(page, STRIP);
+    const plain = await pixels(page);
+    const [fx, fy] = [320, 240];
+    const at = await page.evaluate(([x, y]) => window.__pixelworld!.drawnAt(x!, y!), [fx, fy]);
+    expect(at).not.toBeNull();
+    // with it set: whether the focus's own pixel is as it was, and the share of the frame changed
+    const blurred = async (dof: DepthOfField | null) => {
+      await page.evaluate((d) => window.__pixelworld!.setDepthOfField(d), dof);
+      await page.evaluate(() => window.__pixelworld!.ready());
+      const p = await pixels(page);
+      let changed = 0;
+      for (let i = 0; i < p.data.length; i += 4) if (hex(p.data, i) !== hex(plain.data, i)) changed++;
+      const i = (fy * p.width + fx) * 4;
+      return { sharp: hex(p.data, i) === hex(plain.data, i), changed: changed / (p.data.length / 4) };
+    };
+    const row = await blurred({ focus: { x: at!.x, y: at!.y } });
+    expect(row.sharp).toBe(true);
+    expect(row.changed).toBeGreaterThan(0.25);
+    const area = await blurred({ focus: { area: [at!.x - 2, at!.y - 2, at!.x + 2, at!.y + 2] }, range: 1 });
+    expect(area.sharp).toBe(true);
+    expect(area.changed).toBeGreaterThan(row.changed); // a small area leaves less of the row sharp
+    expect((await blurred(null)).changed).toBe(0);
   });
 });
 

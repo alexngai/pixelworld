@@ -8,6 +8,7 @@ import {
   steamLayer,
   type RoverOptions,
   type TileBake,
+  type DepthOfField,
 } from "@pixelworlds/engine";
 import { Minimap } from "@pixelworlds/engine/maps";
 import { loadRoutes, TRAFFIC_SUBLAYERS, trafficLayer, type DrawnVehicle, type TrafficSublayer } from "@pixelworlds/sim";
@@ -76,6 +77,10 @@ interface PixelworldDebug {
   setRotation: (rot: number) => void;
   /** Bake a top-down rectangle into the tile cache (tools/tiles.mjs --topdown). */
   bakeTopDown: (x0: number, y0: number, x1: number, y1: number, opts?: { px?: number; tilt?: number; shadows?: boolean; cache?: boolean }) => Promise<boolean>;
+  /** Depth of field (D-224), null for none. */
+  setDepthOfField: (d: DepthOfField | null) => void;
+  /** What the last frame drew under a canvas point (CSS px): its place (`view.drawnAt`). */
+  drawnAt: (x: number, y: number) => { x: number; y: number; h: number } | null;
 }
 declare global {
   interface Window {
@@ -96,6 +101,14 @@ const maybeNum = (key: string) => {
 
 /** The key that toggles each layer (the help line and the layer panel name it). */
 const LAYER_KEYS: Record<string, string> = { traffic: "V", fog: "G" };
+
+/** The HUD's depth-of-field line. */
+function dofLabel(d: DepthOfField | null): string {
+  if (!d) return "off (Y: depth of field)";
+  const f = d.focus;
+  const what = !f ? "the camera's row" : "area" in f ? `area ${f.area.map(Math.round).join(",")}` : `the row through ${Math.round(f.x)},${Math.round(f.y)}`;
+  return `on ${what} (Y off · shift+click a row · shift+drag an area)`;
+}
 
 function renderSources(manifest: WorldManifest, el: HTMLElement): void {
   el.replaceChildren();
@@ -331,6 +344,28 @@ async function main() {
     location.search = next.toString();
   }
 
+  // depth of field (D-224): Y switches it; shift+click focuses on the row through what's drawn there, shift+drag on the
+  // ground under the box dragged (the cells round what's drawn at its corners)
+  let dofFrom: { x: number; y: number; px: number; py: number } | null = null;
+  canvas.addEventListener("pointerdown", (e) => {
+    const at = e.shiftKey ? view.drawnAt(e.offsetX, e.offsetY) : null;
+    dofFrom = at && { x: at.x, y: at.y, px: e.offsetX, py: e.offsetY };
+  });
+  canvas.addEventListener("pointerup", (e) => {
+    const from = dofFrom;
+    dofFrom = null;
+    if (!from) return;
+    const corners = Math.hypot(e.offsetX - from.px, e.offsetY - from.py) > 8
+      ? [from, view.drawnAt(e.offsetX, e.offsetY), view.drawnAt(from.px, e.offsetY), view.drawnAt(e.offsetX, from.py)].filter((c) => c !== null)
+      : [from];
+    const xs = corners.map((c) => c.x);
+    const ys = corners.map((c) => c.y);
+    const focus = corners.length > 1
+      ? { area: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as const }
+      : { x: from.x, y: from.y };
+    view.depthOfField = { ...view.depthOfField, focus };
+  });
+
   // ---- input: the viewer's keys here, the rest to the rover controller ----
   window.addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase();
@@ -344,6 +379,7 @@ async function main() {
       drawMap();
     } else if (k === "i") sources.classList.toggle("hidden");
     else if (k === "l") switchLevel();
+    else if (k === "y") view.depthOfField = view.depthOfField ? null : {};
     else if (k === "escape") sources.classList.add("hidden");
     else {
       const layer = view.layers.list().find((l) => LAYER_KEYS[l.id]?.toLowerCase() === k);
@@ -356,7 +392,9 @@ async function main() {
   });
   window.addEventListener("keyup", (e) => rover.keyUp(e));
   window.addEventListener("blur", () => rover.blur());
-  canvas.addEventListener("pointerdown", (e) => rover.pointerDown(e));
+  canvas.addEventListener("pointerdown", (e) => {
+    if (!e.shiftKey) rover.pointerDown(e); // shift+drag picks depth of field's area
+  });
   canvas.addEventListener("pointermove", (e) => rover.pointerMove(e));
   canvas.addEventListener("pointerup", () => rover.pointerUp());
 
@@ -438,6 +476,7 @@ async function main() {
       ...(s.fog
         ? [`fog   ${s.fog.enabled ? (s.fog.drawn ? "on" : "on, none in view") : "off"} (G toggles) · frame ${s.renderMs.toFixed(1)} ms`]
         : []),
+      `focus ${dofLabel(view.depthOfField)}`,
       `fps   ${s.fps.toFixed(0)}`,
     ].join("\n");
   }
@@ -512,6 +551,10 @@ async function main() {
       view.invalidate();
     },
     bakeTopDown: async (x0, y0, x1, y1, opts) => Boolean(await view.bakeTopDown(x0, y0, x1, y1, opts)),
+    setDepthOfField: (d) => {
+      view.depthOfField = d;
+    },
+    drawnAt: (x, y) => view.drawnAt(x, y),
   };
 }
 

@@ -490,6 +490,25 @@ export interface CutawayHost {
   clear(): void;
 }
 
+/**
+ * Depth of field (D-224): what's kept sharp, everything else blurred by how far over the ground the point it shows is from
+ * that, up to `blur` art pixels: tilt-shift's miniature look, or a part of the map picked out.
+ */
+export interface DepthOfField {
+  /**
+   * In focus: the row across the view through a place (cells), everything as far from the camera as it is (tilt-shift); or
+   * an area of the ground, `[x0, y0, x1, y1]` (cells), with all that stands on it (a single point for a round focus). Default
+   * the row through the camera's focus, which follows the camera.
+   */
+  focus?: { x: number; y: number } | { area: readonly [x0: number, y0: number, x1: number, y1: number] };
+  /** How far past the focus stays sharp (cells over the ground; default 3). */
+  range?: number;
+  /** How much further the blur takes to reach its fullest (cells; default 6). */
+  falloff?: number;
+  /** The fullest blur (art px; default 3). */
+  blur?: number;
+}
+
 /** Tooling and benchmark helpers on a view (not needed for normal gameplay). */
 export interface ViewTools {
   /** Bake a placed object (and its parts, by id) alone on its terrain in all four rotations: the hero tool (D-053). */
@@ -511,6 +530,13 @@ export interface WorldView extends ControllerView {
   readonly controllers: ControllerHost;
   /** "day" or "night" (where the style has a night palette). */
   palette: "day" | "night";
+  /** Depth of field (D-224): sharp in focus, blurred away from it; null (the default) for none. */
+  depthOfField: DepthOfField | null;
+  /**
+   * The place (cells, steps) of what the last frame drew under a canvas point (CSS px): a roof, a wall, a unit, the
+   * ground, or null where nothing is. Unlike `query.pick`, it finds what stands in front of the ground.
+   */
+  drawnAt(screenX: number, screenY: number): { x: number; y: number; h: number } | null;
   readonly hasNight: boolean;
   /**
    * Resolves once a frame is drawn with every visible tile and sprite and
