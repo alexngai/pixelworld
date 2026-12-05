@@ -1260,6 +1260,12 @@ export class Fight {
 
   private ij = (k: number): [number, number] => [k % this.c.arena.w, Math.floor(k / this.c.arena.w)];
 
+  /** A rig still to act this turn that a click would take up (D-231): marked over its hit points. */
+  private ready(u: number): boolean {
+    if (this.phase === "busy" || this.phase === "over" || u === this.selected || this.acted.has(u) || this.c.hp[u]! <= 0) return false;
+    return !this.joint || (this.joint.mine.has(u) && !this.partnerActing);
+  }
+
   /** Each invader's aim as an arrow from where it stands, in a state. */
   private aims(s: Combat): Arrow[] {
     const out: Arrow[] = [];
@@ -1430,7 +1436,7 @@ export class Fight {
       if (shown.hp[u]! <= 0) continue;
       keep.add(id);
       const n = order.get(u);
-      this.label(id, shown.pos[u]!, `${FIGHTERS[shown.roster[u]!].boss ? `<b class="crown" title="a boss">♛</b>` : ""}${n ? `<b class="order">${n}</b>` : ""}${pips(shown.hp[u]!, this.maxHp(u))}`, teamOf(shown, u) === SQUAD ? (this.acted.has(u) ? "rig done" : "rig") : u === this.striking ? "invader striking" : "invader");
+      this.label(id, shown.pos[u]!, `${FIGHTERS[shown.roster[u]!].boss ? `<b class="crown" title="a boss">♛</b>` : ""}${n ? `<b class="order">${n}</b>` : ""}${pips(shown.hp[u]!, this.maxHp(u))}`, teamOf(shown, u) === SQUAD ? (this.acted.has(u) ? "rig done" : this.ready(u) ? "rig ready" : "rig") : u === this.striking ? "invader striking" : "invader");
     }
     arriving(shown).forEach(({ at }, i) => {
       keep.add(`arrive-${i}`);

@@ -16,13 +16,13 @@ import { PixelLayer, rgba } from "./pixels";
  * of the fight cut down in front of a unit (D-159) is outlined whole. A cell
  * the invaders will strike is striped red, and a building of theirs outlined
  * red whole (D-170). Arrows (an invader's aim, a push, a hint) are arcs with
- * heads, a dash running along them; cells invaders land on have a beacon;
+ * heads, a dash running along them; cells invaders land on have a beacon within them;
  * the chosen cell pulses, a building struck flashes, a shot flies (D-171). Redrawn
  * every frame (the camera moves), on 2D canvases: no bakes, so the cursor moves
  * at once. What lies on the board (the grid, the marked cells, the buildings
- * picked out, where invaders land) is laid under the units, the view drawing it
- * over the world and under its entities (`under`, D-226); what points
- * (arrows, shots, lines of fire, the cursor) over everything.
+ * picked out, where invaders land, the arrows, D-231) is laid under the units, the
+ * view drawing it over the world and under its entities (`under`, D-226); what
+ * flies or points (shots, lines of fire, the cursor) over everything.
  */
 
 export interface GlassState {
@@ -228,6 +228,7 @@ export class BoardGlass {
   readonly under = document.createElement("canvas");
   private s: GlassState | null = null;
   private readonly px = new PixelLayer();
+  private readonly pxUnder = new PixelLayer();
   /** The roofs' sample mask, sampled once an arena (D-228); and their cells, for the buildings standing. */
   private mask: { arena: Arena; on: Uint8Array } | null = null;
   private roofs: { key: string; cells: Map<number, RoofCell> } | null = null;
@@ -323,20 +324,26 @@ export class BoardGlass {
         return [q.x, q.y] as [number, number];
       };
     };
-    // hazard stripes across a cell (D-170): bands along the edge of it that runs up to the right on screen, every other one filled
+    // hazard stripes across a cell (D-170): bands running corner to corner, across its sides, every other one filled (D-231)
     const stripes = (pts: [number, number][], rgb: string, alpha: number) => {
-      const up = (p: number, q: number) => (pts[q]![0] - pts[p]![0]) * (pts[q]![1] - pts[p]![1]) < 0;
-      const [p0, p1, p3] = up(0, 1) ? [0, 1, 3] : [0, 3, 1];
       const at = (u: number, v: number): [number, number] => [
-        pts[p0]![0] + u * (pts[p1]![0] - pts[p0]![0]) + v * (pts[p3]![0] - pts[p0]![0]),
-        pts[p0]![1] + u * (pts[p1]![1] - pts[p0]![1]) + v * (pts[p3]![1] - pts[p0]![1]),
+        pts[0]![0] + u * (pts[1]![0] - pts[0]![0]) + v * (pts[3]![0] - pts[0]![0]),
+        pts[0]![1] + u * (pts[1]![1] - pts[0]![1]) + v * (pts[3]![1] - pts[0]![1]),
       ];
+      g.save();
+      path(pts);
+      g.clip();
       g.fillStyle = `rgba(${rgb},${alpha})`;
-      const n = 8;
+      // bands of u + v, a twelfth of the cell's diagonal wide, each long enough to cross the cell
+      const n = 12;
       for (let b = 0; b < n; b += 2) {
-        path([at(0, b / n), at(1, b / n), at(1, (b + 1) / n), at(0, (b + 1) / n)]);
+        const [t0, t1] = [(2 * b) / n, (2 * (b + 1)) / n];
+        path([at(t0 + 1, -1), at(t0 - 1, 1), at(t1 - 1, 1), at(t1 + 1, -1)]);
         g.fill();
       }
+      g.restore();
+      // the cell's own outline the path again, for its edge
+      path(pts);
     };
     // a cell's roof's runs as one shape (for a fill or a clip), and segments as one path, at a height
     const runs = (r: number[], h: number) => {
@@ -528,54 +535,50 @@ export class BoardGlass {
     const breath = 0.5 + 0.5 * Math.sin(now / 160);
     for (const id of s.hurt ?? []) building(id, "255,90,80", { edge: 0.6 + 0.4 * breath, glow: 8 + 10 * breath, width: 2.4, corner: 0.6, pane: 0.06 + 0.12 * breath, roof: 0.1 + 0.2 * breath }, (k) => a.height[k]!);
     g.restore();
-    // where invaders land at the round's end: rings closing in on the cell, and marks falling to it from the sky
+    // where invaders land at the round's end, kept within the cell (D-231): rings closing in from its edge to its middle, and marks
+    // falling to its middle from its far corner
     for (const k of s.arrivals) {
       const h = standAt(c, k) + lift;
+      const cell = quad(k, h);
       g.save();
+      path(cell);
+      g.clip();
+      g.fillStyle = "rgba(255,170,60,0.12)";
+      g.fill();
       g.lineWidth = 2;
       g.shadowColor = "rgba(255,170,60,0.9)";
-      g.shadowBlur = 8;
+      g.shadowBlur = 6;
       for (let r = 0; r < 2; r++) {
         const ph = (now / 1400 + r / 2) % 1;
-        path(quad(k, h, -0.35 + 0.4 * ph));
+        path(quad(k, h, 0.04 + 0.36 * ph));
         g.strokeStyle = `rgba(255,170,60,${0.9 * Math.min(1, ph * 3) * (1 - ph)})`;
         g.stroke();
       }
       const p = centre(k);
-      const top = camera.project(p.x, p.y, h + 14);
-      const foot = camera.project(p.x, p.y, h);
-      const beam = g.createLinearGradient(top.x, top.y, foot.x, foot.y);
-      beam.addColorStop(0, "rgba(255,170,60,0)");
-      beam.addColorStop(1, "rgba(255,170,60,0.55)");
-      g.strokeStyle = beam;
-      g.lineWidth = 3;
+      const mid = camera.project(p.x, p.y, h);
+      const top = cell.reduce((t, q) => (q[1] < t[1] ? q : t));
+      const half = (Math.max(...cell.map((q) => q[0])) - Math.min(...cell.map((q) => q[0]))) / 2;
       g.shadowBlur = 0;
-      g.beginPath();
-      g.moveTo(top.x, top.y);
-      g.lineTo(foot.x, foot.y);
-      g.stroke();
       g.strokeStyle = "rgba(255,190,90,0.9)";
       g.lineWidth = 2;
-      for (let n = 0; n < 3; n++) {
-        const f = (now / 900 + n / 3) % 1;
-        const x = top.x + (foot.x - top.x) * f;
-        const y = top.y + (foot.y - top.y) * f;
+      for (let n = 0; n < 2; n++) {
+        const f = (now / 900 + n / 2) % 1;
+        const [x, y] = [top[0] + (mid.x - top[0]) * f, top[1] + (mid.y - top[1]) * f];
+        const w = half * 0.22;
         g.globalAlpha = Math.min(1, f * 4) * (1 - f * 0.6);
         g.beginPath();
-        g.moveTo(x - 6, y - 5);
+        g.moveTo(x - w, y - w * 0.8);
         g.lineTo(x, y);
-        g.lineTo(x + 6, y - 5);
+        g.lineTo(x + w, y - w * 0.8);
         g.stroke();
       }
       g.restore();
     }
-    // from here, over the units
-    g = over;
     // the action indicators as pixel art (D-193): arrows, where a strike lands, a push's ghost, a shot; drawn pixel by pixel at the
     // world's own pixel size (a render pixel is `zoom` device pixels, as the city and the units are drawn), flat over the screen, and
-    // laid on unsmoothed
+    // laid on unsmoothed. The arrows lie under the units (D-231), so a unit stands over the arrow it strikes along
     const P = Math.max(1, Math.round(camera.zoom));
-    const px = this.px;
+    let px = this.pxUnder;
     px.begin(Math.ceil((W * dpr) / P), Math.ceil((H * dpr) / P));
     const lo = ([x, y]: [number, number]): [number, number] => [(x * dpr) / P, (y * dpr) / P];
     const beat = Math.floor(now / 70);
@@ -664,6 +667,15 @@ export class BoardGlass {
         if ((((i - beat) % 6) + 6) % 6 === 0) px.set(x, y, WHITE);
       });
     }
+    g.save();
+    g.setTransform(u.width / (W * dpr), 0, 0, u.height / (H * dpr), 0, 0);
+    g.imageSmoothingEnabled = false;
+    g.drawImage(px.end(), 0, 0, px.w * P, px.h * P);
+    g.restore();
+    // from here, over the units
+    g = over;
+    px = this.px;
+    px.begin(Math.ceil((W * dpr) / P), Math.ceil((H * dpr) / P));
     // units the strike looked at would move (D-191): a ghost of each sliding along its arrow, easing in, again and again
     for (const sl of s.slides ?? []) {
       const at = toward(sl.from, sl.to, 0, 1, standAt(c, sl.from) + 0.4, standAt(c, sl.to) + 0.4);

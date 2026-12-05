@@ -233,6 +233,7 @@ Status values:
 | D-228 | The board's grid whole on the ground; on a roof, what of the roof each cell holds, tinted and edged | Accepted |
 | D-229 | The survey counts a board's hidden cells by degree, as the fight's rays see them, and penalises them with no gate | Accepted |
 | D-230 | Rooftop boards removed: every fight on the ground | Accepted |
+| D-231 | The fight's marks tidied: arrivals within their cell, arrows under the units, struck cells striped corner to corner, a mark over each rig still to act | Accepted |
 
 ---
 
@@ -3346,3 +3347,12 @@ The point is more room for visual interest; both halves are wanted.
   - **The game:** no rooftop arena, no `fight-under` veil, no chasm fills on the glass or the map, and no word of chasms in the help. The overlay's `floor` option and the board's `floor` are gone. The pick up the view ray (D-183) stays: it finds roofs on a ground board too. The engine's `veilLayer({ below })` stays a library option, which nothing in the game now uses.
   - **The survey** scores each position only as it stands: no rooftop variant, no "rooftops" names, no `floor` in the pool, `boards.json` or a board's key in `play.json` (its 269 `^floor` keys dropped).
 - **Checked:** typecheck, lint, tests (the rooftop rules tests deleted; the survey test's two boards now both on the ground). The survey run again: 411 boards (418 before, 88 of them on rooftops, 53 in New York); 224 of 225 new boards made a fight. Of the boards not rated good, hidden cells by degree rose, mean 3.0 to 4.1, over 8 cells 12 to 22, over 10 cells 2 to 5; the most per city mostly as before, Tokyo's 7.0 to 10.1: the street among towers is more hidden than their roofs were. In the game, the old Tower rooftops board in New York (488, 376) is fought on the street, and a Hong Kong board by Mong Kok from the new pool is fought on the ground, turned −11°, with no errors.
+
+### D-231: The fight's marks tidied: arrivals within their cell, arrows under the units, struck cells striped corner to corner, a mark over each rig still to act (accepted)
+- **Why:** the owner asked for the arrival's animation kept within its cell, the attack arrows drawn under the units, the struck cells' stripes diagonal rather than along the cell's sides, and a small mark over each unit still to move, so what can be clicked reads.
+- **What** (`apps/tactics/src/glass.ts`, `fight.ts`, `game.css`):
+  - **Arrivals:** clipped to the cell, faintly filled; two rings close in from its edge to its middle, and two marks fall from its far corner to its middle. The beam 14 steps into the sky and the rings wider than the cell are gone. The "▼" label stays.
+  - **Arrows** (an invader's aim, a push or move, a hint, and where an arc lands) are drawn on a second pixel layer laid on the canvas under the units (D-226), so a unit stands over the arrow it strikes along. Shots in flight, a push's ghost and lines of fire stay over everything.
+  - **Stripes** run corner to corner across the cell (bands of u + v, a twelfth of its diagonal wide), clipped to it (and to its roof's part, D-228). The cell's outline after its stripes is the cell's own again: before, it stroked the last stripe's edge.
+  - **Ready:** a rig still to act this turn that a click would take up (not the chosen one, not while the invaders act or after the fight, in a joint fight only this squad's while the partner isn't acting) gets `ready` on its label, a small pixel arrow in the squad's green bobbing over its hit points.
+- **Checked:** typecheck, lint, the app's tests. In the browser on Hong Kong's board by Mong Kok and New York's (488, 376): the arrival's rings and marks inside its cell; the crawler and the spider stand over their red arrows; the three rigs marked, the marks gone once each has acted (`rig done`); danger forced onto the empty ground cells drew stripes corner to corner inside each, outlined whole.
