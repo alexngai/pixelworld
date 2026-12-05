@@ -1,5 +1,5 @@
 /**
- * Lightweight procedural Web Audio synthesizer for Hold the Block: zero external
+ * Lightweight procedural Web Audio synthesizer for Skyline Tactics: zero external
  * audio assets, crisp tactile feedback for rig actions, pushes, splashes,
  * topples, and round outcomes. Gracefully no-ops in headless/unsupported contexts.
  */

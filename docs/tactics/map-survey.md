@@ -1,6 +1,6 @@
 # Map survey: finding good boards across a city
 
-Hold the Block fights on 8 × 8 boards cut from a real city. Until now each city
+Skyline Tactics fights on 8 × 8 boards cut from a real city. Until now each city
 had a few hand-picked sites, and the game nudged a board round each one to find
 the clearest (D-169). The map survey finds boards algorithmically: it scans a
 whole city, scores every board position for how well it plays, how well it

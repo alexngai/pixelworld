@@ -6,8 +6,8 @@ import { bakeCode } from "../../tools/bake-code.mjs";
 /**
  * The three demos on one server (D-143), as play.pixelworld.site runs them:
  * `pnpm --filter @pixelworlds/demos build` builds their pages
- * (dist/client: /dogfight/, /race/ and /rts/, a page linking them at /; Hold
- * the Block, apps/tactics, is built into /tactics/ by its own config, D-184)
+ * (dist/client: /dogfight/, /race/ and /rts/, a page linking them at /;
+ * Skyline Tactics, apps/tactics, is built into /tactics/ by its own config, D-184)
  * and one server for all their rooms and lobbies (dist/server/serve.js, one
  * file, everything bundled), which `pnpm --filter @pixelworlds/demos start`
  * runs. World packages are served directly from Cloudflare R2 at the hashes

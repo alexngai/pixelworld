@@ -1,6 +1,6 @@
-# Hold the Block: tactics docs
+# Skyline Tactics: tactics docs
 
-Hold the Block is a turn-based tactics game on pixelworld's real cities
+Skyline Tactics (Hold the Block till D-222) is a turn-based tactics game on pixelworld's real cities
 (`apps/tactics`, rules and solver in `packages/tactics`). Its decisions are
 logged with the rest in [../decisions.md](../decisions.md) (D-149 onward).
 

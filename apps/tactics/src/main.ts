@@ -163,7 +163,7 @@ async function title(pools: Record<string, Block[]>, kept: SavedRun | null, skip
   for (;;) {
     if (showTitle) {
       const go0 = await screen(
-        `<h1>Hold the Block</h1>
+        `<h1>Skyline Tactics</h1>
          <p>Invaders are landing in the cities. Your squad of three rigs holds one block at a time while the front spreads through the city's districts; between blocks, the depot arms it with what the blocks held have earned. Defend a city alone, or with other squads.</p>
          <p>Every invader shows where it will strike before you move. Push them, drown them, drop them off roofs, bring towers down on them: whatever keeps the people in the buildings alive.</p>
          <button data-go="start">Start</button>${keptCity ? `<button data-go="continue">Continue in ${keptCity.name}: wave ${kept!.front?.wave ?? 1} of ${kept!.front?.waves ?? 4}</button>` : ""}<button data-go="campaign">Campaign</button>${tour ? `<button data-go="tour">Continue the campaign: ${stepOf(tour)}</button>` : ""}<button data-go="achievements">Achievements</button>`,

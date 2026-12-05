@@ -226,6 +226,7 @@ Status values:
 | D-219 | Roof shapes from lidar: each roof flat, gabled, hipped or pyramidal from the survey's returns off it | Accepted |
 | D-220 | A measured gable's ridge drawn the way it runs; Rec and Park's bins, bollards, signs and basketball hoops; roofs fitted on every core | Accepted |
 | D-221 | The fight's board read at a glance: the city dimmed from a board cell past it, the board's edge drawn, units on their side's colour, the strike list in pictures | Accepted |
+| D-222 | The tactics game renamed Skyline Tactics | Accepted |
 | D-223 | The tactics units posed and redrawn: an idle, a wind-up, an aim and a blow for each invader, an idle and a blow for each rig, a fall on dying; round boxes, poses and an invaders' palette in the engine | Accepted |
 | D-225 | The tactics game's panels and buttons in pixel style: hard two-pixel edges, notched corners, bevels and dithered backdrops | Accepted |
 | D-226 | What lies on a board drawn under its units: a canvas the view lays over the world and under its entities | Accepted |
@@ -3284,6 +3285,12 @@ The point is more room for visual interest; both halves are wanted.
 - **Measured:** New York's Tower rooftops (a rooftop board turned 29°) and a San Francisco rowhouse board, at 1280×800 and on a phone (375×812): the board's outline reads whole and each of the strike list's rows is one line. The engine as an app bundles it: 104.63 kB of 106.
 - **Not done:** the invaders' models are much alike (dark green blocks), so a Burrower, a Flyer and a Mortar are hard to tell apart in the list without hovering. Models of their own for them are art apart from this.
 
+### D-222: The tactics game renamed Skyline Tactics (accepted)
+- **Why:** the owner found "Hold the Block" too plain for the game's name, after a review of its names and themes (D-221's).
+- **What:** the title screen, the page's title (`Skyline Tactics · pixelworld`), the demos' page, and the docs and comments name it Skyline Tactics. The decisions before this one keep the name they were written with. A fight still opens "Hold the block for N rounds": that's its goal. The path (`/tactics/`), packages (`@pixelworlds/tactics`, `@pixelworlds/tactics-game`) and stored keys (`pixelworld.tactics.*`) stay, so links, runs and profiles carry over.
+- **Checked:** no game, store page or trademark by the name; skylinetactics.com, .net, .io, .gg and .game unregistered (December 2026). Paradox's CITIES: SKYLINES (US Reg. 4933327) and LEGO Skylines are the nearest marks; for a demo of pixelworld's, a risk worth taking.
+- **Rejected:** "Endless Tactics": Amplitude's Endless games, and nothing in a run is endless.
+
 ### D-223: The tactics units posed and redrawn: an idle, a wind-up, an aim and a blow for each invader, an idle and a blow for each rig, a fall on dying; round boxes, poses and an invaders' palette in the engine (accepted)
 - **Why:** the owner asked for the units animated and redesigned. They stood still but for a bob, an invader held its wind-up all turn while it aimed, and the rigs were boxes in the city's own colours.
 - **What:**
@@ -3339,7 +3346,6 @@ The point is more room for visual interest; both halves are wanted.
   - `hiddenFrom` is gone from `@pixelworlds/tactics`; nothing else used it.
 - **Checked:** against the fight's geometry (every ray over the objects' real footprints and heights, as the cutaway casts them) on the 432 boards of the pool before: correlation 0.96 (0.74 before), half within 0.45 cells, nine in ten within 1.6. The survey takes as long (55 s for New York).
 - **The pool:** 418 boards (432 before), 224 of them kept. Of those not rated good in the gallery (which are taken whatever their score), hidden cells by degree, before and after: mean 3.5 to 3.0, over 8 cells 26 to 12, over 10 cells 8 to 2; the most in each city 13.7 to 8.1 in Hong Kong, 15.0 to 9.9 in San Francisco, 12.8 to 10.3 in New York. The Peninsula's board (172, 376, 13.7 cells hidden) left the pool for a clearer one beside the hotel (180, 396, under one cell). Six of the owner's good-rated boards in New York hide 13 to 17 cells. The doubled penalty orders fewer of the owner's rated pairs as rated, 68 % against 73 % (`tools/survey-fit.mjs`): those ratings liked some hidden boards.
-
 
 ### D-230: Rooftop boards removed: every fight on the ground (accepted)
 - **Why:** the owner found the rooftop boards (D-180) unnatural to look at, whether the street below was blacked out (D-198) or drawn some other way, and asked to drop the raised level and play every board on the ground.
