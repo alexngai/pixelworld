@@ -3323,5 +3323,6 @@ The point is more room for visual interest; both halves are wanted.
   - **The grid** lies whole on the ground (a rooftop board's floor, D-180), dashed and faint under a building; the board's edge too.
   - **On a roof,** what of the roof each cell holds is tinted in its height's colour (D-201) and edged where the roof ends; the grid on it only where the roof runs on into the next cell. Sampled once a fight from the drawn tops (D-227): 8 points a side a cell, a point its roof where its building is drawn within 2 m of where a unit there stands; a cell with none of them is whole (`roofCells`, tested).
   - **Marked cells and the cursor** on a roof are cut to their piece of it.
+  - **A mark on a roof glows on the ground's grid too,** in its colour, dashed (seen through the building) and barely filled, so which cell of the board it is reads at a glance. Filled as much as a mark on the ground, it washed a tower's front in the mark's colour.
 - **Measured:** 2 to 4 ms once a fight (Hong Kong, San Francisco, New York).
 - **Not done:** the buildings drawn whole (struck, a goal, cut down), where invaders land, and the reach and climb outlines are still drawn as cells.

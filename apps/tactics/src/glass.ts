@@ -477,8 +477,24 @@ export class BoardGlass {
       const fill = FILL[m.kind];
       const h = planeAt(c, k) + lift;
       const pts = quad(k, h, 0.04);
-      // on a roof, just what of the roof the cell holds (D-228), outlined round it
+      // on a roof, just what of the roof the cell holds (D-228), outlined round it; and its place on the ground's grid glows
+      // too, fainter and dashed (seen through the building), so where it is on the board reads at a glance
       const roof = structureAt(c, k) >= 0 ? roofs.get(k) : undefined;
+      if (roof && h - lift - base(k) > 1) {
+        path(quad(k, base(k) + lift, 0.04));
+        if (fill) {
+          g.fillStyle = `rgba(${rgb},${fill * 0.25})`;
+          g.fill();
+        }
+        g.save();
+        g.shadowColor = `rgba(${rgb},0.8)`;
+        g.shadowBlur = 6;
+        g.setLineDash([4, 3]);
+        g.strokeStyle = `rgba(${rgb},0.6)`;
+        g.lineWidth = 1.5;
+        g.stroke();
+        g.restore();
+      }
       if (roof) {
         g.save();
         runs(roof.runs, h);
