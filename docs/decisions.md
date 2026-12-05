@@ -231,6 +231,7 @@ Status values:
 | D-226 | What lies on a board drawn under its units: a canvas the view lays over the world and under its entities | Accepted |
 | D-227 | A board cell's roof from its building as drawn: the 75th percentile of the model's column tops under it | Accepted |
 | D-228 | The board's grid whole on the ground; on a roof, what of the roof each cell holds, tinted and edged | Accepted |
+| D-229 | The survey counts a board's hidden cells by degree, as the fight's rays see them, and penalises them with no gate | Accepted |
 
 ---
 
@@ -3326,3 +3327,13 @@ The point is more room for visual interest; both halves are wanted.
   - **A mark on a roof glows on the ground's grid too,** in its colour, dashed (seen through the building) and barely filled, so which cell of the board it is reads at a glance. Filled as much as a mark on the ground, it washed a tower's front in the mark's colour.
 - **Measured:** 2 to 4 ms once a fight (Hong Kong, San Francisco, New York).
 - **Not done:** the buildings drawn whole (struck, a goal, cut down), where invaders land, and the reach and climb outlines are still drawn as cells.
+
+### D-229: The survey counts a board's hidden cells by degree, as the fight's rays see them, and penalises them with no gate (accepted)
+- **Why:** the owner found much of some elected boards hidden in the fight (The Peninsula's: 15 cells from its clearest side), and asked for a soft score in place of the 30 % gate, and for a cell hidden a little (a house before it) to count less than one hidden whole (a tower). The survey's count (`hiddenFrom`, D-169) was one ray per cell on the board's grid, a cell hidden or not: it missed towers whose footprints run into the next cells and counted the low uniform blocks of Paris too high. Against the fight's own count it was off by 1.3 cells for half the pool, 4.6 for one in ten.
+- **What** (`occlusion` in `apps/tactics/src/survey.ts`, tested):
+  - **By degree:** a cell is hidden by the share of its view rays a building of the board's, not its own, stands above: rays from its middle (and its four corners in the fine pass), at a unit's feet, waist, shoulders and head (0.1 to 1.6 steps up), marched toward the camera over the survey's raster of walls (the world cells, not the board's), rising as the fight's view does (three steps a world cell across each way, D-195). The board's is the sum over its cells; on rooftops the roofs alone. Buildings off the board don't count: the fight cuts them away (D-168).
+  - **No gate:** the Hidden term falls evenly from 1 with nothing hidden to 0 at 30 % (it was 1 up to 15 %), and the penalty (D-177) goes on past 30 % with the square, with no ceiling. Its weight is doubled, 0.25 to 0.5: at 0.25 the soft score let in more boards hidden over a sixth than the gate had (a fourth pick of a large zone, a quarter hidden, cleared the 0.4 floor at 0.46). Now a board a fifth hidden loses a third of a point with the term, one 30 % hidden two thirds: a soft wall where the gate stood.
+  - `hiddenFrom` is gone from `@pixelworlds/tactics`; nothing else used it.
+- **Checked:** against the fight's geometry (every ray over the objects' real footprints and heights, as the cutaway casts them) on the 432 boards of the pool before: correlation 0.96 (0.74 before), half within 0.45 cells, nine in ten within 1.6. The survey takes as long (55 s for New York).
+- **The pool:** 418 boards (432 before), 224 of them kept. Of those not rated good in the gallery (which are taken whatever their score), hidden cells by degree, before and after: mean 3.5 to 3.0, over 8 cells 26 to 12, over 10 cells 8 to 2; the most in each city 13.7 to 8.1 in Hong Kong, 15.0 to 9.9 in San Francisco, 12.8 to 10.3 in New York. The Peninsula's board (172, 376, 13.7 cells hidden) left the pool for a clearer one beside the hotel (180, 396, under one cell). Six of the owner's good-rated boards in New York hide 13 to 17 cells. The doubled penalty orders fewer of the owner's rated pairs as rated, 68 % against 73 % (`tools/survey-fit.mjs`): those ratings liked some hidden boards.
+

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { openWorld } from "@pixelworlds/engine";
-import { Boards, type Board } from "@pixelworlds/engine/boards";
+import { Boards } from "@pixelworlds/engine/boards";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   A_BURNS,
@@ -12,7 +12,6 @@ import {
   endRound,
   generatePuzzle,
   greedyTurn,
-  hiddenFrom,
   SQUADS,
   WEAPONS,
   armed,
@@ -540,19 +539,6 @@ describe("a move shown cell by cell (D-171)", () => {
     expect(movePath(c, 0, cell(a, 0, 0), cell(a, 0, 2))).toEqual(path);
     // out of reach: just the two ends
     expect(movePath(c, 0, cell(a, 0, 0), cell(a, 3, 3))).toEqual([cell(a, 0, 0), cell(a, 3, 3)]);
-  });
-});
-
-describe("what a board's own buildings hide (D-169)", () => {
-  it("a cell behind a tower, seen from its side, is hidden; seen from the other side, the tower's foot is not", () => {
-    const a = arena(["....", ".H..", "....", "...."]);
-    const b = { origin: [0, 0], cell: 1, w: 4, h: 4 } as unknown as Board;
-    // the camera off to the south-east: the cells north-west of the tower are behind it
-    const se = hiddenFrom(b, a, [1, 1]);
-    expect([se[cell(a, 0, 0)], se[cell(a, 2, 2)], se[cell(a, 1, 1)]]).toEqual([1, 0, 0]);
-    // off to the north-west: the cells south-east of it, as far as the ray stays under its roof
-    const nw = hiddenFrom(b, a, [-1, -1]);
-    expect([nw[cell(a, 2, 2)], nw[cell(a, 3, 3)], nw[cell(a, 0, 0)]]).toEqual([1, 1, 0]);
   });
 });
 

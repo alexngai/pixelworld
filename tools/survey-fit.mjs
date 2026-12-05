@@ -53,7 +53,7 @@ try {
   console.log(`No ratings yet (${ratingsFile}): rate some sites in the gallery first.`);
   process.exit(0);
 }
-/** The hidden penalty, as apps/tactics/src/survey.ts `hiddenPenalty` takes it off (D-177): not fitted, a board of 8 × 8, 30 % hidden at most. */
+/** The hidden penalty, as apps/tactics/src/survey.ts `hiddenPenalty` takes it off (D-177, D-229): not fitted, a board of 8 × 8, the whole of it at 30 % hidden, more past it. */
 const penalty = (hiddenCells = 0) => now.penalty.hidden * (hiddenCells / (0.3 * 64)) ** 2;
 const rows = ratings.map(([key, r]) => ({ key, y: GRADE[r.rating], x: TERMS.map(([, t]) => r.terms[t] ?? 0), pen: penalty(r.hiddenCells), tags: r.tags ?? [] }));
 const counts = Object.fromEntries(Object.keys(GRADE).map((g) => [g, rows.filter((r) => r.y === GRADE[g]).length]));

@@ -1,5 +1,5 @@
 import type { WorldQuery } from "@pixelworlds/engine";
-import { CELL_TREES, CELL_WALL, CELL_WATER, boardCellAt, toWorld, type Board } from "@pixelworlds/engine/boards";
+import { CELL_TREES, CELL_WALL, CELL_WATER, type Board } from "@pixelworlds/engine/boards";
 import { objectInfo } from "./buildings";
 
 /**
@@ -527,33 +527,6 @@ export const riseAt = (c: Combat, k: number): number => Math.max(0, standAt(c, k
  */
 export function planeAt(c: Combat, k: number): number {
   return c.arena.floor !== undefined && structureAt(c, k) < 0 ? c.arena.floor : standAt(c, k);
-}
-
-/**
- * The cells of an arena its own buildings hide from one side of the city
- * view (D-169), as they stand: down each cell's view ray, from where a unit
- * there would stand toward the camera (`toward`, in world cells: the diagonal
- * the view looks along, a world cell across each way, turned with the view's
- * yaw, as `cameraRay` gives it, D-205; rising `rise` steps over it: two in the
- * 2:1 view, three in the higher one, D-195), the first cell of another of its
- * buildings whose roof is above the ray. The board may be turned to its
- * streets: the ray is marched in the world, and its cells found on the board.
- */
-export function hiddenFrom(b: Board, a: Arena, toward: readonly [number, number], rise = 2): Uint8Array {
-  const out = new Uint8Array(a.w * a.h);
-  for (let k = 0; k < a.w * a.h; k++) {
-    const p = toWorld(b, { x: (k % a.w) + 0.5, y: Math.floor(k / a.w) + 0.5 });
-    const h = a.roof[k]!;
-    for (let t = 0.25; ; t += 0.25) {
-      const q = boardCellAt(b, p.x + t * toward[0], p.y + t * toward[1]);
-      if (q < 0) break;
-      if (a.struct[q]! >= 0 && a.struct[q] !== a.struct[k] && a.roof[q]! > h + rise * t) {
-        out[k] = 1;
-        break;
-      }
-    }
-  }
-  return out;
 }
 
 /** Whether a unit could move from a cell onto a neighbour: no water for one that walks, and a climb within its reach (or `climb` metres). */
