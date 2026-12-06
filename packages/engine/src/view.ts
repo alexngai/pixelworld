@@ -24,6 +24,8 @@ import {
   type TileKey,
   type TileRequest,
   type DofFrame,
+  type DecalFrame,
+  decalTransform,
 } from "./runtime";
 import { buildPalette, type Palette } from "@pixelworlds/style";
 import { ViewCameraImpl } from "./camera";
@@ -48,6 +50,7 @@ import type {
   TileBake,
   TileStore,
   DepthOfField,
+  CellDecal,
   ViewCamera,
   ViewQuery,
   ViewState,
@@ -234,6 +237,7 @@ class View implements WorldView {
   private cacheKey: TileKeyFn;
   private night = false;
   private dof: DepthOfField | null = null;
+  private decal: CellDecal | null = null;
   private nightRgba: Uint8Array | null = null;
   private fixedSize: { width: number; height: number } | null;
   private ratio = 1;
@@ -558,6 +562,30 @@ class View implements WorldView {
   set depthOfField(d: DepthOfField | null) {
     this.dof = d;
     this.invalidate();
+  }
+
+  get cellDecal(): CellDecal | null {
+    return this.decal;
+  }
+
+  set cellDecal(d: CellDecal | null) {
+    this.decal = d;
+    this.invalidate();
+  }
+
+  /** The cell decal for a frame (D-233): in render units, the view's (u, v) → the board's (x, y) worked out for its rotation. */
+  private decalFrame(info: FrameInfo): DecalFrame | null {
+    const d = this.decal;
+    if (!d) return null;
+    const rs = info.renderScale;
+    return {
+      cells: d.cells,
+      heights: d.heights.map((h) => h * rs),
+      w: d.w,
+      h: d.h,
+      toBoard: decalTransform(d.toWorld, rs, info.rotation),
+      grid: d.grid ?? null,
+    };
   }
 
   /** This frame's depth of field, in render units in the camera's rotation. */
@@ -950,6 +978,7 @@ class View implements WorldView {
           depthRange: this.depthRange,
           projection: cam.projection,
           dof: this.dofFrame(info),
+          decal: this.decalFrame(info),
         };
         const lone = this.loneList.length ? this.loneFor(r) : [];
         this.redrawLast = () => this.compositor.render(frameParams, drawTiles, sprites, fog, bare, grounds, lone);

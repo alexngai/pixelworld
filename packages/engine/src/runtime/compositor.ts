@@ -1,8 +1,9 @@
 import { INDEX_SILHOUETTE } from "@pixelworlds/style";
-import { ISO_PROJECTION, projectionInverse, sumUV, type Projection } from "@pixelworlds/grid";
+import { ISO_PROJECTION, projectionInverse, rotateXY, sumUV, type Projection, type Rotation } from "@pixelworlds/grid";
 import {
   Uniforms,
   compileProgram,
+  createTexture,
   framebuffer,
   rgba8Texture,
   type BakedImage,
@@ -220,13 +221,83 @@ uniform int uLut;
 uniform int uEntityRow;  // the entities' own palette, for a pixel whose depth's last bit is set (D-223)
 uniform highp sampler2D uUnder;  // a canvas over the world and under its sprites, premultiplied (D-226)
 uniform int uUnderOn;
+// A board's cells painted into the world as drawn (D-233): each pixel of the ground, a wall or a roof that stands in a cell (between
+// the cell's lowest and highest, so nothing taller round it) tinted as the cell is, and a region's outline where the next pixel is in
+// a cell painted otherwise; so what's marked follows the city's forms.
+uniform int uDecalOn;
+uniform highp sampler2D uDecal;    // per cell: rgb its colour, a its tint (0–127) or 128 + its tint striped
+uniform highp sampler2D uDecalH;   // per cell: the lowest and highest a surface of it stands (render units)
+uniform ivec2 uDecalSize;
+uniform vec4 uGrid;                // the lines between cells, rgba (a 0 for none)
+uniform mat3 uInv;                 // screen point and depth → view (u, v, h)
+uniform mat3 uToBoard;             // view (u, v) → board (x, y)
+uniform vec2 uOrigin;              // the view's top-left (absolute art px)
+uniform float uZoom;
+uniform vec2 uDepthRange;
 out vec4 o;
+
+// where the world drawn at an art pixel stands: the board's (x, y) and its height; false where nothing of the world is drawn
+bool boardAt(vec2 art, out vec3 b) {
+  ivec2 q = ivec2(floor((art + 0.5 - uOrigin) * uZoom));
+  if (q.x < 0 || q.y < 0 || q.x >= int(uCanvas.x) || q.y >= int(uCanvas.y)) return false;
+  vec4 m = texelFetch(uIndex, q, 0);
+  if ((int(m.a * 255.0 + 0.5) & 2) != 0) return false;  // a sprite
+  float e = dot(floor(m.gba * 255.0 + 0.5), vec3(65536.0, 256.0, 1.0));
+  if (e < 256.0) return false;
+  vec3 v = uInv * vec3(art + 0.5, uDepthRange.y - e / 16777215.0 * (uDepthRange.y - uDepthRange.x));
+  b = vec3((uToBoard * vec3(v.xy, 1.0)).xy, v.z);
+  return true;
+}
+bool onBoard(ivec2 c) {
+  return c.x >= 0 && c.y >= 0 && c.x < uDecalSize.x && c.y < uDecalSize.y;
+}
+// a surface of the cell: on the board, within the cell's heights
+bool ofCell(vec3 b, ivec2 c) {
+  if (!onBoard(c)) return false;
+  vec2 r = texelFetch(uDecalH, c, 0).rg;
+  return b.z >= r.x && b.z <= r.y;
+}
+float tint(vec4 d) {
+  float a = floor(d.a * 255.0 + 0.5);
+  return (a >= 128.0 ? a - 128.0 : a) / 127.0;
+}
+
 void main() {
   ivec2 q = ivec2(gl_FragCoord.x, uCanvas.y - gl_FragCoord.y);  // the target's rows run top down
   vec4 t = texelFetch(uIndex, q, 0);
   int index = int(t.r * 255.0 + 0.5);
   int page = int(t.a * 255.0 + 0.5) & 3;
   o = texelFetch(uPalette, ivec2(index, (page & 1) == 1 ? uEntityRow : uLut), 0);
+  vec3 b;
+  vec2 art = floor(uOrigin + (vec2(q) + 0.5) / uZoom);
+  if (uDecalOn == 1 && boardAt(art, b)) {
+    ivec2 c = ivec2(floor(b.xy));
+    bool of = ofCell(b, c);
+    vec4 d = of ? texelFetch(uDecal, c, 0) : vec4(0.0);
+    if (of) {
+      float s = tint(d);
+      if (d.a * 255.0 >= 127.5 && fract((b.x + b.y) * 3.0) < 0.5) s *= 0.3;  // striped corner to corner
+      o.rgb = mix(o.rgb, d.rgb, s);
+    }
+    // the grid: where the next art pixel right or down stands in another cell close by (not past a building's edge), both the cells'
+    // own surfaces, so a line runs over the street, up a wall and across a roof; then a region's outline: where it stands in a cell
+    // painted otherwise, each pixel a cell's or off the board (not a tree or a taller building over a cell), in the stronger's colour
+    bool lined = false;
+    for (int n = 0; n < 2; n++) {
+      vec3 b2;
+      if (!boardAt(art + (n == 0 ? vec2(1.0, 0.0) : vec2(0.0, 1.0)), b2) || length(b2.xy - b.xy) > 0.6) continue;
+      ivec2 c2 = ivec2(floor(b2.xy));
+      if (c2 == c) continue;
+      bool of2 = ofCell(b2, c2);
+      if (of && of2 && !lined) {
+        o.rgb = mix(o.rgb, uGrid.rgb, uGrid.a);
+        lined = true;
+      }
+      if (!(of || of2) || !(of || !onBoard(c)) || !(of2 || !onBoard(c2))) continue;
+      vec4 d2 = of2 ? texelFetch(uDecal, c2, 0) : vec4(0.0);
+      if (any(notEqual(d, d2)) && max(d.a, d2.a) > 0.0) o.rgb = mix(o.rgb, (tint(d) >= tint(d2) ? d : d2).rgb, 0.9);
+    }
+  }
   if (uUnderOn == 1 && (page & 2) == 0) {
     vec4 u = texture(uUnder, (vec2(q) + 0.5) / uCanvas);
     o.rgb = u.rgb + o.rgb * (1.0 - u.a);
@@ -295,6 +366,35 @@ void main() {
 }
 `;
 
+/** A board's cells painted into the world (D-233, `CellDecal`) for a frame: in render units, its view → board transform worked out. */
+export interface DecalFrame {
+  cells: Uint8Array;
+  /** Per cell, the lowest and highest a surface of it stands (render units). */
+  heights: Float32Array;
+  w: number;
+  h: number;
+  /** View (u, v) → board (x, y): an affine mat3, columns. */
+  toBoard: readonly number[];
+  /** The lines between cells, rgba 0–1; null for none. */
+  grid: readonly number[] | null;
+}
+
+/**
+ * The view's (u, v) → a board's (x, y), as an affine mat3 in columns (D-233):
+ * from a board point → the world's cells (`toWorld`, affine), the render
+ * scale and the view's rotation.
+ */
+export function decalTransform(toWorld: (x: number, y: number) => { x: number; y: number }, renderScale: number, rotation: Rotation): number[] {
+  const uv = (x: number, y: number) => {
+    const p = toWorld(x, y);
+    return rotateXY(p.x * renderScale, p.y * renderScale, rotation);
+  };
+  const [o, ex, ey] = [uv(0, 0), uv(1, 0), uv(0, 1)];
+  const [a, b, c, e] = [ex[0] - o[0], ex[1] - o[1], ey[0] - o[0], ey[1] - o[1]];
+  const det = a * e - b * c;
+  return [e / det, -b / det, 0, -c / det, a / det, 0, (c * o[1] - e * o[0]) / det, (b * o[0] - a * o[1]) / det, 1];
+}
+
 /** Depth of field for a frame (D-224), in render units over the ground. */
 export interface DofFrame {
   /** In focus: a row across the view (its distance along the view's rays, as `sumUV` measures it), or an area of view (u, v): [u0, v0, u1, v1]. */
@@ -360,6 +460,8 @@ export interface FrameParams {
   projection?: Projection;
   /** Depth of field (D-224): blurred away from what's in focus; none if absent. */
   dof?: DofFrame | null;
+  /** A board's cells painted into the world (D-233); none if absent. */
+  decal?: DecalFrame | null;
 }
 
 export class Compositor {
@@ -395,6 +497,9 @@ export class Compositor {
   private readonly fogPasses = new Map<string, FogPass>();
   private steamPass: SteamPass | null = null;
   lut = 0;
+  /** A board's cells painted into the world (D-233): their colours and their surfaces' heights. */
+  private decalTex: WebGLTexture | null = null;
+  private decalHeights: WebGLTexture | null = null;
   /** What's laid over the world and under its sprites (D-226), uploaded each frame drawn; its texture. */
   private underlay: TexImageSource | null = null;
   private underTex: WebGLTexture | null = null;
@@ -489,6 +594,8 @@ export class Compositor {
     this.steamPass?.dispose();
     this.steamPass = null;
     if (this.underTex) gl.deleteTexture(this.underTex);
+    for (const tex of [this.decalTex, this.decalHeights]) if (tex) gl.deleteTexture(tex);
+    [this.decalTex, this.decalHeights] = [null, null];
     this.underTex = null;
     gl.deleteProgram(this.quadProg);
     gl.deleteProgram(this.palProg);
@@ -695,6 +802,27 @@ export class Compositor {
     gl.uniform1i(p.loc("uLut"), this.lut);
     gl.uniform1i(p.loc("uEntityRow"), this.world?.rows ?? 1);
     gl.uniform1i(p.loc("uUnderOn"), this.underlay ? 1 : 0);
+    const decal = frame.decal;
+    gl.uniform1i(p.loc("uDecalOn"), decal ? 1 : 0);
+    if (decal) {
+      // the cells' colours and heights, a few texels, sent each frame
+      gl.activeTexture(gl.TEXTURE3);
+      gl.bindTexture(gl.TEXTURE_2D, (this.decalTex ??= rgba8Texture(gl, 1, 1)));
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, decal.w, decal.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, decal.cells);
+      gl.uniform1i(p.loc("uDecal"), 3);
+      gl.activeTexture(gl.TEXTURE4);
+      gl.bindTexture(gl.TEXTURE_2D, (this.decalHeights ??= createTexture(gl, 1, 1, gl.RG32F, gl.RG, gl.FLOAT)));
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, decal.w, decal.h, 0, gl.RG, gl.FLOAT, decal.heights);
+      gl.uniform1i(p.loc("uDecalH"), 4);
+      gl.uniform2i(p.loc("uDecalSize"), decal.w, decal.h);
+      gl.uniform4fv(p.loc("uGrid"), decal.grid ?? [0, 0, 0, 0]);
+      gl.uniformMatrix3fv(p.loc("uInv"), false, projectionInverse(frame.projection ?? ISO_PROJECTION));
+      gl.uniformMatrix3fv(p.loc("uToBoard"), false, [...decal.toBoard]);
+      gl.uniform2f(p.loc("uOrigin"), ox, oy);
+      gl.uniform1f(p.loc("uZoom"), k);
+      gl.uniform2fv(p.loc("uDepthRange"), frame.depthRange);
+      gl.activeTexture(gl.TEXTURE0);
+    }
     if (this.underlay) {
       gl.activeTexture(gl.TEXTURE2);
       gl.bindTexture(gl.TEXTURE_2D, (this.underTex ??= rgba8Texture(gl, 1, 1)));

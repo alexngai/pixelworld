@@ -5,12 +5,16 @@ import { band } from "./map";
 import { PixelLayer, rgba } from "./pixels";
 
 /**
- * The board over the city view in the screen's own pixels (D-156). The grid
- * lies whole on the ground, dashed under the buildings (D-228); on a roof,
+ * The board over the city view in the screen's own pixels (D-156). Where
+ * each cell is, a small cross at its middle, and the board's edge on the
+ * ground; no grid of lines to lay over the city's own (D-233). What's marked
+ * the view paints into the world as drawn (`cellDecal`): each marked cell's
+ * ground, walls and roof tinted, a region of them (where a rig moves, what
+ * the invaders strike) outlined once round the whole, over curbs, walls and
+ * roofs; a marked cell a building hides is drawn here, dashed. On a roof,
  * what of the roof each cell holds is tinted in its height's colour and
- * edged (sampled from the building as drawn, D-227), so nothing hangs in the
- * air where a cell runs past the roof's edge. Marked cells are filled
- * see-through, with a glow. The pointer's and the keyboard's cells are
+ * edged (sampled from the building as drawn, D-227). The chosen cell
+ * breathes. The pointer's and the keyboard's cells are
  * outlined, with lines down to the ground when they stand on a roof. A cell
  * hidden behind a building is outlined dashed, seen through it; a building
  * of the fight cut down in front of a unit (D-159) is outlined whole. A cell
@@ -116,6 +120,50 @@ interface RoofCell {
   seams: number[];
   /** The rims and its seams all round: the cell's own outline on the roof. */
   outline: number[];
+}
+
+/** How far over or under a cell's ground and roof a surface may stand and be the cell's, painted with it (D-233), m. */
+const PAINT_TOL_M = 2;
+/** How far a cell's cross reaches each way along the board's two sides (D-233), cells: lying flat on the ground, as the city is drawn. */
+const CROSS_ARM = 0.1;
+/** The lines between cells, painted into the city as it's drawn (D-233): faint, the board edge's light colour. */
+const GRID = [232 / 255, 220 / 255, 188 / 255, 0.3] as const;
+/** How a mark paints its cell (D-233): its tint (the strongest a cell has wins), striped for a strike. */
+const PAINT: Record<Mark["kind"], { rank: number; tint: number }> = {
+  ally: { rank: 0, tint: 0.28 },
+  enemy: { rank: 1, tint: 0.28 },
+  info: { rank: 2, tint: 0.25 },
+  move: { rank: 3, tint: 0.34 },
+  attack: { rank: 4, tint: 0.4 },
+  select: { rank: 5, tint: 0.42 },
+  danger: { rank: 6, tint: 0.6 },
+};
+
+/**
+ * Each cell's lowest and highest surface to paint (D-233), steps: its ground,
+ * and the top of its building standing as drawn (the highest of its model's
+ * tops over the cell), each with PAINT_TOL_M to spare; a building beside the
+ * board, taller, isn't painted where it overhangs a cell.
+ */
+function cellHeights(a: Arena, board: Board, query: WorldQuery, alive: (sid: number) => boolean): Float32Array {
+  const out = new Float32Array(a.w * a.h * 2);
+  const tol = PAINT_TOL_M / a.metersPerStep;
+  for (let k = 0; k < a.w * a.h; k++) {
+    const ground = a.height[k]!;
+    const sid = a.struct[k]!;
+    let top = ground;
+    if (sid >= 0 && alive(sid)) {
+      top = a.roof[k]!;
+      const want = a.structures[sid]?.object ?? -1;
+      const [i, j] = [k % a.w, Math.floor(k / a.w)];
+      for (const [u, v] of [[0.5, 0.5], [0.15, 0.15], [0.85, 0.15], [0.85, 0.85], [0.15, 0.85]] as const) {
+        const p = toWorld(board, { x: i + u, y: j + v });
+        for (const o of query.objectsAt(p.x, p.y, { drawn: true })) if (o.index === want && o.top !== null) top = Math.max(top, o.top);
+      }
+    }
+    out.set([ground - tol, top + tol], k * 2);
+  }
+  return out;
 }
 
 /** Which of a board's sample points (ROOF_N a cell side) are their cell's roof: its building drawn within ROOF_TOL_M of where a unit stands (D-227). */
@@ -232,6 +280,9 @@ export class BoardGlass {
   /** The roofs' sample mask, sampled once an arena (D-228); and their cells, for the buildings standing. */
   private mask: { arena: Arena; on: Uint8Array } | null = null;
   private roofs: { key: string; cells: Map<number, RoofCell> } | null = null;
+  /** The cells' heights to paint, for the buildings standing (D-233); and what was last sent to the view. */
+  private heights: { arena: Arena; key: string; heights: Float32Array } | null = null;
+  private painted = "";
 
   constructor(
     parent: HTMLElement,
@@ -366,17 +417,8 @@ export class BoardGlass {
     };
     // the ground under every cell
     const base = (k: number) => a.height[k]!;
-    // the grid, whole on the ground (D-228): light, dashed through a building (a little brighter over the veiled city, D-197),
-    // fainter under one
-    g.lineWidth = 1;
-    for (let k = 0; k < a.w * a.h; k++) {
-      path(quad(k, base(k) + lift));
-      const under = structureAt(c, k) >= 0 && standAt(c, k) - base(k) > 1;
-      g.setLineDash(under ? [2, 3] : s.hidden[k] ? [3, 3] : []);
-      g.strokeStyle = under ? "rgba(255,255,255,0.13)" : s.hidden[k] ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.2)";
-      g.stroke();
-    }
-    g.setLineDash([]);
+    // what's marked painted into the city by the view (D-233): each cell tinted, a region outlined once round the whole
+    this.paint(s);
     // the board's own edge on the ground: each outer side of its border cells, light over a dark line, so the board reads against
     // the city round it
     for (const [rgb, width] of [["14,12,26", 4.5], ["232,220,188", 2]] as const) {
@@ -398,20 +440,14 @@ export class BoardGlass {
       }
     }
     g.setLineDash([]);
-    // what of its roof each cell holds (D-228), in its height's colour (D-201, as the map's, D-163): tinted, the grid on it where
-    // the roof runs on, edged where it ends, so what a rig climbs onto reads on the board and no cell hangs past a roof's edge
+    // what of its roof each cell holds (D-228), in its height's colour (D-201, as the map's, D-163): tinted, edged where it ends, so
+    // what a rig climbs onto reads on the board (the cells' corners on it are painted, D-233)
     for (const [k, r] of roofs) {
       const h = standAt(c, k) + lift;
       const colour = band(riseAt(c, k)).colour;
       runs(r.runs, h);
       g.fillStyle = `${colour}${s.hidden[k] ? "14" : "24"}`;
       g.fill();
-      g.lineWidth = 1;
-      g.setLineDash(s.hidden[k] ? [3, 3] : []);
-      g.strokeStyle = s.hidden[k] ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.2)";
-      segs(r.seams, h);
-      g.stroke();
-      g.setLineDash([]);
       g.lineWidth = 1.5;
       g.strokeStyle = `${colour}${s.hidden[k] ? "66" : "b3"}`;
       segs(r.rims, h);
@@ -472,11 +508,13 @@ export class BoardGlass {
       building(id, COLOUR.danger, THREAT, (k) => a.height[k]!, struck);
     }
     g.restore();
-    // marked cells: see-through fills, glowing edges
+    // marked cells a building hides (the view paints the rest, D-233): see-through fills, glowing edges, dashed; and the chosen cell's
+    // breath
     for (const m of s.marks) {
       const k = m.j * a.w + m.i;
+      if (!s.hidden[k] && m.kind !== "select") continue;
       const rgb = COLOUR[m.kind];
-      const fill = FILL[m.kind];
+      const fill = s.hidden[k] ? FILL[m.kind] : 0;
       const h = standAt(c, k) + lift;
       const pts = quad(k, h, 0.04);
       // on a roof, just what of the roof the cell holds (D-228), outlined round it; and its place on the ground's grid glows
@@ -504,10 +542,10 @@ export class BoardGlass {
       }
       path(pts);
       if (fill) {
-        g.fillStyle = `rgba(${rgb},${s.hidden[k] ? fill * 0.7 : fill})`;
+        g.fillStyle = `rgba(${rgb},${fill * 0.7})`;
         g.fill();
       }
-      if (m.kind === "danger") stripes(pts, rgb, s.hidden[k] ? 0.32 : 0.45);
+      if (m.kind === "danger") stripes(pts, rgb, 0.32);
       if (roof) {
         g.restore();
         segs(roof.outline, h);
@@ -582,6 +620,29 @@ export class BoardGlass {
     px.begin(Math.ceil((W * dpr) / P), Math.ceil((H * dpr) / P));
     const lo = ([x, y]: [number, number]): [number, number] => [(x * dpr) / P, (y * dpr) / P];
     const beat = Math.floor(now / 70);
+    // a cross lying flat at a board point (D-233): its arms along the board's sides as the city's own edges are drawn, each stepped out
+    // from the middle pixel and mirrored back, so the two halves match
+    const flatCross = (bx: number, by: number, h: number, reach: number) => {
+      const at = (x: number, y: number) => {
+        const w = toWorld(this.board, { x, y });
+        const q = camera.project(w.x, w.y, h);
+        return lo([q.x, q.y]);
+      };
+      const [x, y] = at(bx, by).map(Math.round) as [number, number];
+      const arm = (p: [number, number]) =>
+        PixelLayer.line(0, 0, p[0] - x, p[1] - y).flatMap(([i, j]) => [[x + i, y + j], [x - i, y - j]] as [number, number][]);
+      return [...arm(at(bx + reach, by)), ...arm(at(bx, by + reach))];
+    };
+    // a cross at each cell's middle where a unit stands, so each cell is found without a grid to fit the city to; with a soft shadow a
+    // pixel under it, not an outline, so it marks the cell without drawing over the city; fainter, unshadowed, where a building hides it
+    for (let k = 0; k < a.w * a.h; k++) {
+      const cross = flatCross((k % a.w) + 0.5, Math.floor(k / a.w) + 0.5, standAt(c, k) + lift, CROSS_ARM);
+      if (!s.hidden[k]) {
+        const on = new Set(cross.map(([i, j]) => i * 4096 + j));
+        for (const [i, j] of cross) if (!on.has(i * 4096 + j + 1)) px.set(i, j + 1, rgba(14, 12, 26, 90));
+      }
+      for (const [i, j] of cross) px.set(i, j, s.hidden[k] ? rgba(232, 220, 188, 60) : rgba(232, 220, 188, 150));
+    }
     for (const ar of s.arrows) {
       const ka = ar.from[1] * a.w + ar.from[0];
       const kb = ar.to[1] * a.w + ar.to[0];
@@ -809,7 +870,39 @@ export class BoardGlass {
     return u;
   }
 
+  /** The marks as the view's cell decal (D-233): each cell its strongest mark's colour and tint, sent when they change. */
+  private paint(s: GlassState): void {
+    const c = s.state;
+    const a = c.arena;
+    const alive = a.structures.map((_, sid) => (c.structHp[sid]! > 0 ? 1 : 0)).join("");
+    if (this.heights?.arena !== a || this.heights.key !== alive)
+      this.heights = { arena: a, key: alive, heights: cellHeights(a, this.board, this.view.query, (sid) => c.structHp[sid]! > 0) };
+    const cells = new Uint8Array(a.w * a.h * 4);
+    const best = new Map<number, Mark["kind"]>();
+    for (const m of s.marks) {
+      const k = m.j * a.w + m.i;
+      const was = best.get(k);
+      if (!was || PAINT[m.kind].rank > PAINT[was].rank) best.set(k, m.kind);
+    }
+    for (const [k, kind] of best) {
+      const [r, g, b] = COLOUR[kind].split(",").map(Number) as [number, number, number];
+      cells.set([r, g, b, Math.round(PAINT[kind].tint * 127) + (kind === "danger" ? 128 : 0)], k * 4);
+    }
+    const key = `${alive}|${cells.join(",")}`;
+    if (key === this.painted) return;
+    this.painted = key;
+    this.view.cellDecal = {
+      toWorld: (x, y) => toWorld(this.board, { x, y }),
+      w: a.w,
+      h: a.h,
+      cells,
+      heights: this.heights.heights,
+      grid: GRID,
+    };
+  }
+
   dispose(): void {
+    if (this.painted) this.view.cellDecal = null;
     this.el.remove();
   }
 }

@@ -494,6 +494,27 @@ export interface CutawayHost {
  * Depth of field (D-224): what's kept sharp, everything else blurred by how far over the ground the point it shows is from
  * that, up to `blur` art pixels: tilt-shift's miniature look, or a part of the map picked out.
  */
+/**
+ * A board's cells painted into the world as drawn (D-233): each pixel of the
+ * ground, a wall or a roof standing in a cell (between the cell's lowest and
+ * highest, so not a taller building over it) is tinted in the cell's colour;
+ * where the next pixel stands in a cell painted otherwise, that is a region's
+ * outline, in its colour, over curbs, walls and roofs: what's marked follows
+ * the city's forms. Units (sprites) are drawn over it, untinted.
+ */
+export interface CellDecal {
+  /** A point of the board (cells, continuous) → the world's cells; affine (a board turned, scaled and moved). */
+  toWorld(x: number, y: number): { x: number; y: number };
+  w: number;
+  h: number;
+  /** Per cell RGBA, row-major: rgb its colour; a its tint 0–127, or 128 + its tint striped corner to corner. */
+  cells: Uint8Array;
+  /** Per cell the lowest and the highest a surface of it stands (steps): its ground, and the roof of what of it stands on it. */
+  heights: Float32Array;
+  /** The lines between cells, painted over the ground, walls and roofs as they're drawn: rgb and opacity, 0–1. None by default. */
+  grid?: readonly [r: number, g: number, b: number, a: number];
+}
+
 export interface DepthOfField {
   /**
    * In focus: the row across the view through a place (cells), everything as far from the camera as it is (tilt-shift); or
@@ -532,6 +553,8 @@ export interface WorldView extends ControllerView {
   palette: "day" | "night";
   /** Depth of field (D-224): sharp in focus, blurred away from it; null (the default) for none. */
   depthOfField: DepthOfField | null;
+  /** A board's cells painted into the world (D-233); null (the default) for none. */
+  cellDecal: CellDecal | null;
   /**
    * The place (cells, steps) of what the last frame drew under a canvas point (CSS px): a roof, a wall, a unit, the
    * ground, or null where nothing is. Unlike `query.pick`, it finds what stands in front of the ground.
