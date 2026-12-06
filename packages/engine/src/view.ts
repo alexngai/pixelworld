@@ -17,6 +17,7 @@ import {
   worldDepthRange,
   type FogField,
   type FogDraw,
+  type OverlayDraw,
   type SteamDraw,
   type GpuImage,
   type PreparedTile,
@@ -924,9 +925,14 @@ class View implements WorldView {
       // every layer's pass in the layers' order (the style's fog, a game's veil: D-125);
       // the view supplies rotation, projection, renderScale and night so layers never duplicate or omit them
       const fog: (FogDraw | SteamDraw)[] = [];
+      const overlays: OverlayDraw[] = [];
       for (const layer of layers) {
         const pass = layer.screenPass?.(info);
         if (!pass) continue;
+        if (pass.type === "overlay") {
+          overlays.push({ id: layer.id, draw: pass.draw });
+          continue;
+        }
         if (pass.type === "steam") {
           fog.push({ id: layer.id, steam: { ...pass.frame, projection: info.projection, night: info.night } });
           continue;
@@ -981,7 +987,7 @@ class View implements WorldView {
           decal: this.decalFrame(info),
         };
         const lone = this.loneList.length ? this.loneFor(r) : [];
-        this.redrawLast = () => this.compositor.render(frameParams, drawTiles, sprites, fog, bare, grounds, lone);
+        this.redrawLast = () => this.compositor.render(frameParams, drawTiles, sprites, fog, bare, grounds, lone, overlays);
         if (this.underlay) this.compositor.setUnderlay(this.underlay());
         this.redrawLast();
         this.renderMs = performance.now() - t0;
