@@ -104,6 +104,7 @@ class FakeEntity implements Entity {
   outline: readonly [number, number, number] | null = null;
   pitch = 0;
   roll = 0;
+  pose: string | null = null;
 
   constructor(
     readonly id: number,
@@ -141,6 +142,8 @@ class FakeEntities implements EntityList {
   remove(entity: Entity): void {
     this.items = this.items.filter((e) => e !== entity);
   }
+
+  setPalette(): void {}
 
   list(): readonly Entity[] {
     return this.items;

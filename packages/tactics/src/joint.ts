@@ -38,10 +38,7 @@ export function joinSquad(c: Combat, rigs: readonly Loadout[]): number[] {
     if (c.aim[u]! >= 0) struck.add(strikeCell(c, u, aimOf(c, u)));
   }
   const arriving = new Set(c.schedule.flat().map((x) => x.at));
-  const ground = (k: number) =>
-    a.floor !== undefined
-      ? a.struct[k]! >= 0
-      : a.struct[k]! < 0 && !(a.flags[k]! & A_WATER);
+  const ground = (k: number) => a.struct[k]! < 0 && !(a.flags[k]! & A_WATER);
   const safe = (k: number) => (invaders.every((p) => cheb(p, k) >= 2) ? 0 : 1);
   const near = (k: number) =>
     squad.length ? Math.min(...squad.map((p) => cheb(p, k))) : 0;

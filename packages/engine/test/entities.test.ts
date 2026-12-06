@@ -1,5 +1,5 @@
 import { buildBoxesMesh, type Box } from "@pixelworlds/generators";
-import { STEEP_PROJECTION, project, yawProjection, type Rotation } from "@pixelworlds/grid";
+import { STEEP_PROJECTION, STEP_WORLD, project, yawProjection, type Rotation } from "@pixelworlds/grid";
 import { Camera, type GpuImage } from "../src/runtime";
 import { describe, expect, it } from "vitest";
 import { ViewCameraImpl } from "../src/camera";
@@ -381,5 +381,57 @@ describe("entities that don't wait (D-111)", () => {
     t.list.request(0);
     expect(t.list.unwaitedBakes).toBe(0);
     expect(t.list.draws(0, proj).complete).toBe(false);
+  });
+});
+
+describe("round boxes and poses (D-223)", () => {
+  it("draws a round box within its bounds, its normals pointing out of it", () => {
+    for (const round of [{ shape: "ellipsoid" }, { shape: "cylinder", axis: "x", taper: 0.5 }, { shape: "cylinder", taper: 0 }] as const) {
+      const b: Box = { x0: -0.5, y0: -0.25, z0: 1, x1: 0.5, y1: 0.25, z1: 3, ramp: 2, ...round };
+      const m = buildBoxesMesh([b]);
+      expect(m.vertexCount).toBeGreaterThan(0);
+      for (let i = 0; i < m.vertexCount; i++) {
+        const [x, y, z] = [m.position[i * 3]!, m.position[i * 3 + 1]!, m.position[i * 3 + 2]!];
+        expect(x).toBeGreaterThanOrEqual(-0.5 - 1e-9);
+        expect(x).toBeLessThanOrEqual(0.5 + 1e-9);
+        expect(Math.abs(y)).toBeLessThanOrEqual(0.25 + 1e-9);
+        expect(z).toBeGreaterThanOrEqual(1 - 1e-9);
+        expect(z).toBeLessThanOrEqual(3 + 1e-9);
+        const n = [m.normal[i * 3]!, m.normal[i * 3 + 1]!, m.normal[i * 3 + 2]!];
+        expect(Math.hypot(n[0]!, n[1]!, n[2]!)).toBeCloseTo(1, 6);
+        // out of the middle, as on anything convex (heights in true 3D, as the normals are)
+        expect(x * n[0]! + y * n[1]! + (z - 2) * STEP_WORLD * n[2]!).toBeGreaterThanOrEqual(-1e-9);
+      }
+    }
+  });
+
+  it("moves a box by its shift after its tilt and before its turn", () => {
+    // a rod a cell long from the origin, tilted 90° up (to two steps tall), moved a cell along x, turned a quarter round
+    const m = buildBoxesMesh([{ x0: 0, y0: -0.05, z0: -0.1, x1: 1, y1: 0.05, z1: 0.1, ramp: 2, pitch: Math.PI / 2, pivot: 0, shift: [1, 0, 0.5], rot: Math.PI / 2 }]);
+    for (let i = 0; i < m.vertexCount; i++) {
+      expect(m.position[i * 3]!).toBeCloseTo(0, 0); // turned from x = 1 to y = 1
+      expect(m.position[i * 3 + 1]!).toBeGreaterThan(0.9);
+      expect(m.position[i * 3 + 1]!).toBeLessThan(1.1);
+      expect(m.position[i * 3 + 2]!).toBeGreaterThan(0.5 - 0.01);
+      expect(m.position[i * 3 + 2]!).toBeLessThan(2.5 + 0.01);
+    }
+  });
+
+  it("bakes a pose of its model's when it takes one up, and its other poses where it faces besides", async () => {
+    const t = entities();
+    const up = { ...BOX, z1: 2 };
+    const e = t.list.add({ model: { boxes: [BOX], key: "m", poses: { up: [up] } }, x: 5, y: 6 });
+    t.list.request(0);
+    expect(t.jobs.map((j) => j.boxes[0]!.z1)).toEqual([1, 2]); // its own boxes first, the pose besides
+    t.jobs[0]!.done(t.sprite(1));
+    t.jobs[1]!.done(t.sprite(2));
+    await t.flush();
+    expect(t.list.draws(0, proj).list[0]!.sprite).toEqual(t.sprite(1));
+    e.pose = "up";
+    t.list.request(0);
+    expect(t.jobs).toHaveLength(2); // baked already
+    expect(t.list.draws(0, proj).list[0]!.sprite).toEqual(t.sprite(2));
+    e.pose = "nothing such";
+    expect(t.list.draws(0, proj).list[0]!.sprite).toEqual(t.sprite(1)); // a pose it hasn't is its own
   });
 });

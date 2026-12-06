@@ -1,6 +1,6 @@
 import { cameraRay, STEEP_PROJECTION, yawProjection, type OpenedWorld, type Rotation } from "@pixelworlds/engine";
 import { boardBounds, Boards, CELL_TREES, CELL_WATER, dominantAngle, readCells, toWorld, turnOnBoard, type Board } from "@pixelworlds/engine/boards";
-import { arenaFromBoard, hiddenFrom, rooftop, rooftopFloor, type Arena } from "@pixelworlds/tactics";
+import { arenaFromBoard, type Arena } from "@pixelworlds/tactics";
 import weights from "../survey/weights.json";
 
 /**
@@ -78,8 +78,6 @@ export interface Site {
   x0: number;
   y0: number;
   cell: number;
-  /** A rooftop map's floor (steps, D-180): the roofs at it and above are played on, the street below is a chasm. */
-  floor?: number;
   /** Degrees the board is turned to its buildings (`BoardSpec.angle`, D-205): 0 not turned. */
   angle: number;
   /**
@@ -130,16 +128,25 @@ export const WEIGHTS: {
   penalty: { hidden: number };
 } = weights;
 
-/** The most of a board that may be hidden from its clearest side (a gate). */
-const HIDDEN_MAX = 0.3;
+/**
+ * The share of a board hidden from its clearest side (counted by degree,
+ * D-229) at which its hidden term is nothing and the whole penalty is taken
+ * off. Not a gate: past it the penalty keeps growing.
+ */
+const HIDDEN_FULL = 0.3;
 
 /**
- * Taken off a site's score for the cells hidden from its clearest side
- * (D-177): growing with the square of their share, from the first hidden cell
- * to the whole penalty at the gate, so each cell hidden costs more than the
- * one before. `tools/survey-fit.mjs` takes it off the same way.
+ * Taken off a site's score for how much of it is hidden from its clearest side
+ * (D-177, D-229): growing with the square of the share, from nothing to the
+ * whole penalty at `HIDDEN_FULL` and on past it, so each cell hidden costs more
+ * than the one before and none is turned away outright. `tools/survey-fit.mjs`
+ * takes it off the same way.
  */
-export const hiddenPenalty = (hiddenCells: number): number => WEIGHTS.penalty.hidden * (hiddenCells / (HIDDEN_MAX * SIZE * SIZE)) ** 2;
+export const hiddenPenalty = (hiddenCells: number): number => WEIGHTS.penalty.hidden * (hiddenCells / (HIDDEN_FULL * SIZE * SIZE)) ** 2;
+
+/** Where a cell is looked at from the camera (D-229): its middle and corners (board cells), from a unit's feet to its head (steps up), as the fight looks. */
+const LOOK_AT = [[0.5, 0.5], [0.05, 0.05], [0.95, 0.05], [0.95, 0.95], [0.05, 0.95]] as const;
+const LOOK_UP = [0.1, 0.6, 1.1, 1.6];
 
 /** The quarter turns a board is seen from, their cameras on its diagonals (1, 1), (1, −1), (−1, 1), (−1, −1): the first clearest is kept. */
 const SIDES: readonly Rotation[] = [0, 1, 3, 2];
@@ -172,9 +179,67 @@ interface Ground {
   height: Float32Array;
   roof: Float32Array;
   struct: Int16Array;
-  structures: { cells: number[]; topple: number }[];
-  /** A rooftop map's (D-180). */
-  floor?: number;
+  structures: { cells: number[]; topple: number; object: number }[];
+}
+
+/** The world's walls, as the survey rasters them: the tallest wall over each world cell (its object, −1 for none) and its top, and each wall's highest top (steps). */
+export interface Walls {
+  W: number;
+  H: number;
+  wall: Int32Array;
+  top: Float32Array;
+  tallest: ReadonlyMap<number, number>;
+}
+
+/**
+ * How much of a board its own buildings hide from a side (D-229), as the
+ * fight sees it: view rays from each counted cell's middle and corners (the
+ * middle alone in the coarse pass), from a unit's feet to its head, marched
+ * toward the camera (`rx`, `ry`, rising `rise` steps) over the world's walls.
+ * A cell is hidden by the share of its rays that a building of the board's,
+ * not its own, stands above: a house that hides a unit's feet hides a little
+ * of it, a tower that hides all of the unit the whole. Buildings off the
+ * board don't count: the fight cuts them away (D-168). Summed over the cells;
+ * given up once past `most`.
+ */
+export function occlusion(
+  { W, H, wall, top, tallest }: Walls,
+  b: Board,
+  g: Pick<Ground, "struct" | "roof"> & { structures: readonly { object: number }[] },
+  count: (k: number) => boolean,
+  [rx, ry, rise]: readonly number[],
+  quick: boolean,
+  most = Infinity,
+): number {
+  const own = new Set(g.structures.map((s) => s.object));
+  let high = 0;
+  for (const o of own) high = Math.max(high, tallest.get(o) ?? 0);
+  const reach = SIZE * b.cell + 2;
+  const at = quick ? LOOK_AT.slice(0, 1) : LOOK_AT;
+  let sum = 0;
+  for (let k = 0; k < SIZE * SIZE && sum <= most; k++) {
+    if (!count(k)) continue;
+    const mine = g.struct[k]! >= 0 ? g.structures[g.struct[k]!]!.object : -1;
+    let hit = 0;
+    for (const [di, dj] of at) {
+      const p = toWorld(b, { x: (k % SIZE) + di, y: Math.floor(k / SIZE) + dj });
+      for (const up of LOOK_UP)
+        for (let t = 0.25; t <= reach; t += 0.25) {
+          const z = g.roof[k]! + up + rise! * t;
+          if (z >= high) break;
+          const x = Math.floor(p.x + rx! * t);
+          const y = Math.floor(p.y + ry! * t);
+          if (x < 0 || y < 0 || x >= W || y >= H) break;
+          const o = wall[y * W + x]!;
+          if (o >= 0 && o !== mine && top[y * W + x]! > z && own.has(o)) {
+            hit++;
+            break;
+          }
+        }
+    }
+    sum += hit / (at.length * LOOK_UP.length);
+  }
+  return sum;
 }
 
 export async function surveyCity(w: OpenedWorld, opts: SurveyOptions): Promise<SurveyResult> {
@@ -201,15 +266,20 @@ export async function surveyCity(w: OpenedWorld, opts: SurveyOptions): Promise<S
   const burn = new Uint8Array(W * H);
   const park = new Uint8Array(W * H);
   const wallCells = new Map<number, number>();
+  const tallest = new Map<number, number>();
   let maxTop = 0;
   for (let i = 0; i < W * H; i++) {
     const s = surfaces[String(cells.surface[i])] ?? "";
     water[i] = cells.flags[i]! & CELL_WATER ? 1 : 0;
     burn[i] = BURNABLE.has(s) || cells.flags[i]! & CELL_TREES ? 1 : 0;
     park[i] = PARK.has(s) ? 1 : 0;
-    if (wall[i]! >= 0) wallCells.set(wall[i]!, (wallCells.get(wall[i]!) ?? 0) + 1);
+    if (wall[i]! >= 0) {
+      wallCells.set(wall[i]!, (wallCells.get(wall[i]!) ?? 0) + 1);
+      tallest.set(wall[i]!, Math.max(tallest.get(wall[i]!) ?? 0, top[i]!));
+    }
     maxTop = Math.max(maxTop, top[i]!);
   }
+  const walls: Walls = { W, H, wall, top, tallest };
   say(`raster ${W}×${H}: ${wallCells.size} buildings`);
 
   // ---- objects by where they stand
@@ -252,11 +322,7 @@ export async function surveyCity(w: OpenedWorld, opts: SurveyOptions): Promise<S
         // turned as its fight will be (D-205)
         const angle = turnOf(dominantAngle(w.query, [x0, y0, x0 + span, y0 + span]));
         const g = coarseGround(x0, y0, cell, angle);
-        // as it is, and as rooftops where it splits into towers and the street (D-180): the better kept
-        const flat = score(x0, y0, cell, angle, g, null);
-        const f = rooftopFloor(g, mps);
-        const roofs = f === null ? null : score(x0, y0, cell, angle, rooftop(g, f), null);
-        const c = roofs && (!flat || roofs.score > flat.score) ? roofs : flat;
+        const c = score(x0, y0, cell, angle, g, null);
         if (!c) continue;
         passed++;
         const zone = zoning.zoneAt(x0 + span / 2, y0 + span / 2);
@@ -280,9 +346,7 @@ export async function surveyCity(w: OpenedWorld, opts: SurveyOptions): Promise<S
       const board = await boards.add({ x0: c.x0, y0: c.y0, w: SIZE, h: SIZE, cell: c.cell, angle: c.angle });
       const a = arenaFromBoard(board, w.query, surfaces, { metersPerCell: mpc });
       boards.remove(board);
-      // a rooftop's floor found again on the real roofs
-      const f = c.floor === undefined ? undefined : rooftopFloor(a, mps);
-      const again = f === null ? null : score(c.x0, c.y0, c.cell, c.angle, f === undefined ? a : rooftop(a, f), board);
+      const again = score(c.x0, c.y0, c.cell, c.angle, a, board);
       if (again) rescored.push({ ...again, zone });
     }
     // the ones rated good first, and taken whatever the quota
@@ -361,7 +425,7 @@ export async function surveyCity(w: OpenedWorld, opts: SurveyOptions): Promise<S
         let id = ids.get(best);
         if (id === undefined) {
           ids.set(best, (id = g.structures.length));
-          g.structures.push({ cells: [], topple: 0 });
+          g.structures.push({ cells: [], topple: 0, object: best });
         }
         g.struct[k] = id;
         g.structures[id]!.cells.push(k);
@@ -383,12 +447,10 @@ export async function surveyCity(w: OpenedWorld, opts: SurveyOptions): Promise<S
   /** A position's gates and scores on an arena (the coarse one, or the game's with its board); null where it fails a gate. */
   function score(x0: number, y0: number, cell: number, angle: number, g: Ground | Arena, board: Board | null): Omit<Candidate, "zone"> | null {
     const n = SIZE * SIZE;
-    // on a rooftop map (D-180) the roofs are the open ground, and there is no water: the chasm is everywhere
-    const onRoofs = g.floor !== undefined;
-    const isWater = (k: number) => !onRoofs && g.struct[k]! < 0 && !!(g.flags[k]! & A_WATER);
-    const open = (k: number) => (onRoofs ? g.struct[k]! >= 0 : g.struct[k]! < 0 && !isWater(k));
+    const isWater = (k: number) => g.struct[k]! < 0 && !!(g.flags[k]! & A_WATER);
+    const open = (k: number) => g.struct[k]! < 0 && !isWater(k);
     const buildings = g.structures.length;
-    if (buildings < (onRoofs ? 3 : 5) || buildings > 14) return null;
+    if (buildings < 5 || buildings > 14) return null;
     let openN = 0;
     let wet = 0;
     let burnable = 0;
@@ -398,28 +460,24 @@ export async function surveyCity(w: OpenedWorld, opts: SurveyOptions): Promise<S
       if (g.struct[k]! < 0 && g.flags[k]! & A_BURNS) burnable++;
     }
     if (openN < 0.3 * n || openN > 0.7 * n || wet > 0.25 * n) return null;
-    // the open ground one region (roofs joined by leaps too)
-    if (largestRegion(open, onRoofs) < 0.85 * openN) return null;
-    // hidden from each side: the clearest. The view turns with the board (D-205), so each side's camera is on a
-    // diagonal of the board's frame, turned in the world (`cameraRay`); its ray rises two steps as it always has here
+    // the open ground one region
+    if (largestRegion(open) < 0.85 * openN) return null;
+    // hidden from each side, by degree (D-229): the clearest. The view turns with the board (D-205), so each side's
+    // camera is on a diagonal of the board's frame, turned in the world (`cameraRay`)
     const b = board ?? ({ origin: [x0, y0], cell, w: SIZE, h: SIZE, ...(angle ? { angle } : {}) } as unknown as Board);
-    const a = g as unknown as Arena;
     const view = yawProjection(STEEP_PROJECTION, -angle);
     let side = SIDES[0]!;
     let hiddenCells = Infinity;
     for (const r of SIDES) {
-      const [rx, ry] = cameraRay(view, r);
-      // on rooftops, the roofs hidden: the chasm has nobody to hide
-      const hid = hiddenFrom(b, a, [rx, ry]).reduce((s, v, k) => s + (onRoofs && !open(k) ? 0 : v), 0);
+      const hid = occlusion(walls, b, g, () => true, cameraRay(view, r), !board, hiddenCells);
       if (hid < hiddenCells) [side, hiddenCells] = [r, hid];
     }
-    if (hiddenCells > HIDDEN_MAX * n) return null;
     // the side in the board's frame, and its ray in the world
     const [tx, ty] = cameraRay(STEEP_PROJECTION, side);
     const [rx, ry] = cameraRay(view, side);
 
     // readability
-    const hidden = clamp((HIDDEN_MAX - hiddenCells / n) / 0.15);
+    const hidden = clamp(1 - hiddenCells / n / HIDDEN_FULL);
     const stand = Array.from({ length: n }, (_, k) => g.roof[k]!);
     const back = Array.from({ length: n }, (_, k) => -((k % SIZE) * tx + Math.floor(k / SIZE) * ty));
     const terraced = clamp((spearman(stand, back) + 1) / 2);
@@ -427,7 +485,7 @@ export async function surveyCity(w: OpenedWorld, opts: SurveyOptions): Promise<S
     const clearance = clamp(1 - cut / (n * cell * cell));
 
     // interactables
-    const waterT = onRoofs ? 1 : wet === 0 ? 0 : wet <= 12 ? 1 : clamp(1 - (wet - 12) / 10);
+    const waterT = wet === 0 ? 0 : wet <= 12 ? 1 : clamp(1 - (wet - 12) / 10);
     const fire = burnable >= 3 && burnable <= 16 ? 1 : burnable < 3 ? burnable / 3 : clamp(1 - (burnable - 16) / 16);
     let topples = 0;
     let leaps = 0;
@@ -548,9 +606,8 @@ export async function surveyCity(w: OpenedWorld, opts: SurveyOptions): Promise<S
       score: total,
       parts,
       terms,
-      facts: { buildings, hiddenCells, water: wet, burnable, cut, ...(landmarkId ? { landmark: landmarkId } : {}), typology },
+      facts: { buildings, hiddenCells: +hiddenCells.toFixed(2), water: wet, burnable, cut, ...(landmarkId ? { landmark: landmarkId } : {}), typology },
       cutObjects,
-      ...(onRoofs ? { floor: g.floor } : {}),
     };
   }
 
@@ -600,18 +657,13 @@ export async function surveyCity(w: OpenedWorld, opts: SurveyOptions): Promise<S
     }
     const l = c.facts.landmark ? landmarks.find((x) => x.id === c.facts.landmark) : undefined;
     const by = l && Math.hypot(l.x - cx, l.y - cy) <= 30 ? `by ${/^the /i.test(titleOf(l.id)) ? "" : "the "}${titleOf(l.id)}` : null;
-    const name =
-      c.floor !== undefined
-        ? by || area
-          ? `rooftops ${by ?? `${nearest <= 40 ? "of" : "near"} ${area}`}`
-          : "tower rooftops"
-        : (by ?? (area && nearest <= 40 ? area : `${typologyOf(c.facts.typology)}${area ? ` near ${area}` : ""}`));
+    const name = by ?? (area && nearest <= 40 ? area : `${typologyOf(c.facts.typology)}${area ? ` near ${area}` : ""}`);
     return { ...c, name, ...(area ? { area } : {}), ...(ll ? { lon: +ll[0].toFixed(5), lat: +ll[1].toFixed(5) } : {}) };
   }
 }
 
-/** The largest 4-connected region of an 8 × 8 board's cells that pass; with `leaps`, joined across a cell that doesn't too. */
-function largestRegion(pass: (k: number) => boolean, leaps = false): number {
+/** The largest 4-connected region of an 8 × 8 board's cells that pass. */
+function largestRegion(pass: (k: number) => boolean): number {
   const seen = new Uint8Array(SIZE * SIZE);
   let best = 0;
   for (let s = 0; s < SIZE * SIZE; s++) {
@@ -624,7 +676,6 @@ function largestRegion(pass: (k: number) => boolean, leaps = false): number {
       size++;
       const i = k % SIZE;
       const near = [k - SIZE, k + SIZE, i > 0 ? k - 1 : -1, i < SIZE - 1 ? k + 1 : -1];
-      if (leaps) near.push(k - 2 * SIZE, k + 2 * SIZE, i > 1 ? k - 2 : -1, i < SIZE - 2 ? k + 2 : -1);
       for (const nk of near)
         if (nk >= 0 && nk < SIZE * SIZE && !seen[nk] && pass(nk)) {
           seen[nk] = 1;

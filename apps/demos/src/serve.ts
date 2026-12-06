@@ -13,7 +13,7 @@ import { resolveWorldUrl } from "../../site/src/worlds";
  * The three demos in production (D-143), as play.pixelworld.site runs them:
  * their built pages (/dogfight/, /race/, /rts/) and world packages, each
  * game's lobby (/dogfight/api, /race/api, /rts/api) and rooms (/dogfight,
- * /race, /rts), on one port; and Hold the Block (/tactics/) with its co-op
+ * /race, /rts), on one port; and Skyline Tactics (/tactics/) with its co-op
  * rooms (/hold, D-184). Built into one file with everything in it
  * (dist/server/serve.js) beside the pages (dist/client), so it runs on Node
  * alone. A page from another build is told to reload; a socket from a page on
@@ -40,7 +40,7 @@ const worldUrl = worldsDir ? undefined : (w: string) => resolveWorldUrl(w, { rem
 const dogfight = attachDogfight(server, { ...checks, lag: lag("DOGFIGHT_LAG"), worlds: worldsDir, worldUrl });
 const race = attachRace(server, { ...checks, lag: lag("RACE_LAG"), worldUrl });
 const rts = attachRts(server, { ...checks, lag: lag("RTS_LAG"), worldUrl });
-// Hold the Block's co-op rooms (D-184): its pages don't send the build, so only the origin is checked
+// Skyline Tactics' co-op rooms (D-184): its pages don't send the build, so only the origin is checked
 const coop = attachCoop(server, { sameOrigin: true, lag: lag("COOP_LAG") });
 lobbies = [dogfightLobby(dogfight), raceLobby(race), rtsLobby(rts)];
 

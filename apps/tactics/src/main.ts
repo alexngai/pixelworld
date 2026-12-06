@@ -6,7 +6,7 @@ import { cityPlugin as sanFrancisco } from "@pixelworlds/city-sf";
 import { cityPlugin as tokyo } from "@pixelworlds/city-tokyo";
 import { STEEP_PROJECTION, cameraController, createWorldView, yawProjection, type WorldView } from "@pixelworlds/engine";
 import { Boards, boardBounds, dominantAngle, toWorld, type Board, type BoardSpec } from "@pixelworlds/engine/boards";
-import { FIGHTERS, FRONT, FightRun, OVERRUN, SQUAD, noFeats, type Grade, SQUADS, arenaFromBoard, atStake, fallen, objectiveMet, objectiveText, trustCost, cloneCombat, rooftop, teamOf, toWire, fromWire, type Combat, type FighterKind, type Loadout, type Puzzle, type Squad, type Threat } from "@pixelworlds/tactics";
+import { FIGHTERS, FRONT, FightRun, OVERRUN, SQUAD, noFeats, type Grade, SQUADS, arenaFromBoard, atStake, fallen, objectiveMet, objectiveText, trustCost, cloneCombat, teamOf, toWire, fromWire, type Combat, type FighterKind, type Loadout, type Puzzle, type Squad, type Threat } from "@pixelworlds/tactics";
 import { Brain } from "./brain";
 import { loadRoutes } from "@pixelworlds/sim";
 import { Ahead } from "./ahead";
@@ -163,7 +163,7 @@ async function title(pools: Record<string, Block[]>, kept: SavedRun | null, skip
   for (;;) {
     if (showTitle) {
       const go0 = await screen(
-        `<h1>Hold the Block</h1>
+        `<h1>Skyline Tactics</h1>
          <p>Invaders are landing in the cities. Your squad of three rigs holds one block at a time while the front spreads through the city's districts; between blocks, the depot arms it with what the blocks held have earned. Defend a city alone, or with other squads.</p>
          <p>Every invader shows where it will strike before you move. Push them, drown them, drop them off roofs, bring towers down on them: whatever keeps the people in the buildings alive.</p>
          <button data-go="start">Start</button>${keptCity ? `<button data-go="continue">Continue in ${keptCity.name}: wave ${kept!.front?.wave ?? 1} of ${kept!.front?.waves ?? 4}</button>` : ""}<button data-go="campaign">Campaign</button>${tour ? `<button data-go="tour">Continue the campaign: ${stepOf(tour)}</button>` : ""}<button data-go="achievements">Achievements</button>`,
@@ -283,8 +283,7 @@ async function fightOn(
   const mpc = view.world.manifest.scale.metersPerCell;
   const board = await boards.add(await boardSpec(view, block));
   bakeAhead(view, board);
-  const flat = arenaFromBoard(board, view.query, view.world.manifest.surfaces, { metersPerCell: mpc });
-  const arena = block.floor === undefined ? flat : rooftop(flat, block.floor);
+  const arena = arenaFromBoard(board, view.query, view.world.manifest.surfaces, { metersPerCell: mpc });
   // a player's first fight (shorter) is gentler too: two invaders, no flyers (their fires downed rigs unwarned), a lower target
   const w = rounds < ROUNDS ? { ...waveSpec(wave, p), invaderPool: ["crawler", "brute"] as FighterKind[], invaders: 2, target: 9 } : waveSpec(wave, p, theme);
   // a shorter fight (the first a player fights) has one arrival, after its first round

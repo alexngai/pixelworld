@@ -441,10 +441,10 @@ export interface SavedFight {
 
 const SAVE = "pixelworld.tactics.run";
 
-/** A pool's fingerprint for a kept run: each board's place, floor and angle, in order. */
+/** A pool's fingerprint for a kept run: each board's place and angle, in order. */
 export const poolKey = (pool: readonly Block[]): string => {
   let h = 2166136261;
-  for (const b of pool) for (const ch of `${b.x0},${b.y0},${b.cell},${b.floor ?? ""},${b.angle ?? ""};`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  for (const b of pool) for (const ch of `${b.x0},${b.y0},${b.cell},${b.angle ?? ""};`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
   return `${pool.length}:${(h >>> 0).toString(36)}`;
 };
 

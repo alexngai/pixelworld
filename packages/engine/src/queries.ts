@@ -57,7 +57,7 @@ export interface QueryWorld {
 
 /** Placed objects for occupancy queries (an ObjectIndex). */
 export interface ObjectSource {
-  at(x: number, y: number): ObjectHit[];
+  at(x: number, y: number, drawn?: boolean): ObjectHit[];
   landmarks(): LandmarkInfo[];
   /** The highest an object reaches over ground no higher than this (steps). */
   highest(ground: number): number;
@@ -210,7 +210,7 @@ export function createQuery(
     isLoaded: (x0, y0, x1, y1) => src.isLoadedRect(Math.floor(x0), Math.floor(y0), Math.ceil(x1), Math.ceil(y1)),
     coarseHeightAt: (x, y) => coarse?.at(x, y) ?? null,
 
-    objectsAt: (x, y) => (objects ? objects.at(x, y) : []),
+    objectsAt: (x, y, opts) => (objects ? objects.at(x, y, opts?.drawn) : []),
     landmarks: () => (objects ? objects.landmarks() : []),
     object: (index) => (objects ? objects.instance(index) : null),
   };

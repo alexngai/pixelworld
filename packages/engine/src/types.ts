@@ -491,6 +491,27 @@ export interface CutawayHost {
 }
 
 /**
+ * A board's cells painted into the world as drawn (D-233): each pixel of the
+ * ground, a wall or a roof standing in a cell (between the cell's lowest and
+ * highest, so not a taller building over it) is tinted in the cell's colour;
+ * where the next pixel stands in a cell painted otherwise, that is a region's
+ * outline, in its colour, over curbs, walls and roofs: what's marked follows
+ * the city's forms. Units (sprites) are drawn over it, untinted.
+ */
+export interface CellDecal {
+  /** A point of the board (cells, continuous) → the world's cells; affine (a board turned, scaled and moved). */
+  toWorld(x: number, y: number): { x: number; y: number };
+  w: number;
+  h: number;
+  /** Per cell RGBA, row-major: rgb its colour; a its tint 0–127, or 128 + its tint striped corner to corner. */
+  cells: Uint8Array;
+  /** Per cell the lowest and the highest a surface of it stands (steps): its ground, and the roof of what of it stands on it. */
+  heights: Float32Array;
+  /** The lines between cells, painted over the ground, walls and roofs as they're drawn: rgb and opacity, 0–1. None by default. */
+  grid?: readonly [r: number, g: number, b: number, a: number];
+}
+
+/**
  * Depth of field (D-224): what's kept sharp, everything else blurred by how far over the ground the point it shows is from
  * that, up to `blur` art pixels: tilt-shift's miniature look, or a part of the map picked out.
  */
@@ -532,6 +553,8 @@ export interface WorldView extends ControllerView {
   palette: "day" | "night";
   /** Depth of field (D-224): sharp in focus, blurred away from it; null (the default) for none. */
   depthOfField: DepthOfField | null;
+  /** A board's cells painted into the world (D-233); null (the default) for none. */
+  cellDecal: CellDecal | null;
   /**
    * The place (cells, steps) of what the last frame drew under a canvas point (CSS px): a roof, a wall, a unit, the
    * ground, or null where nothing is. Unlike `query.pick`, it finds what stands in front of the ground.
@@ -599,9 +622,22 @@ export interface WorldView extends ControllerView {
    * An entity model's boxes (render units, as `EntitySpec.model` takes them)
    * drawn from above, north up (D-164): `px` px a render unit, lit by `sun`
    * (default the world's). The image's pixel (i, j) is at (left + i, top + j)
-   * px from the model's origin; turn it in 2D for a heading.
+   * px from the model's origin; turn it in 2D for a heading. In `palette`'s
+   * colours (256 RGBA entries, the entities' own: D-223) or the world's.
    */
-  bakeSpriteTopDown(boxes: Box[], opts?: { px?: number; sun?: [number, number, number] }): Promise<TopDownSprite | null>;
+  bakeSpriteTopDown(boxes: Box[], opts?: { px?: number; sun?: [number, number, number]; palette?: Uint8Array }): Promise<TopDownSprite | null>;
+  /**
+   * An entity model's boxes drawn as a view draws them, at the world's pixel size: in `projection` (default the view's), turned
+   * `rotation` quarter turns (default none). A unit's picture for a game's panels; the image is as `bakeSpriteTopDown`'s,
+   * in `palette`'s colours (256 RGBA entries, the entities' own: D-223) or the world's.
+   */
+  bakeSpriteImage(boxes: Box[], opts?: { projection?: ProjectionPreset | Projection; rotation?: Rotation; palette?: Uint8Array }): Promise<TopDownSprite | null>;
+  /**
+   * Lay a canvas over the world and under its entities (D-226): a game's marks on the ground, under the units standing on them.
+   * `draw` is called as each frame is drawn, the camera where it is for the frame, and returns a canvas the view's canvas's size
+   * (device pixels), its colours over the world's where no entity is drawn. The view draws every frame while it's set; null takes it away.
+   */
+  setUnderlay(draw: (() => TexImageSource) | null): void;
   /** Called after every animation frame (from the start, before `ready()`); `dt` is game time. */
   onFrame(listener: (e: FrameEvent) => void): () => void;
   /**
@@ -690,9 +726,12 @@ export interface WorldQuery {
    * contains it; landmarks drawn from an anchor (City Hall, a tower) where
    * their model stands, in plan; and other footprint-less objects (trees,
    * props) in their anchor's cell. Empty without objects (`render.objects: false`)
-   * or outside the world.
+   * or outside the world. `drawn` (D-227): each building's and landmark's top
+   * where its model is drawn at the point (its roof there, not a spire or a
+   * ridge it reaches elsewhere), each model generated the first time it's
+   * asked for: slower, for what's read once (a board) rather than every frame.
    */
-  objectsAt(x: number, y: number): ObjectHit[];
+  objectsAt(x: number, y: number, opts?: { drawn?: boolean }): ObjectHit[];
   /** The world's registry landmarks (objects with an id), one per id. */
   landmarks(): LandmarkInfo[];
 }
@@ -731,8 +770,9 @@ export interface ObjectHit {
   base: number | null;
   /**
    * Its drawn top (steps), estimated: a crest where it has one, else its real
-   * height at the object voxel scale and the level's stretch. Null where the
-   * world doesn't say (trees, props, city blocks).
+   * height at the object voxel scale and the level's stretch; asked for
+   * `drawn`, its model's top at the point (D-227). Null where the world
+   * doesn't say (trees, props, city blocks).
    */
   top: number | null;
 }
@@ -759,7 +799,14 @@ export interface LandmarkInfo {
  * at the object voxel scale (D-010); `size` is in voxels.
  */
 export type EntityModel =
-  | { boxes: Box[]; key?: string }
+  | {
+      boxes: Box[];
+      key?: string;
+      /** Other poses by name (D-223), each the whole model again: a frame of an idle, a wind-up, a blow (`Entity.pose`). */
+      poses?: Readonly<Record<string, Box[]>>;
+      /** Its ramps are the entities' own palette's (`EntityList.setPalette`, D-223), not the world's. */
+      ownPalette?: boolean;
+    }
   | {
       group: string;
       seed: number;
@@ -783,6 +830,8 @@ export interface EntitySpec {
   roll?: number;
   /** Raise the sprite this many steps above `h`. */
   lift?: number;
+  /** Its pose (`EntityModel.poses`, D-223); default none, the model's own boxes. */
+  pose?: string | null;
   /** Draw a dithered silhouette where the world hides it (default false). */
   silhouette?: boolean;
   /**
@@ -858,6 +907,13 @@ export interface Entity {
   /** The nose up and the right side down (radians), baked to the nearest 10°. */
   pitch: number;
   roll: number;
+  /**
+   * Its pose by name (`EntityModel.poses`, D-223), or null for the model's
+   * own boxes; a name the model hasn't is the model's own. Each pose bakes
+   * when first shown, the last sprite staying up meanwhile, and is let go
+   * like a pitch or roll when not drawn for a while.
+   */
+  pose: string | null;
   visible: boolean;
   silhouette: boolean;
   /** Its outline's colour (`EntitySpec.outline`), or null for none. */
@@ -873,6 +929,12 @@ export interface EntityList {
   add(spec: EntitySpec): Entity;
   remove(entity: Entity): void;
   list(): readonly Entity[];
+  /**
+   * The palette models marked `ownPalette` are drawn in (256 RGBA entries laid
+   * out as the world's, `paletteIndex`; D-223): colours of their own, beside the
+   * city's. They take no fog or steam. Null: the world's.
+   */
+  setPalette(rgba: Uint8Array | null): void;
 }
 
 // ---------------------------------------------------------------- layers

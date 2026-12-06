@@ -8,8 +8,8 @@
  *     index.json          what is pre-baked here (startTiles, projections, topDown)
  *     start.pxst          first-view pack (same format as tools/prebake.mjs)
  *     r0_12_8.pxbt        individual gzipped tile (24-byte "PXBT" header + gzip pixels)
- *     r0_12_8@steep.pxbt  steep-projection tile (Hold the Block)
- *     top_0_0_64_64_4_0_1.pxbt  TopDownMap tile (Hold the Block overworld)
+ *     r0_12_8@steep.pxbt  steep-projection tile (Skyline Tactics)
+ *     top_0_0_64_64_4_0_1.pxbt  TopDownMap tile (Skyline Tactics overworld)
  *
  * Commands:
  *   node tools/tiles.mjs start --world <id> [--url URL] [--sizes 1440x900] [--force] [--dry-run]

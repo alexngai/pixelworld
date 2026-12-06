@@ -1,6 +1,6 @@
 # Map survey: finding good boards across a city
 
-Hold the Block fights on 8 × 8 boards cut from a real city. Until now each city
+Skyline Tactics fights on 8 × 8 boards cut from a real city. Until now each city
 had a few hand-picked sites, and the game nudged a board round each one to find
 the clearest (D-169). The map survey finds boards algorithmically: it scans a
 whole city, scores every board position for how well it plays, how well it
@@ -9,8 +9,8 @@ zones, and elects the best boards of each zone into a large pool of sites.
 
 Status: phase 1, the survey tool, is built (D-174): `node tools/survey-sites.mjs`
 writes a pool per city (see [Running it](#running-it) and
-[First results](#first-results)). Simulation, rooftop maps and the game drawing
-from the pool come after (see [Build order](#build-order)).
+[First results](#first-results)). Simulation and the game drawing from the
+pool come after (see [Build order](#build-order)).
 
 ## What a good board is
 
@@ -41,8 +41,7 @@ Each object has its group (typology), footprint, real height, year built, roof
 shape and facade colour where the data has them. The ground has water, surface
 (lawn, forest, scrub, sand…), road classes and elevation. The tactics package
 already builds the fight's arena from a board (structures with hit points and
-people, roofs, water, burnable cells) and measures what its own buildings hide
-from each side (`hiddenFrom`, D-169).
+people, roofs, water, burnable cells).
 
 ## Pipeline
 
@@ -62,7 +61,8 @@ nudges each board within half its width at runtime (D-169).
    (each board cell's majority building, roof, water, burnable ground), the hard
    gates, then every score below except front clearance.
 4. **Fine pass** on each zone's best few: the real board and arena (as the game
-   builds them), the exact hidden share and front clearance, rescored.
+   builds them), the hidden share from every cell's corners too and the exact
+   front clearance, rescored.
 5. **Proof pass** (phase 2): a puzzle generated on each finalist; boards where
    none comes are dropped.
 6. **Election** per character zone, then naming (below).
@@ -76,8 +76,10 @@ A position is dropped if it fails any of:
 - 5 to 14 buildings on the board;
 - 30 to 70 % of its cells open ground (not a building, not water);
 - at most 25 % water;
-- its open ground one connected region (at least 85 % of it);
-- at most 30 % of its cells hidden from its clearest side.
+- its open ground one connected region (at least 85 % of it).
+
+How much of it is hidden is not a gate but a score and a penalty that grow
+with it (D-229).
 
 ### Scores
 
@@ -88,17 +90,32 @@ guess, to be fitted to ratings (see [Validation](#validation)).
 
 | Term | Weight | Measure |
 |---|---|---|
-| Hidden | 0.45 | The share of cells the board's own buildings hide from its clearest side (`hiddenFrom`): 15 % or less is 1, 30 % is 0. The clearest side is the side the fight starts on. |
+| Hidden | 0.45 | The share of the board its own buildings hide from its clearest side, by degree (`occlusion`, D-229): 1 with none hidden, falling evenly to 0 at 30 %. The clearest side is the side the fight starts on. |
 | Terraced | 0.30 | On that side, how far roof height rises from front to back: the rank correlation of each cell's stand height with its depth along the view, from −1 (tall in front) to 1. |
 | Front clearance | 0.25 | How much of the city in front has to be cut away to see the board (D-168): the world cells, outside the board, whose buildings stand above the view rays from its cells, as a share of the board's area. None is 1; a board's worth is 0. A board opening onto a park, water or an avenue scores well, and its cut looks natural. Coarse pass: estimated from the raster; fine pass: exact. |
 
+**How hidden, by degree** (D-229). A cell is hidden by the share of its view
+rays that a building of the board's, not its own, stands above: rays from its
+middle (and in the fine pass its four corners), at a unit's feet, waist,
+shoulders and head (0.1 to 1.6 steps up), each marched toward the camera over
+the raster's walls, rising as the fight's view does (three steps a world cell
+across each way). A house before a cell that hides a unit's feet hides a
+quarter or a half of it; a tower that hides all of the unit, the whole. The
+board's share is the sum over its cells over 64.
+Buildings outside the board don't count: the fight cuts them to the ground
+(D-168). Measured against the fight's own geometry (every ray over the objects'
+real footprints and heights) on the 432 boards of the pool before: within 0.45 cells
+for half of them, 1.6 for nine in ten.
+
 **Hidden penalty.** Taken off the weighted sum, not one of the terms: a share
-of the cells hidden from the clearest side costs `0.25 × (share / 30 %)²`. It
-starts at the first hidden cell, where the Hidden term is still 1 up to 15 %,
-and grows with the square, so each cell hidden costs more than the one before:
-3 cells cost 0.006, 6 cells 0.024, 10 cells 0.068, 19 cells (the gate) 0.25.
-Its size is `penalty.hidden` in `weights.json`; the fit leaves it as it is and
-takes it off the same way (D-177).
+of the board hidden from the clearest side costs `0.5 × (share / 30 %)²`. It
+starts with the first ray hidden and grows with the square, with no ceiling,
+so each cell hidden costs more than the one before: 3 cells cost 0.012, 6
+cells 0.049, 10 cells 0.14, 13 cells (20 %) 0.23, 19 cells 0.5. With the
+Hidden term, a board a fifth hidden loses a third of a point and one 30 %
+hidden two thirds: a soft wall where the gate stood. Its size is
+`penalty.hidden` in `weights.json` (0.25 until D-229); the fit leaves it as it
+is and takes it off the same way (D-177).
 
 **Interactables (35 %)**
 
@@ -152,49 +169,14 @@ comes out as one zone or as mostly single tiles), zones are a plain grid of
   Building"), else a hand-kept list of neighbourhood centres per city (the old
   hand-picked sites seed it), else the zone's typology ("brownstone blocks").
 
-## Rooftop maps and chasms
+## Rooftop maps (removed)
 
-Where a board splits into towers and the street, the survey also tries it as a
-rooftop map (D-180): the roofs above a floor height are the playable cells, and
-every cell below is a **chasm**.
-
-**The rules** (`packages/tactics/src/combat.ts`). A rooftop arena
-(`rooftop(arena, floor)`) keeps the structures whose roofs are all at the floor
-or above; the rest are gone, and every cell is flagged `A_CHASM` (no water, nothing
-to burn). A chasm is a cell flagged so where no structure stands:
-
-- walkers can't enter it; flyers cross it;
-- one pushed into it, lifted into it by the crane, or standing on a tower
-  brought down falls in and is lost, as drowning is (a `fall`, then `down`);
-- every walker leaps a gap one cell wide between roofs within 6 m of each
-  other (on the ground only the wrecker, the pumper and the crawler do), else
-  the crane and the brute would be stuck on their towers;
-- an invader due to arrive on a roof that has fallen doesn't come;
-- puzzles place the squad and invaders on the roofs.
-
-**The floor** (`rooftopFloor`): the towers stand 15 m or more above the street,
-three or more of them, their roofs 30 to 70 % of the board; of the floors that
-do, the one with the widest gap below it. The survey looks for it on every
-position, scores the rooftop arena beside the flat one and keeps the better.
-On a rooftop the roofs are the open ground for the gates (three to fourteen
-buildings, roofs joined by leaps as one region), only the roofs count as
-hidden, and the water term is 1 (the chasm is everywhere to push into); the
-fine pass finds the floor again on the real roofs. A rooftop site carries its
-`floor` (steps) into the pool, `boards.json` and the game; it is named
-"rooftops by" its landmark, "of" or "near" its place, or "tower rooftops".
-Its fight is tried and simulated as its own (`play.json` keys it with `^floor`).
-
-**Drawn and picked** (D-183). A rooftop board is a plane at its floor: the
-glass's grid, marks, arrows and labels sit on each cell's `planeAt` (where one
-stands, but a chasm at the floor), the camera frames the board there, and the
-gallery's board outline does the same. Units stand where they stand; one that
-falls in drops to the street below the plane. The pointer's pick sees only the
-ground, through buildings, so a cell is found up the view ray from it: the first
-cell whose drawn top it meets from the camera's side (a roof, the floor over a
-chasm, else the ground). On the Chrysler rooftop board every cell's middle
-picks itself or the taller roof in front of it (53 and 11 of 64; before, every
-chasm cell and every roof picked another); on a flat board 58 of 64 pick
-themselves where 52 did.
+Boards played on towers' roofs over a chasm (D-180), drawn as a plane at their
+floor (D-183) with the street veiled below it (D-198), were removed (D-230):
+every board is played on the ground, and the survey scores each position only
+as it stands. The pick up the view ray stays (D-183): the pointer's pick sees
+only the ground, through buildings, so a cell is found as the first whose drawn
+top the ray from it meets on the camera's side (a roof, else the ground).
 
 ## Turned boards
 
@@ -209,14 +191,15 @@ turned to match (D-205), so the survey scores each board that way too:
   game turns each board as it was scored.
 - **The board** cut turned about its middle (`BoardSpec.angle`): the coarse
   pass reads the raster under its turned cells, the fine pass cuts the real
-  board turned. Rooftop floors are found on the turned board.
+  board turned.
 - **Each side** is a diagonal of the board's frame (`toward`), its camera's ray
   that diagonal turned in the world: `cameraRay` of the view turned by −angle.
   The hidden cells and the clearest side, the cut in front, the landmark
   behind and the terracing (along the board's diagonal) all follow it, and the
   objects that count for character are those round the board in its frame.
-  The ray rises two steps a cell across each way, as the survey always had it
-  (the 2:1 view's; the game's higher view rises three).
+  The hidden share's rays rise as the game's view does, three steps a cell
+  across each way (D-229); the cut in front's two, as the survey always had it
+  (the 2:1 view's).
 - **Unturned boards score exactly as before:** with every angle held at 0 the
   survey's output is the same as before, every site, sample and term.
 - **Fights tried turned:** `tools/survey-play.mjs` cuts each board at its
@@ -471,7 +454,6 @@ and the pairs held out ordered as rated went from 92 % to 98 %.
 4. **Simulation:** the bots and interaction measures, reranking the boards.
    *(done, D-181)*
 5. **Rooftop maps:** chasm cells in the rules, the rooftop variant in the survey.
-   *(done, D-180; the game builds a rooftop board's arena with `rooftop` in
-   its fight making)*
+   *(done, D-180; removed, D-230: every board is played on the ground)*
 6. **The game draws from the pool**, with the runs and loadouts. *(done,
    D-178: the pipeline above, and the draw)*

@@ -95,8 +95,8 @@ for (const world of WORLDS) {
   };
   const key = (s) => `${world}:${s.x0},${s.y0},${s.cell}`;
   const rated = (s) => ratings[key(s)]?.rating;
-  // a rooftop map's fight is its own (D-180), and a turned board's (D-205)
-  const tried = (s) => play[`${key(s)}${s.floor === undefined ? "" : `^${s.floor}`}${s.angle ? `@${s.angle}` : ""}`];
+  // a turned board's fight is its own (D-205)
+  const tried = (s) => play[`${key(s)}${s.angle ? `@${s.angle}` : ""}`];
   const listed = [...pool.sites.filter((s) => rated(s) !== "bad"), ...pool.samples.filter((s) => rated(s) === "good")];
   // boards not yet tried are kept: the game draws another when no fight comes of one
   const sites = listed.filter((s) => tried(s)?.ok !== false);
@@ -107,7 +107,6 @@ for (const world of WORLDS) {
       x0: s.x0,
       y0: s.y0,
       cell: s.cell,
-      ...(s.floor !== undefined ? { floor: s.floor } : {}),
       ...(angleOf(s) !== undefined ? { angle: angleOf(s) } : {}),
       score: Math.round(((1 - SIM) * s.score + SIM * (tried(s)?.sim?.score ?? s.score) + (rated(s) === "good" ? GOOD : 0)) * 1000) / 1000,
     }))

@@ -42,7 +42,7 @@ import {
   type WorldManifest,
 } from "@pixelworlds/world-format";
 import { EditLog, type TileCells } from "./edits";
-import { ChunkedObjects, landmarkPlan, ObjectIndex } from "./objects";
+import { ChunkedObjects, footprintPlan, landmarkPlan, ObjectIndex } from "./objects";
 import { createQuery, type PickView } from "./queries";
 import type { CellEdit, OpenWorldOptions, OpenedWorld, StyleSource, TileStore, ViewQuery, WorldInfo, WorldQuery, WorldStats } from "./types";
 
@@ -215,20 +215,14 @@ export function worldQuery(w: LoadedWorld, view: (() => PickView) | null, edits:
   // placed objects for occupancy queries: the ones the style draws, as the bake does
   const assets = w.style.assets;
   // objects named by their place in the objects file (D-124); a chunk's file doesn't say it (D-123), so those can't be edited yet
+  const plans = { catalog: assets!, rampIds: w.palette.rampIds, renderScale: w.renderScale, metersPerCell: manifest.scale.metersPerCell, heightStretch };
   const index = (instances: readonly ObjectInstance[], named = false) =>
     new ObjectIndex(
       instances,
       { cellsX: manifest.cellsX, cellsY: manifest.cellsY, metersPerCell: manifest.scale.metersPerCell, heightStretch },
       (group) => resolveAsset(assets!, group) !== null,
       (x, y) => query.heightAt(x, y),
-      (inst) =>
-        landmarkPlan(inst, {
-          catalog: assets!,
-          rampIds: w.palette.rampIds,
-          renderScale: w.renderScale,
-          metersPerCell: manifest.scale.metersPerCell,
-          heightStretch,
-        }),
+      (inst) => (inst.fp?.length ? footprintPlan : landmarkPlan)(inst, plans),
       edits, // a chunk's objects aren't named (−1, never removed), but their bases follow terrain edits
       named,
     );

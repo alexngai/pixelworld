@@ -32,13 +32,13 @@ const jobs = Number(opt("jobs", "10"));
 const part = opt("part", null);
 const again = args.includes("--again");
 const worlds = args.filter((a) => !a.startsWith("--"));
-/** A board's key: its position, a rooftop map's floor (D-180) and a turned board's angle (D-205), each of which plays another fight there. */
-const keyOf = (world, s) => `${world}:${s.x0},${s.y0},${s.cell}${s.floor === undefined ? "" : `^${s.floor}`}${s.angle ? `@${s.angle}` : ""}`;
+/** A board's key: its position and a turned board's angle (D-205), which plays another fight there. */
+const keyOf = (world, s) => `${world}:${s.x0},${s.y0},${s.cell}${s.angle ? `@${s.angle}` : ""}`;
 const done = existsSync(FILE) ? JSON.parse(readFileSync(FILE, "utf8")) : {};
 const todo = (worlds.length ? worlds : WORLDS).flatMap((world) => {
   if (!existsSync(`${DIR}${world}.json`)) return [];
   const pool = JSON.parse(readFileSync(`${DIR}${world}.json`, "utf8"));
-  return pool.sites.concat(pool.samples).flatMap((s) => (again || !done[keyOf(world, s)] ? [{ world, x0: s.x0, y0: s.y0, cell: s.cell, floor: s.floor, angle: s.angle }] : []));
+  return pool.sites.concat(pool.samples).flatMap((s) => (again || !done[keyOf(world, s)] ? [{ world, x0: s.x0, y0: s.y0, cell: s.cell, angle: s.angle }] : []));
 });
 
 if (part === null) {
@@ -93,7 +93,7 @@ const out = {};
 try {
   const { openWorld } = await server.ssrLoadModule("/packages/engine/src/index.ts");
   const { Boards } = await server.ssrLoadModule("/packages/engine/src/boardsIndex.ts");
-  const { arenaFromBoard, generatePuzzle, rooftop, SQUADS } = await server.ssrLoadModule("/packages/tactics/src/index.ts");
+  const { arenaFromBoard, generatePuzzle, SQUADS } = await server.ssrLoadModule("/packages/tactics/src/index.ts");
   const { newRun, loadouts } = await server.ssrLoadModule("/apps/tactics/src/runs.ts");
   const { simulate } = await server.ssrLoadModule("/apps/tactics/src/sim.ts");
   const r2 = (v) => Math.round(v * 100) / 100;
@@ -106,9 +106,7 @@ try {
     }
     const { w, boards } = opened.get(b.world);
     const board = await boards.add({ x0: b.x0, y0: b.y0, w: 8, h: 8, cell: b.cell, angle: b.angle });
-    const flat = arenaFromBoard(board, w.query, w.world.manifest.surfaces, { metersPerCell: w.world.manifest.scale.metersPerCell });
-    // a rooftop map's (D-180)
-    const arena = b.floor === undefined ? flat : rooftop(flat, b.floor);
+    const arena = arenaFromBoard(board, w.query, w.world.manifest.surfaces, { metersPerCell: w.world.manifest.scale.metersPerCell });
     boards.remove(board);
     const t0 = performance.now();
     let tried = 0;

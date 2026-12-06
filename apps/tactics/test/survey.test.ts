@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { cameraRay, openWorld, STEEP_PROJECTION, yawProjection, type OpenedWorld } from "@pixelworlds/engine";
-import { Boards, dominantAngle } from "@pixelworlds/engine/boards";
-import { arenaFromBoard, hiddenFrom, rooftop } from "@pixelworlds/tactics";
+import { Boards, dominantAngle, type Board } from "@pixelworlds/engine/boards";
+import { arenaFromBoard } from "@pixelworlds/tactics";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { characterZones, hiddenPenalty, spearman, surveyCity, titleOf, turnOf, typologyOf, WEIGHTS, type ObjectRecord, type Site, type SurveyResult } from "../src/survey";
+import { characterZones, hiddenPenalty, occlusion, spearman, surveyCity, titleOf, turnOf, typologyOf, WEIGHTS, type ObjectRecord, type Site, type SurveyResult } from "../src/survey";
 
 /** The map survey's pieces (D-174, docs/tactics/map-survey.md). */
 describe("the map survey", () => {
@@ -18,6 +18,28 @@ describe("the map survey", () => {
     expect(hiddenPenalty(0)).toBe(0);
     expect(hiddenPenalty(8)).toBeGreaterThan(2 * hiddenPenalty(4));
     expect(hiddenPenalty(0.3 * 64)).toBeCloseTo(WEIGHTS.penalty.hidden);
+    // no gate: on past it, faster still (D-229)
+    expect(hiddenPenalty(0.45 * 64)).toBeCloseTo(2.25 * WEIGHTS.penalty.hidden);
+  });
+
+  it("hides a cell by degree: a house before it a little, a tower all of it (D-229)", () => {
+    // a world of 32 × 32 cells, a board at (8, 8); the cell (3, 3) on the ground, a building on (4, 4) between it and the camera
+    const W = 32;
+    const board = { origin: [8, 8], cell: 1, w: 8, h: 8 } as unknown as Board;
+    const g = { struct: new Int16Array(64).fill(-1), roof: new Float32Array(64), structures: [{ object: 7 }] };
+    g.struct[4 * 8 + 4] = 0;
+    const hidden = (high: number, object = 7) => {
+      const wall = new Int32Array(W * W).fill(-1);
+      const top = new Float32Array(W * W);
+      wall[12 * W + 12] = object;
+      top[12 * W + 12] = high;
+      const walls = { W, H: W, wall, top, tallest: new Map([[object, high]]) };
+      return occlusion(walls, board, g, (k) => k === 3 * 8 + 3, [1, 1, 3], true);
+    };
+    expect(hidden(2.5)).toBe(0.5); // a unit's feet and waist
+    expect(hidden(40)).toBe(1);
+    expect(hidden(1)).toBe(0); // below every ray
+    expect(hidden(40, 9)).toBe(0); // not the board's: the fight cuts it away
   });
 
   it("zones a city by character where its building types tell places apart, a grid where they can't", () => {
@@ -79,35 +101,31 @@ describe("the map survey's turned boards", () => {
   });
 
   it("measures a board its buildings don't turn exactly as before", () => {
-    const measured = ({ angle, floor, toward, terms, facts }: Site) => ({ angle, floor, toward, terms, facts });
-    // as the survey measured them before it turned boards
-    expect(measured(site(72, 40, 1))).toEqual({
+    const measured = ({ angle, toward, terms, facts }: Site) => ({ angle, toward, terms, facts });
+    // two boards on the ground its buildings leave square, as the survey measures them (hidden by degree, D-229)
+    expect(measured(site(48, 280, 2))).toEqual({
       angle: 0,
-      floor: undefined,
-      toward: [-1, -1],
-      terms: { hidden: 1, terraced: 0.8513538300524479, clearance: 0.828125, water: 0, fire: 0.6666666666666666, topples: 1, leaps: 0.6666666666666666, bands: 0.6666666666666666, chokepoints: 0.3333333333333333, landmark: 0, signature: 0.6302635695090206, richness: 0.21207572888698567, age: 0.27749999999999997 },
-      facts: { buildings: 11, hiddenCells: 9, water: 0, burnable: 2, cut: 11, typology: "building.tonglau" },
+      toward: [1, 1],
+      terms: { hidden: 0.921875, terraced: 0.74961412653467, clearance: 0.84375, water: 0, fire: 1, topples: 0.5, leaps: 0, bands: 1, chokepoints: 0, landmark: 0.8, signature: 0.047619047619047616, richness: 0.15974772774006382, age: 0.5 },
+      facts: { buildings: 5, hiddenCells: 1.5, water: 0, burnable: 4, cut: 40, landmark: "international-commerce-centre", typology: "building.commercial" },
     });
-    expect(measured(site(160, 360, 2))).toEqual({
+    expect(measured(site(176, 392, 2))).toEqual({
       angle: 0,
-      floor: 13,
-      toward: [1, -1],
-      terms: { hidden: 1, terraced: 0.2115878597663013, clearance: 0.40234375, water: 1, fire: 0, topples: 1, leaps: 1, bands: 0.3333333333333333, chokepoints: 0, landmark: 0.8, signature: 0.6839080459770115, richness: 0.2632642015007799, age: 0.5 },
-      facts: { buildings: 10, hiddenCells: 1, water: 0, burnable: 0, cut: 153, landmark: "the-peninsula", typology: "building.commercial" },
+      toward: [-1, -1],
+      terms: { hidden: 0.5755208333333333, terraced: 0.7868849961470579, clearance: 0.69921875, water: 1, fire: 1, topples: 1, leaps: 0, bands: 1, chokepoints: 0.3333333333333333, landmark: 0.2982256179974548, signature: 0.40425531914893614, richness: 0.2625188060641602, age: 0.5 },
+      facts: { buildings: 8, hiddenCells: 8.15, water: 3, burnable: 13, cut: 77, landmark: "the-peninsula", typology: "building.commercial" },
     });
   });
 
   it("measures a turned board in its own frame, from a camera turned with it", async () => {
     const m = w.world.manifest;
     const boards = new Boards(w);
-    /** A site's board cut at an angle, its arena (a rooftop map's as the site has it), and the cells hidden from a side. */
-    const hidden = async (s: Site, angle: number, toward: readonly [number, number]) => {
+    /** The buildings of a site's board cut at an angle. */
+    const buildings = async (s: Site, angle: number) => {
       const board = await boards.add({ x0: s.x0, y0: s.y0, w: 8, h: 8, cell: s.cell, angle });
-      const flat = arenaFromBoard(board, w.query, m.surfaces as Record<string, string>, { metersPerCell: m.scale.metersPerCell });
-      const a = s.floor === undefined ? flat : rooftop(flat, s.floor);
+      const arena = arenaFromBoard(board, w.query, m.surfaces as Record<string, string>, { metersPerCell: m.scale.metersPerCell });
       boards.remove(board);
-      // on rooftops, only the roofs count
-      return { buildings: a.structures.length, cells: hiddenFrom(board, a, toward).reduce((n, v, k) => n + (s.floor !== undefined && a.struct[k]! < 0 ? 0 : v), 0) };
+      return arena.structures.length;
     };
     const turned = survey.sites.filter((s) => s.angle);
     expect(turned.length).toBeGreaterThanOrEqual(4);
@@ -120,10 +138,9 @@ describe("the map survey's turned boards", () => {
       const r = ([0, 1, 2, 3] as const).find((q) => cameraRay(STEEP_PROJECTION, q)[0] === s.toward[0] && cameraRay(STEEP_PROJECTION, q)[1] === s.toward[1])!;
       const [rx, ry] = cameraRay(yawProjection(STEEP_PROJECTION, -s.angle), r);
       expect(Math.hypot(rx - s.toward[0], ry - s.toward[1])).toBeGreaterThan(0.2);
-      expect(await hidden(s, s.angle, [rx, ry])).toEqual({ buildings: s.facts.buildings, cells: s.facts.hiddenCells });
-      // not what the board along the grid shows from that diagonal
-      const flat = await hidden(s, 0, s.toward);
-      if (flat.buildings !== s.facts.buildings || flat.cells !== s.facts.hiddenCells) unlike++;
+      expect(await buildings(s, s.angle)).toBe(s.facts.buildings);
+      // not what the board along the grid holds
+      if ((await buildings(s, 0)) !== s.facts.buildings) unlike++;
     }
     expect(unlike).toBeGreaterThan(0);
     boards.dispose();

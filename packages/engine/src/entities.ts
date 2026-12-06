@@ -28,6 +28,8 @@ export interface EntityDeps {
   invalidate(): void;
   /** A sprite arrived: redraw. */
   redraw(): void;
+  /** The entities' own palette (`EntityList.setPalette`). */
+  setPalette?(rgba: Uint8Array | null): void;
 }
 
 function modelKey(model: EntityModel, id: number): string {
@@ -89,6 +91,7 @@ class EntityImpl implements Entity {
   private _heading: number;
   private _pitch: number;
   private _roll: number;
+  private _pose: string | null;
   private _visible: boolean;
   private _silhouette: boolean;
   private _outline: readonly [number, number, number] | null;
@@ -113,6 +116,7 @@ class EntityImpl implements Entity {
     this._heading = spec.heading ?? 0;
     this._pitch = spec.pitch ?? 0;
     this._roll = spec.roll ?? 0;
+    this._pose = spec.pose ?? null;
     this._visible = spec.visible ?? true;
     this._silhouette = spec.silhouette ?? false;
     this._outline = spec.outline ?? null;
@@ -157,6 +161,15 @@ class EntityImpl implements Entity {
   set roll(v: number) {
     if (v === this._roll) return;
     this._roll = v;
+    this.owner.changed();
+  }
+
+  get pose(): string | null {
+    return this._pose;
+  }
+  set pose(v: string | null) {
+    if (v === this._pose) return;
+    this._pose = v;
     this.owner.changed();
   }
 
@@ -213,16 +226,17 @@ class EntityImpl implements Entity {
   shownRotation: Rotation | null = null;
 
   /**
-   * The sprite key for a rotation: model, headings, rotation, heading index and pitch and roll steps; its headings counted from
-   * the view's turn (`headingOffset`), and where from (`offset`, radians).
+   * The sprite key for a rotation: model, headings, rotation, heading index, pitch and roll steps and pose (one the model has);
+   * its headings counted from the view's turn (`headingOffset`), and where from (`offset`, radians).
    */
-  spriteKey(rotation: Rotation, turn = 0): { key: string; k: number; pitch: number; roll: number; posed: boolean; offset: number } {
+  spriteKey(rotation: Rotation, turn = 0, wanted = this._pose): { key: string; k: number; pitch: number; roll: number; posed: boolean; offset: number; pose: string | null } {
     const offset = headingOffset(turn, this.headings);
     const k = headingIndex(this._heading - offset, this.headings);
     const p = Math.round(this._pitch / ATTITUDE_STEP);
     const r = Math.round(this._roll / ATTITUDE_STEP);
-    const pose = p || r ? `|${p}|${r}` : "";
-    return { key: `${this.key}|${this.headings}|${rotation}|${k}${pose}`, k, pitch: p * ATTITUDE_STEP, roll: r * ATTITUDE_STEP, posed: pose !== "", offset };
+    const named = wanted !== null && "boxes" in this.model && this.model.poses?.[wanted] ? wanted : null;
+    const pose = (p || r ? `|${p}|${r}` : "") + (named === null ? "" : `|@${named}`);
+    return { key: `${this.key}|${this.headings}|${rotation}|${k}${pose}`, k, pitch: p * ATTITUDE_STEP, roll: r * ATTITUDE_STEP, posed: pose !== "", offset, pose: named };
   }
 }
 
@@ -287,6 +301,10 @@ export class Entities implements EntityList {
     return this.items;
   }
 
+  setPalette(rgba: Uint8Array | null): void {
+    this.deps.setPalette?.(rgba);
+  }
+
   /** @internal */
   changed(): void {
     this.deps.invalidate();
@@ -301,22 +319,28 @@ export class Entities implements EntityList {
   request(rotation: Rotation): void {
     const epoch = this.epoch;
     for (const e of this.items) {
-      const { key, k, pitch, roll, posed, offset } = e.spriteKey(rotation, this.turn);
-      if (posed) this.posedUse.set(key, this.frame);
-      if (this.sprites.has(key)) continue;
-      this.sprites.set(key, null);
-      const boxes = turnBoxes(this.boxes.get(e.key)!, k, e.headings, { pitch, roll }, offset);
-      const waited = e.wait;
-      if (!waited) this.unwaited++;
-      void this.deps.bake(rotation, boxes).then((img) => {
-        if (!waited) this.unwaited--;
-        if (epoch !== this.epoch || !this.sprites.has(key)) {
-          if (img) this.deps.release(img); // the model went away meanwhile
-          return;
-        }
-        this.sprites.set(key, img ?? false); // a failed bake isn't asked for again, nor waited for
-        this.deps.redraw();
-      });
+      // its pose now first, then its model's other poses where it faces (D-223), so taking one up shows at once
+      const poses = "boxes" in e.model && e.model.poses ? [null, ...Object.keys(e.model.poses)].filter((p) => p !== e.pose) : [];
+      for (const wanted of [e.pose, ...poses]) {
+        const { key, k, pitch, roll, posed, offset, pose } = e.spriteKey(rotation, this.turn, wanted);
+        if (posed) this.posedUse.set(key, this.frame);
+        if (this.sprites.has(key)) continue;
+        this.sprites.set(key, null);
+        const model = pose !== null && "boxes" in e.model ? e.model.poses![pose]! : this.boxes.get(e.key)!;
+        const boxes = turnBoxes(model, k, e.headings, { pitch, roll }, offset);
+        // only its pose now holds `ready()` up
+        const waited = e.wait && wanted === e.pose;
+        if (!waited) this.unwaited++;
+        void this.deps.bake(rotation, boxes).then((img) => {
+          if (!waited) this.unwaited--;
+          if (epoch !== this.epoch || !this.sprites.has(key)) {
+            if (img) this.deps.release(img); // the model went away meanwhile
+            return;
+          }
+          this.sprites.set(key, img ?? false); // a failed bake isn't asked for again, nor waited for
+          this.deps.redraw();
+        });
+      }
     }
   }
 
@@ -351,7 +375,7 @@ export class Entities implements EntityList {
       e.shownRotation = rotation;
       const p = project(e.x, e.y, e.h + e.lift);
       // not rounded: the compositor places sprites between art pixels, so they glide
-      list.push({ sprite, sx: p.sx, sy: p.sy, depth: p.depth, silhouette: e.silhouette, silhouetteIndex: e.silhouetteIndex, reveal: e.reveal, ...(e.outline ? { outline: e.outline } : {}) });
+      list.push({ sprite, sx: p.sx, sy: p.sy, depth: p.depth, silhouette: e.silhouette, silhouetteIndex: e.silhouetteIndex, reveal: e.reveal, ...(e.outline ? { outline: e.outline } : {}), ...("boxes" in e.model && e.model.ownPalette ? { ownPalette: true } : {}) });
     }
     return { list, complete };
   }

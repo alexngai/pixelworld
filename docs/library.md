@@ -249,6 +249,7 @@ interface WorldView {
   entities: EntityList; layers: LayerRegistry; controllers: ControllerHost; pixelRatio: number;
   palette: "day" | "night"; hasNight: boolean;
   depthOfField: { focus?: { x, y } | { area: [x0, y0, x1, y1] }; range?; falloff?; blur? } | null; // a row (tilt-shift) or an area in focus, the rest blurred (D-224)
+  cellDecal: { toWorld(x, y); w; h; cells: Uint8Array; heights: Float32Array; grid?: [r, g, b, a] } | null; // a board's cells and grid painted into the world (D-233)
   drawnAt(x, y): { x, y, h } | null;                               // the place of what the last frame drew under a canvas point (CSS px)
   ready(): Promise<void>; invalidate(): void; resize(width, height): void;
   started: boolean; time: number; paused: boolean; timeScale: number; // game time (D-073)
@@ -305,6 +306,7 @@ interface ViewCamera {
   });
   view.depthOfField = { focus: { area: [10, 20, 18, 28] }, range: 1 }; // cells 10–18 × 20–28 and what stands on them
   ```
+- **Cells painted into the world (D-233):** `view.cellDecal = { toWorld, w, h, cells, heights, grid? }` tints a board's cells on whatever stands in them: the street, a wall, a roof. `toWorld(x, y)` is a board point's world place (`toWorld(board, { x, y })` from `pixelworld/boards`, turned boards included); `cells` holds 4 bytes a cell (row by row): its colour, then how strongly it tints, 0–127, or 128 more for stripes corner to corner (0 leaves it bare); `heights` 2 a cell, the lowest and highest a surface of it may stand (steps), so a taller building or a tree over the cell isn't painted. Cells painted otherwise get an outline where they meet, in the stronger's colour. `grid: [r, g, b, a]` (0–1) adds the lines between all cells, painted the same way, over the street, up walls and across roofs. Set it again when the cells change (it redraws the view); null turns it off.
 - **World → canvas:** `camera.project(x, y, h?)` is where a place is drawn, in CSS pixels from the canvas's top-left (`(render px − the view's origin) × zoom / pixelRatio`), with `onScreen`; without a height, on the ground (null where it isn't loaded). `pick(project(…))` is the place again: HUD labels, off-screen arrows, click targets.
 - **Baking ahead (D-073):** each frame wants the visible tiles nearest first, then the tiles a view `lookAhead` seconds along the camera's motion would show (its velocity, eased over a quarter second; faster than 30 cells/s is a jump, not motion), then `prefetch` requests, then the ring around the view. `prefetch(x, y, radius?)` bakes the tiles within a radius (cells), or those a view centred there would show, and resolves once they are baked in the current rotation (or when the view is destroyed). `isDrawn(x, y)` says whether the ground under a place is baked, `stats().tilesPending` how many wanted tiles aren't.
 - **Nothing over the void:** a sprite isn't drawn where the ground under it isn't baked yet: entities skip themselves, and layers get `frame.isDrawn(x, y)` (traffic skips such vehicles, still baking their sprites). A sprite whose bake failed is left out instead of holding up `ready()`.

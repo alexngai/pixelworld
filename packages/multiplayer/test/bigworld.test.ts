@@ -294,6 +294,7 @@ describe("players coming into range and going out of it (RemotePlayers, D-120)",
       },
       remove: (e) => void live.splice(live.indexOf(e), 1),
       list: () => live,
+      setPalette: () => {},
     };
     return list;
   }

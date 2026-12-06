@@ -1,5 +1,5 @@
 import type { WorldQuery } from "@pixelworlds/engine";
-import { CELL_TREES, CELL_WALL, CELL_WATER, boardCellAt, toWorld, type Board } from "@pixelworlds/engine/boards";
+import { CELL_TREES, CELL_WALL, CELL_WATER, type Board } from "@pixelworlds/engine/boards";
 import { objectInfo } from "./buildings";
 
 /**
@@ -159,12 +159,6 @@ export const TOPPLE_MAX = 4;
 export const A_WATER = 1;
 /** Lawn, woods, scrub: fire takes there. */
 export const A_BURNS = 2;
-/**
- * A chasm (D-180): on a rooftop arena, every cell is one where no structure
- * stands (the street far below, a fallen building). Walkers can't enter it;
- * one pushed, lifted or dropped into it falls and is lost; flyers cross it.
- */
-export const A_CHASM = 4;
 
 /**
  * Fire (D-157): a cell burns for two rounds' ends (`Combat.fire` 1, then 2),
@@ -210,69 +204,7 @@ export interface Arena {
   climb: number;
   fall: number;
   reach: number;
-  /** A rooftop arena's floor (steps, D-180): the roofs at it and above are the ground, the rest a chasm, and every walker leaps. */
-  floor?: number;
 }
-
-/** What `rooftop` and `rooftopFloor` need of an arena: the survey's coarse one has as much. */
-export interface RoofLike {
-  w: number;
-  h: number;
-  flags: Uint8Array;
-  height: Float32Array;
-  roof: Float32Array;
-  struct: Int16Array;
-  structures: { cells: number[] }[];
-}
-
-/**
- * Where a board splits into towers and the street (D-180): the floor height
- * (steps) above which the roofs make a rooftop arena, or null. The towers
- * stand 15 m or more above the street, three or more of them, their roofs
- * 30 to 70 % of the board; of the floors that do, the one with the widest
- * gap below it (between the lowest roof kept and the highest left out).
- */
-export function rooftopFloor(a: RoofLike, metersPerStep: number): number | null {
-  const n = a.w * a.h;
-  const ground = [...a.height].sort((p, q) => p - q)[n >> 1]!;
-  const tops = a.structures.map((s) => Math.min(...s.cells.map((k) => a.roof[k]!)));
-  const heights = [...new Set(tops)].sort((p, q) => p - q);
-  let best: number | null = null;
-  let gap = 0;
-  for (let i = 0; i < heights.length; i++) {
-    const floor = heights[i]!;
-    if ((floor - ground) * metersPerStep < 15) continue;
-    const kept = a.structures.filter((_, j) => tops[j]! >= floor);
-    const cells = kept.reduce((sum, s) => sum + s.cells.length, 0);
-    if (kept.length < 3 || cells < 0.3 * n || cells > 0.7 * n) continue;
-    const below = floor - (i ? heights[i - 1]! : ground);
-    if (below > gap) [best, gap] = [floor, below];
-  }
-  return best;
-}
-
-/**
- * An arena as a rooftop map (D-180): the structures whose roofs are all at the
- * floor or above kept, the rest gone, every cell a chasm where none stands
- * (no water to drown in, nothing to burn down there).
- */
-export function rooftop<T extends RoofLike>(a: T, floor: number): T & { floor: number } {
-  const keep = a.structures.map((s) => s.cells.every((k) => a.roof[k]! >= floor));
-  const index = new Map<number, number>();
-  const structures = a.structures.filter((s, i) => keep[i] && index.set(i, index.size));
-  const struct = Int16Array.from(a.struct, (s) => (s >= 0 && keep[s] ? index.get(s)! : -1));
-  return {
-    ...a,
-    flags: Uint8Array.from(a.flags, () => A_CHASM),
-    roof: Float32Array.from(a.roof, (r, k) => (struct[k]! >= 0 ? r : a.height[k]!)),
-    struct,
-    structures,
-    floor,
-  };
-}
-
-/** A cell a walker falls into: a chasm where no structure stands. */
-const chasmAt = (c: Combat, k: number): boolean => !!(c.arena.flags[k]! & A_CHASM) && structureAt(c, k) < 0;
 
 /** Structure hit points by material strength (wood 1 … steel 4). */
 const hpOf = (strength: number) => Math.max(1, Math.min(4, Math.round(strength)));
@@ -472,8 +404,8 @@ export const teamOf = (c: Combat, u: number) => FIGHTERS[c.roster[u]!].team;
 /** A unit's weapons in a fight (D-172); an invader aims its first. */
 export const weaponsOf = (c: Combat, u: number): readonly Weapon[] => c.arms[u]!;
 
-/** Whether an arrival can land on cell `at` (not a chasm, and off buildings unless on a rooftop arena). */
-export const canLand = (c: Combat, at: number): boolean => !chasmAt(c, at) && (c.arena.floor !== undefined || structureAt(c, at) < 0);
+/** Whether an arrival can land on cell `at`: off buildings. */
+export const canLand = (c: Combat, at: number): boolean => structureAt(c, at) < 0;
 
 /** The invaders arriving at this round's end (skipping cells where none can land, e.g. a collapsed roof). */
 export const arriving = (c: Combat): readonly Arrival[] => (c.schedule[c.round] ?? []).filter((x) => canLand(c, x.at));
@@ -516,52 +448,14 @@ export function standAt(c: Combat, k: number): number {
   return structureAt(c, k) >= 0 ? c.arena.roof[k]! : c.arena.height[k]!;
 }
 
-/** How far a cell's roof stands above the ground under it (metres; on a rooftop arena, above its floor): a building's height, 0 off one. */
-export const riseAt = (c: Combat, k: number): number => Math.max(0, standAt(c, k) - (c.arena.floor ?? c.arena.height[k]!)) * c.arena.metersPerStep;
-
-/**
- * Where a cell of the board is drawn (steps): where one stands, but a rooftop
- * arena's chasm at its floor (D-180), so the board is a plane at the roofs
- * with the street far below it. For the grid, marks and labels only: what
- * falls in falls to the street (`standAt`).
- */
-export function planeAt(c: Combat, k: number): number {
-  return c.arena.floor !== undefined && structureAt(c, k) < 0 ? c.arena.floor : standAt(c, k);
-}
-
-/**
- * The cells of an arena its own buildings hide from one side of the city
- * view (D-169), as they stand: down each cell's view ray, from where a unit
- * there would stand toward the camera (`toward`, in world cells: the diagonal
- * the view looks along, a world cell across each way, turned with the view's
- * yaw, as `cameraRay` gives it, D-205; rising `rise` steps over it: two in the
- * 2:1 view, three in the higher one, D-195), the first cell of another of its
- * buildings whose roof is above the ray. The board may be turned to its
- * streets: the ray is marched in the world, and its cells found on the board.
- */
-export function hiddenFrom(b: Board, a: Arena, toward: readonly [number, number], rise = 2): Uint8Array {
-  const out = new Uint8Array(a.w * a.h);
-  for (let k = 0; k < a.w * a.h; k++) {
-    const p = toWorld(b, { x: (k % a.w) + 0.5, y: Math.floor(k / a.w) + 0.5 });
-    const h = a.roof[k]!;
-    for (let t = 0.25; ; t += 0.25) {
-      const q = boardCellAt(b, p.x + t * toward[0], p.y + t * toward[1]);
-      if (q < 0) break;
-      if (a.struct[q]! >= 0 && a.struct[q] !== a.struct[k] && a.roof[q]! > h + rise * t) {
-        out[k] = 1;
-        break;
-      }
-    }
-  }
-  return out;
-}
+/** How far a cell's roof stands above the ground under it (metres): a building's height, 0 off one. */
+export const riseAt = (c: Combat, k: number): number => Math.max(0, standAt(c, k) - c.arena.height[k]!) * c.arena.metersPerStep;
 
 /** Whether a unit could move from a cell onto a neighbour: no water for one that walks, and a climb within its reach (or `climb` metres). */
 function enterable(c: Combat, u: number, from: number, k: number, climb = FIGHTERS[c.roster[u]!].climb): boolean {
   const f = FIGHTERS[c.roster[u]!];
   if (f.flying) return true;
   if (c.arena.flags[k]! & A_WATER && structureAt(c, k) < 0) return false;
-  if (chasmAt(c, k)) return false;
   return Math.abs(standAt(c, k) - standAt(c, from)) * c.arena.metersPerStep <= climb;
 }
 
@@ -641,7 +535,7 @@ function search(c: Combat, u: number, start: number, climb = FIGHTERS[c.roster[u
     for (let d = 0; d < 4; d++) {
       const nk = step(a, k, d);
       if (nk >= 0 && enterable(c, u, k, nk, climb)) reach(k, nk, 1);
-      if ((f.leaps || a.floor !== undefined) && !f.flying) {
+      if (f.leaps && !f.flying) {
         const far = nk >= 0 ? step(a, nk, d) : -1;
         if (far >= 0 && leapable(c, k, nk, far)) reach(k, far, 2);
       }
@@ -765,11 +659,6 @@ function hurt(c: Combat, u: number, amount: number, log: Log, drowned = false): 
 function drop(c: Combat, u: number, from: number, to: number, log: Log): void {
   const d = from - to;
   if (FIGHTERS[c.roster[u]!].flying || FIGHTERS[c.roster[u]!].boss) return;
-  if (chasmAt(c, c.pos[u]!)) {
-    // into the chasm: lost, as drowned
-    log?.push({ t: "fall", unit: u, drop: d });
-    return hurt(c, u, c.hp[u]!, log);
-  }
   if (d < c.arena.fall) return;
   log?.push({ t: "fall", unit: u, drop: d });
   hurt(c, u, Math.floor(d / c.arena.fall), log);
@@ -870,7 +759,6 @@ export function strike(c: Combat, u: number, s: Strike, log?: Log): void {
     c.pos[v] = to;
     log?.push({ t: "hoist", unit: v, from: k, to });
     if (!FIGHTERS[c.roster[v]!].flying && a.flags[to]! & A_WATER && structureAt(c, to) < 0) hurt(c, v, c.hp[v]!, log, true);
-    else if (chasmAt(c, to)) drop(c, v, standAt(c, k), standAt(c, to), log);
     else if (isBurning(c, to)) hurt(c, v, 1, log);
     return;
   }
@@ -911,7 +799,7 @@ export function resolveInvaders(c: Combat, log?: Log): void {
 /**
  * The round's end: fire burns who stands in it and the wooden buildings
  * beside it; buildings being evacuated are empty; the round's invaders
- * arrive (on a rooftop arena, on the roofs), but where a unit stands, which
+ * arrive, but where a unit stands, which
  * takes a point for blocking it.
  */
 export function endRound(c: Combat, log?: Log): void {
@@ -950,7 +838,7 @@ export function endRound(c: Combat, log?: Log): void {
       log?.push({ t: "blocked", unit: u, at });
       hurt(c, u, 1, log);
     } else if (canLand(c, at)) {
-      // on the street where no building stands; on a rooftop arena (D-180), on a roof still standing
+      // on the street where no building stands
       const v = addUnit(c, kind, at); // not inside the log's push: with no log, `?.` would skip it
       log?.push({ t: "arrive", unit: v, at });
     }

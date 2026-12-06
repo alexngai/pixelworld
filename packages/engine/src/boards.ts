@@ -195,6 +195,12 @@ export function cutBoard(
   return b;
 }
 
+/**
+ * How high a building stands on a cell (D-227): this share of the cell's samples on it are drawn no higher. Its roof, not
+ * a spire, a ridge or a tower over a quarter of the cell or less; a podium's cells at the podium, a tower's at the tower.
+ */
+const TOP_QUANTILE = 0.75;
+
 /** The most common key of a tally (the lowest on a tie). */
 function mode(tally: Map<number, number>): number {
   let best = 0;
@@ -222,8 +228,8 @@ export function sampleCell(
   const [x0, y0] = boardRect(b, i);
   const surfaces = new Map<number, number>();
   const roads = new Map<number, number>();
-  /** Every object on a sample: how many, and the hit. */
-  const seen = new Map<number, { count: number; hit: ObjectHit }>();
+  /** Every object on a sample: how many, the hit, and its drawn top on each (D-227). */
+  const seen = new Map<number, { count: number; hit: ObjectHit; tops: number[] }>();
   /** The tallest on each sample: how many it is tallest on. */
   const tallest = new Map<number, number>();
   let ground = 0;
@@ -250,10 +256,11 @@ export function sampleCell(
       const road = query.roadAt(x, y);
       if (road) roads.set(road.classId, (roads.get(road.classId) ?? 0) + 1);
       let top: ObjectHit | null = null;
-      for (const o of query.objectsAt(x, y)) {
+      for (const o of query.objectsAt(x, y, { drawn: true })) {
         const e = seen.get(o.index);
         if (e) e.count++;
-        else seen.set(o.index, { count: 1, hit: o });
+        else seen.set(o.index, { count: 1, hit: o, tops: [] });
+        if (o.top !== null) (e ?? seen.get(o.index)!).tops.push(o.top);
         if (!top || (o.top ?? -Infinity) > (top.top ?? -Infinity)) top = o;
       }
       if (top) tallest.set(top.index, (tallest.get(top.index) ?? 0) + 1);
@@ -269,11 +276,13 @@ export function sampleCell(
   b.flags[i] = (Number.isNaN(b.water[i]) ? 0 : CELL_WATER) | (road ? CELL_ROAD : 0);
   // walls where they cover most of the cell; trees where any stand
   const on: CellObject[] = (b.objects.get(i) ?? []).filter((o) => removed(o.index));
-  for (const { count, hit } of seen.values()) {
+  for (const { count, hit, tops } of seen.values()) {
     opts.onObject?.(hit, i);
     const w = wall(hit) && count * 2 >= all;
     const t = !wall(hit) && trees(hit);
-    if (w || t) on.push({ index: hit.index, wall: w, trees: t, top: hit.top ?? (hit.base ?? height) + tall });
+    tops.sort((p, q) => p - q);
+    const top = tops.length ? tops[Math.min(tops.length - 1, Math.floor(TOP_QUANTILE * tops.length))]! : (hit.base ?? height) + tall;
+    if (w || t) on.push({ index: hit.index, wall: w, trees: t, top });
   }
   if (on.length) b.objects.set(i, on);
   else b.objects.delete(i);
