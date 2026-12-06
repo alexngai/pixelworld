@@ -13,6 +13,12 @@ import { GRADES, type Grade } from "./replay";
  * costs more trust and spreads to a neighbour. The operation is held when
  * the last wave ends with trust left, and lost when trust runs out.
  *
+ * Alone, allied crews can fight beside the squad (docs/tactics/live-front.md):
+ * computer-run squads among the players, each taking the most pressed block
+ * as a wave opens and rolling its fight; one whose roll is lost calls for help,
+ * and a squad may take its block over (`rescue`). Each block draws a prize as
+ * it opens, worth more the riskier the block (`riskOf`, `prizeWorth`).
+ *
  * Plain JSON, changed in place: a co-op room's server keeps one and sends it
  * to every page after each change; a page playing alone keeps its own. The
  * same calls run it either way (`newFront`, `frontJoined`, `frontAct`, `frontLeft`).
@@ -63,7 +69,20 @@ export interface Threat {
   joint?: boolean;
   /** A joint threat's second squad. */
   with?: string | null;
+  /** What it pays (live front), drawn as it opens; none on a front kept before prizes. */
+  prize?: PrizeKind;
+  /** A crew's fight (live front), rolled as it took the block: one lost is a call for help. */
+  roll?: Grade;
 }
+
+/** What a block can pay (live front): prestige (the depot's ★), cores, a weapon salvaged, a pilot's training. */
+export const PRIZES = ["prestige", "cores", "salvage", "training"] as const;
+export type PrizeKind = (typeof PRIZES)[number];
+
+/** Is this player one of the front's allied crews? Its name, as the news says it. */
+export const isCrew = (p: string | null | undefined): p is string => !!p?.startsWith("crew:");
+export const crewName = (p: string): string => p.slice("crew:".length);
+const CREW_NAMES = ["Bravo", "Charlie", "Delta"];
 
 /** Is this a squad's block this wave (its own, or a joint one it joined)? */
 const holds = (t: Threat, p: string) => t.by === p || t.with === p;
@@ -89,6 +108,10 @@ export interface Front {
   passed: string[];
   /** What the last wave's end did, a line each. */
   news: string[];
+  /** The allied crews (live front), none in a room or on a front kept before them. */
+  crews?: string[];
+  /** Crews sitting this wave out: a call of theirs nobody answered. */
+  resting?: string[];
   over: "held" | "lost" | null;
   /** The next threat's id. */
   next: number;
@@ -103,7 +126,9 @@ export type FrontMessage =
   /** The squad sits this wave out (D-182): it takes no block, and the wave needn't wait for it. */
   | { k: "pass" }
   /** A joint threat's lead fights it alone, nobody left to join (D-187). */
-  | { k: "alone"; threat: number };
+  | { k: "alone"; threat: number }
+  /** The squad takes over a crew's block that calls for help (live front); the crew falls back and sits the wave out. */
+  | { k: "rescue"; threat: number };
 
 /** The front's tuning (D-179). */
 export const FRONT = {
@@ -119,7 +144,22 @@ export const FRONT = {
   perDistrict: 12,
   /** How much likelier a site is than one scoring 0.05 less: e (as the operation's draw, D-178). */
   temperature: 0.05,
+  /** Districts a crew (live front): one for every four, rounded down. */
+  perCrew: 4,
+  /** A crew's odds by its block's pressure (threatened, under attack): held clean, held with losses; the rest lost, a call for help. */
+  crewOdds: [
+    [0.75, 0.2],
+    [0.55, 0.2],
+  ] as [number, number][],
+  /** A prize's worth by its block's risk, 1 to 4: in ★, or as much in cores, salvage or training. */
+  prizeWorth: [0, 5, 7.5, 10, 15],
 };
+
+/** A block's risk (live front), 1 to 4: its district's pressure, one more for a call for help, one more in the last wave (its boss). */
+export const riskOf = (f: Front, t: Threat): number =>
+  Math.min(4, Math.max(1, f.pressure[t.district]!) + (t.roll === "lost" ? 1 : 0) + (f.wave === f.waves ? 1 : 0));
+/** What a block's prize is worth by its risk (as the wave has it: the wave's end changes the pressure). */
+export const prizeWorth = (f: Front, t: Threat): number => FRONT.prizeWorth[riskOf(f, t)]!;
 
 /** The trust a block fought costs the city at the wave's end (D-208). */
 export const trustCost = (g: Grade): number => (g === "lost" ? FRONT.lostCost : g === "losses" ? FRONT.lossesCost : 0);
@@ -138,7 +178,7 @@ const COMPASS = ["east", "south-east", "south", "south-west", "west", "north-wes
  * with a compass point where two would share a name (and a number where that's not enough); neighbours are each
  * district's three nearest, both ways.
  */
-export function districtsOf(sites: readonly FrontSite[], count = Math.min(10, Math.max(3, Math.round(sites.length / FRONT.perDistrict)))): District[] {
+export function districtsOf(sites: readonly FrontSite[], count = Math.min(10, Math.max(5, Math.round(sites.length / FRONT.perDistrict)))): District[] {
   if (!sites.length) return [];
   const mid = { x: sites.reduce((s, p) => s + p.x, 0) / sites.length, y: sites.reduce((s, p) => s + p.y, 0) / sites.length };
   let centres = [sites.reduce((a, b) => (d2(b, mid) > d2(a, mid) ? b : a))].map((s) => ({ x: s.x, y: s.y }));
@@ -189,15 +229,20 @@ export function districtsOf(sites: readonly FrontSite[], count = Math.min(10, Ma
   return districts;
 }
 
-/** A front over a city's sites: the invaders landing at `players + 1` districts on its edge, the first wave's threats open. */
-export function newFront(sites: readonly FrontSite[], opts: { seed: number; players?: number; waves?: number; trust?: number }): Front {
+/**
+ * A front over a city's sites: the invaders landing at one more district on its edge than there are squads, the first wave's
+ * threats open. With `crews` (alone), a crew for every `FRONT.perCrew` districts, each bringing as much trust as there are crews.
+ */
+export function newFront(sites: readonly FrontSite[], opts: { seed: number; players?: number; waves?: number; trust?: number; crews?: boolean }): Front {
   const districts = districtsOf(sites);
+  const crews = opts.crews ? CREW_NAMES.slice(0, Math.floor(districts.length / FRONT.perCrew)).map((n) => `crew:${n}`) : [];
+  const players = opts.players ?? 1;
   const f: Front = {
     districts,
     wave: 1,
     waves: opts.waves ?? FRONT.waves,
-    trust: (opts.trust ?? FRONT.trust) + FRONT.perSquad * ((opts.players ?? 1) - 1),
-    squads: opts.players ?? 1,
+    trust: (opts.trust ?? FRONT.trust) + FRONT.perSquad * (players - 1) + crews.length ** 2,
+    squads: players,
     pressure: districts.map(() => CALM),
     threats: [],
     spent: [],
@@ -207,11 +252,16 @@ export function newFront(sites: readonly FrontSite[], opts: { seed: number; play
     over: null,
     next: 1,
     rand: opts.seed >>> 0 || 1,
+    crews,
   };
-  land(f, (opts.players ?? 1) + 1);
-  offer(f, sites, (opts.players ?? 1) + 1);
+  land(f, players + crews.length + 1);
+  offer(f, sites, players + crews.length + 1, players);
+  crewTurn(f);
   return f;
 }
+
+/** The players and the front's crews. */
+const everyone = (f: Front, players: readonly string[]) => [...players, ...(f.crews ?? [])];
 
 /** Invaders land at calm districts on the city's edge (any calm one when the edge is taken), but not where a squad just fought. */
 function land(f: Front, n: number, rest: ReadonlySet<number> = new Set()): string[] {
@@ -245,12 +295,12 @@ function drawSite(f: Front, sites: readonly FrontSite[], d: number): number {
 /**
  * Threats opened up to `want` this wave: in the districts most pressed first,
  * then calm ones beside them, then any; one a district. In the last wave with
- * two squads or more, the most pressed one not taken is the finale, for two
- * (D-187).
+ * two squads or more (crews aside), the most pressed one not taken is the
+ * finale, for two (D-187).
  */
-function offer(f: Front, sites: readonly FrontSite[], want: number): void {
+function offer(f: Front, sites: readonly FrontSite[], want: number, squads: number): void {
   openThreats(f, sites, want);
-  if (f.wave === f.waves && want >= 3 && !f.threats.some((t) => t.joint !== undefined)) {
+  if (f.wave === f.waves && squads >= 2 && !f.threats.some((t) => t.joint !== undefined)) {
     const t = f.threats.find((x) => !x.by);
     if (t) Object.assign(t, { joint: true, with: null });
   }
@@ -267,16 +317,38 @@ function openThreats(f: Front, sites: readonly FrontSite[], want: number): void 
     const top = Math.max(...from.map((j) => f.pressure[j]!));
     const most = from.filter((j) => f.pressure[j] === top);
     const d = most[Math.floor(random(f) * most.length)]!;
-    f.threats.push({ id: f.next++, district: d, site: drawSite(f, sites, d), by: null, result: null });
+    f.threats.push({ id: f.next++, district: d, site: drawSite(f, sites, d), by: null, result: null, prize: PRIZES[Math.floor(random(f) * PRIZES.length)]! });
     if (f.pressure[d] === CALM) f.pressure[d] = THREATENED;
   }
 }
 
-/** Every claimed threat fought, and every player has fought one, sat the wave out, or has none left to take. */
+/** Every claimed threat fought (a crew's is rolled), and every player has fought one, sat the wave out, or has none left to take. */
 export function waveDone(f: Front, players: readonly string[]): boolean {
-  if (!players.length || f.threats.some((t) => t.by && !t.result)) return false;
+  if (!players.length || f.threats.some((t) => t.by && !t.result && !isCrew(t.by))) return false;
   const free = f.threats.some(open);
-  return players.every((p) => f.threats.some((t) => holds(t, p)) || f.passed.includes(p) || !free);
+  return everyone(f, players).every((p) => f.threats.some((t) => holds(t, p)) || f.passed.includes(p) || !free);
+}
+
+/**
+ * The crews' turn (live front), as a wave opens: each crew takes the most pressed open block (never a finale) and rolls its
+ * fight by its district's pressure, a loss a call for help; a crew resting, or with no block left, sits the wave out.
+ */
+function crewTurn(f: Front): void {
+  for (const c of f.crews ?? []) {
+    const free = f.threats.filter((t) => !t.by && !t.result && !t.joint);
+    if (f.resting?.includes(c) || !free.length) {
+      f.passed.push(c);
+      continue;
+    }
+    const top = Math.max(...free.map((t) => f.pressure[t.district]!));
+    const most = free.filter((t) => f.pressure[t.district] === top);
+    const t = most[Math.floor(random(f) * most.length)]!;
+    const [held, losses] = FRONT.crewOdds[Math.min(2, Math.max(1, top)) - 1]!;
+    const r = random(f);
+    t.by = c;
+    t.roll = r < held ? "held" : r < held + losses ? "losses" : "lost";
+  }
+  f.resting = [];
 }
 
 /** The players the wave waits on to choose: neither a block taken nor sat out, while a block is left to take (D-182). */
@@ -290,18 +362,33 @@ function closeWave(f: Front, sites: readonly FrontSite[], players: readonly stri
   const news: string[] = [];
   const name = (d: number) => f.districts[d]!.name;
   const fought = new Set<number>();
+  // the crews' blocks as they rolled; a call nobody answered lost, its crew resting a wave
+  const resting: string[] = [];
+  for (const t of f.threats) {
+    if (!isCrew(t.by) || t.result || !t.roll) continue;
+    t.result = { held: t.roll !== "lost", lost: 0, grade: t.roll };
+    f.spent.push(t.site);
+    if (t.roll === "lost") resting.push(t.by);
+  }
   for (const t of f.threats) {
     if (!t.result) continue;
     fought.add(t.district);
+    const g = resultGrade(t.result);
+    const crew = isCrew(t.by) ? crewName(t.by) : null;
     // by its grade: a block held with a few lost (`MINOR_LOST`) calms its district as one held clean
-    if (resultGrade(t.result) === "held") {
+    if (g === "held") {
       f.pressure[t.district] = CALM;
-      news.push(`${name(t.district)} held${t.result.lost > 0.5 ? `, ${Math.round(t.result.lost)} people lost` : ""}: calm again.`);
+      news.push(crew ? `${crew} held ${name(t.district)}: calm again.` : `${name(t.district)} held${t.result.lost > 0.5 ? `, ${Math.round(t.result.lost)} people lost` : ""}: calm again.`);
     } else {
-      const g = resultGrade(t.result);
       f.pressure[t.district] = THREATENED;
       f.trust -= trustCost(g);
-      news.push(`${name(t.district)} ${g === "lost" ? "lost" : "held with losses"}, ${t.result.lost > 0.5 || g === "lost" ? `${Math.round(t.result.lost)} people lost` : "nobody lost but a rig went down"}: still threatened (trust −${trustCost(g)}).`);
+      news.push(
+        crew
+          ? g === "lost"
+            ? `${crew} fell back from ${name(t.district)}, and nobody came: lost (trust −${trustCost(g)}); ${crew} sits the next wave out.`
+            : `${crew} held ${name(t.district)} with losses: still threatened (trust −${trustCost(g)}).`
+          : `${name(t.district)} ${g === "lost" ? "lost" : "held with losses"}, ${t.result.lost > 0.5 || g === "lost" ? `${Math.round(t.result.lost)} people lost` : "nobody lost but a rig went down"}: still threatened (trust −${trustCost(g)}).`,
+      );
     }
   }
   const overrun: number[] = [];
@@ -321,6 +408,7 @@ function closeWave(f: Front, sites: readonly FrontSite[], players: readonly stri
   }
   f.threats = [];
   f.passed = [];
+  f.resting = resting;
   if (f.trust <= 0) {
     f.trust = 0;
     f.over = "lost";
@@ -330,9 +418,11 @@ function closeWave(f: Front, sites: readonly FrontSite[], players: readonly stri
     news.push(`The last wave is over with trust left: the city is held.`);
   } else {
     f.wave++;
-    const landed = land(f, Math.max(1, players.length), fought);
+    const all = everyone(f, players);
+    const landed = land(f, Math.max(1, all.length), fought);
     if (landed.length) news.push(`Invaders land at ${landed.join(", ")}.`);
-    offer(f, sites, players.length + 1);
+    offer(f, sites, all.length + 1, players.length);
+    crewTurn(f);
     if (!f.threats.length) {
       f.over = "held";
       news.push("Nowhere left to fight: the city is held.");
@@ -352,7 +442,7 @@ export function frontJoined(f: Front, sites: readonly FrontSite[], players: read
     f.trust += FRONT.perSquad * (players.length - f.squads);
     f.squads = players.length;
   }
-  offer(f, sites, players.length + 1);
+  offer(f, sites, everyone(f, players).length + 1, players.length);
 }
 
 /** Someone left (`players` without them): the threat they took and hadn't fought let go, and the wave closed if only they were awaited. */
@@ -388,6 +478,15 @@ export function frontAct(f: Front, sites: readonly FrontSite[], players: readonl
     else t.by = by;
     return null;
   }
+  if (m.k === "rescue") {
+    if (f.threats.some((o) => holds(o, by))) return "your squad has its block this wave";
+    if (f.passed.includes(by)) return "your squad sits this wave out";
+    if (!isCrew(t.by) || t.roll !== "lost" || t.result) return "nobody is calling for help there";
+    // the crew falls back, whole: it sits the wave out
+    f.passed.push(t.by);
+    t.by = by;
+    return null;
+  }
   if (m.k === "alone") {
     if (!t.joint || t.by !== by || t.with || t.result) return "that finale isn't yours to fight alone";
     t.joint = false;
@@ -403,7 +502,7 @@ export function frontAct(f: Front, sites: readonly FrontSite[], players: readonl
     if (s >= 0) t.site = s;
     else {
       f.threats.splice(f.threats.indexOf(t), 1);
-      offer(f, sites, players.length + 1);
+      offer(f, sites, everyone(f, players).length + 1, players.length);
     }
     settle(f, sites, players);
     return null;
@@ -422,7 +521,7 @@ export function frontMessage(m: unknown): FrontMessage | null {
   if (!o || typeof o !== "object" || !Number.isInteger(o.threat)) return null;
   const threat = o.threat as number;
   if (o.k === "swap") return Number.isInteger(o.site) ? { k: "swap", threat, site: o.site as number } : { k: "swap", threat };
-  if (o.k === "claim" || o.k === "alone") return { k: o.k, threat };
+  if (o.k === "claim" || o.k === "alone" || o.k === "rescue") return { k: o.k, threat };
   if (o.k !== "report" || typeof o.held !== "boolean" || typeof o.lost !== "number" || !Number.isFinite(o.lost)) return null;
   const razed = Array.isArray(o.razed) ? o.razed.filter((x): x is number => Number.isInteger(x) && x >= 0).slice(0, 400) : [];
   const grade = GRADES.find((g) => g === o.grade);
