@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ATTACKED, CALM, OVERRUN, THREATENED, choosing, districtsOf, frontAct, frontJoined, frontLeft, frontMessage, newFront, waveDone, type FrontSite } from "../src/front";
+import { ATTACKED, CALM, FRONT, OVERRUN, PRIZES, THREATENED, choosing, districtsOf, frontAct, frontJoined, frontLeft, frontMessage, isCrew, newFront, prizeWorth, riskOf, waveDone, type Front, type FrontSite } from "../src/front";
 
 // 72 sites on a 12 × 6 grid, 40 cells apart, named after three places
 const SITES: FrontSite[] = Array.from({ length: 72 }, (_, i) => ({
@@ -66,6 +66,17 @@ describe("the city's front (D-179)", () => {
     expect(lost.trust).toBe(5);
     expect(lost.news[0]).toMatch(/lost, 90 people lost: still threatened \(trust −2\)/);
     expect(after({ held: false, lost: 9 }).trust).toBe(6);
+    // a district under attack: held with losses eases it to threatened; lost leaves it under attack
+    const attacked = (grade: "losses" | "lost") => {
+      const f = newFront(SITES, { seed: 3 });
+      const t = f.threats[0]!;
+      f.pressure[t.district] = ATTACKED;
+      frontAct(f, SITES, ["a"], "a", { k: "claim", threat: t.id });
+      frontAct(f, SITES, ["a"], "a", { k: "report", threat: t.id, held: grade !== "lost", lost: 50, razed: [], grade });
+      return { pressure: f.pressure[t.district], news: f.news[0] };
+    };
+    expect(attacked("losses").pressure).toBe(THREATENED);
+    expect(attacked("lost")).toMatchObject({ pressure: ATTACKED, news: expect.stringMatching(/lost, 50 people lost: still under attack/) });
     // a page's grade taken only when it is one
     expect(frontMessage({ k: "report", threat: 1, held: false, lost: 9, razed: [], grade: "lost" })).toMatchObject({ grade: "lost" });
     expect(frontMessage({ k: "report", threat: 1, held: false, lost: 9, razed: [], grade: "won" })).not.toHaveProperty("grade");
@@ -183,5 +194,90 @@ describe("the city's front (D-179)", () => {
     expect(frontMessage({ k: "report", threat: 1, held: true, lost: -2, razed: [1, -1, 2.5, "x", 4] })).toEqual({ k: "report", threat: 1, held: true, lost: 0, razed: [1, 4] });
     expect(frontMessage({ k: "nuke", threat: 1 })).toBeNull();
     expect(frontMessage({ k: "pass" })).toEqual({ k: "pass" });
+    expect(frontMessage({ k: "rescue", threat: 2 })).toEqual({ k: "rescue", threat: 2 });
+  });
+});
+
+// 120 sites on a 12 × 10 grid: 10 districts, two crews
+const CITY: FrontSite[] = Array.from({ length: 120 }, (_, i) => ({ name: `Block ${i}`, x: (i % 12) * 40, y: Math.floor(i / 12) * 40, score: 0.5 + ((i * 7) % 10) / 100 }));
+
+describe("the live front (docs/tactics/live-front.md)", () => {
+  /** A front with crews whose every roll comes up as asked. */
+  const rolled = (held: number, opts: { waves?: number } = {}) => {
+    const was = FRONT.crewOdds;
+    FRONT.crewOdds = [
+      [held, 0],
+      [held, 0],
+    ];
+    try {
+      return newFront(CITY, { seed: 6, crews: true, ...opts });
+    } finally {
+      FRONT.crewOdds = was;
+    }
+  };
+  const crewsOf = (f: Front) => f.threats.filter((t) => isCrew(t.by));
+
+  it("makes at least five districts, even of a small city's boards", () => {
+    expect(districtsOf(SITES.slice(0, 21))).toHaveLength(5);
+  });
+
+  it("puts a crew in for every four districts, each bringing as much trust as there are crews", () => {
+    const f = newFront(CITY, { seed: 6, crews: true });
+    expect(f.districts).toHaveLength(10);
+    expect(f.crews).toEqual(["crew:Bravo", "crew:Charlie"]);
+    expect(f.trust).toBe(11);
+    expect(newFront(SITES, { seed: 6, crews: true }).crews).toHaveLength(1);
+    expect(newFront(CITY, { seed: 6 }).crews).toEqual([]);
+    // a threat for each squad and crew, and one more; each with a prize
+    expect(f.threats).toHaveLength(4);
+    expect(f.threats.every((t) => PRIZES.includes(t.prize!))).toBe(true);
+    // the crews on the most pressed blocks, rolled
+    const taken = crewsOf(f);
+    expect(taken.map((t) => t.by).sort()).toEqual(f.crews);
+    expect(taken.every((t) => t.roll)).toBe(true);
+    const top = Math.max(...f.threats.map((t) => f.pressure[t.district]!));
+    expect(taken.every((t) => f.pressure[t.district] === top)).toBe(true);
+  });
+
+  it("closes the wave on the squad's fight, the crews' blocks as they rolled", () => {
+    const f = rolled(1);
+    const mine = f.threats.find((t) => !t.by)!;
+    expect(frontAct(f, CITY, ["me"], "me", { k: "claim", threat: crewsOf(f)[0]!.id })).toMatch(/another squad/);
+    expect(frontAct(f, CITY, ["me"], "me", { k: "rescue", threat: crewsOf(f)[0]!.id })).toMatch(/nobody is calling/);
+    frontAct(f, CITY, ["me"], "me", { k: "claim", threat: mine.id });
+    expect(waveDone(f, ["me"])).toBe(false);
+    frontAct(f, CITY, ["me"], "me", { k: "report", threat: mine.id, held: true, lost: 0, razed: [] });
+    expect(f.wave).toBe(2);
+    expect(f.news.filter((n) => /^(Bravo|Charlie) held .*: calm again\./.test(n))).toHaveLength(2);
+    expect(f.trust).toBe(11);
+    // the crews take blocks again
+    expect(crewsOf(f)).toHaveLength(2);
+  });
+
+  it("a call nobody answers loses its block and rests its crew; one answered is the squad's to fight", () => {
+    const f = rolled(0);
+    const [called, left] = crewsOf(f);
+    expect(called!.roll).toBe("lost");
+    // a called block is a step riskier
+    expect(riskOf(f, called!)).toBe(f.pressure[called!.district]! + 1);
+    expect(prizeWorth(f, called!)).toBe(FRONT.prizeWorth[riskOf(f, called!)]);
+    expect(frontAct(f, CITY, ["me"], "me", { k: "rescue", threat: called!.id })).toBeNull();
+    expect(called!.by).toBe("me");
+    expect(frontAct(f, CITY, ["me"], "me", { k: "rescue", threat: left!.id })).toMatch(/its block/);
+    const crew = left!.by!;
+    frontAct(f, CITY, ["me"], "me", { k: "report", threat: called!.id, held: true, lost: 0, razed: [] });
+    expect(f.wave).toBe(2);
+    expect(f.trust).toBe(11 - 2);
+    expect(f.news.some((n) => n.startsWith(`${crew.slice(5)} fell back`) && /sits the next wave out/.test(n))).toBe(true);
+    // the crew that went unanswered sits this wave out; the one rescued fights
+    expect(f.passed).toEqual([crew]);
+    expect(crewsOf(f).map((t) => t.by)).toEqual(f.crews!.filter((c) => c !== crew));
+  });
+
+  it("makes the last wave a step riskier, and no finale for two with only crews beside the squad", () => {
+    const f = newFront(CITY, { seed: 6, crews: true, waves: 1 });
+    const t = f.threats.find((x) => !x.by)!;
+    expect(riskOf(f, t)).toBe(f.pressure[t.district]! + 1);
+    expect(f.threats.some((x) => x.joint)).toBe(false);
   });
 });
