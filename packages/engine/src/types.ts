@@ -491,10 +491,6 @@ export interface CutawayHost {
 }
 
 /**
- * Depth of field (D-224): what's kept sharp, everything else blurred by how far over the ground the point it shows is from
- * that, up to `blur` art pixels: tilt-shift's miniature look, or a part of the map picked out.
- */
-/**
  * A board's cells painted into the world as drawn (D-233): each pixel of the
  * ground, a wall or a roof standing in a cell (between the cell's lowest and
  * highest, so not a taller building over it) is tinted in the cell's colour;
@@ -515,6 +511,10 @@ export interface CellDecal {
   grid?: readonly [r: number, g: number, b: number, a: number];
 }
 
+/**
+ * Depth of field (D-224): what's kept sharp, everything else blurred by how far over the ground the point it shows is from
+ * that, up to `blur` art pixels: tilt-shift's miniature look, or a part of the map picked out.
+ */
 export interface DepthOfField {
   /**
    * In focus: the row across the view through a place (cells), everything as far from the camera as it is (tilt-shift); or
