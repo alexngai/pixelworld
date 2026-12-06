@@ -1,6 +1,6 @@
 # Integrating `pixelsplat` (Hybrid Lighting & Volumetric Overlays)
 
-`pixelworld` exposes a post-palette WebGL2 [`ScreenPass`](../packages/engine/src/types.ts) hook (`{ type: "overlay", draw(ctx: OverlayPassContext) }`) so external depth-composited WebGL2 renderers—such as [`pixelsplat`](https://github.com/alexngai/gaussian-splats)'s `HybridOverlayRenderer`—can plug directly into `createWorldView` as a standard [`Layer`](../packages/engine/src/types.ts) without duplicating tile baking or re-stitching chunks.
+`pixelworld` exposes a post-palette WebGL2 [`ScreenPass`](../packages/engine/src/types.ts) hook (`{ type: "overlay", draw(ctx: OverlayPassContext) }`) so external depth-composited WebGL2 renderers—such as [`pixelsplat`](https://github.com/alexngai/pixelsplat)'s `HybridOverlayRenderer`—can plug directly into `createWorldView` as a standard [`Layer`](../packages/engine/src/types.ts) without duplicating tile baking or re-stitching chunks.
 
 ## How it works
 
