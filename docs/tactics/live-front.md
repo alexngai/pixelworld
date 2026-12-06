@@ -73,6 +73,10 @@ it still has trust after the last wave.
   (`reward` in `apps/tactics/src/runs.ts`).
 - **Stakes:** what happens if nobody takes it: trust lost (a call), or a
   district pressed one step nearer to overrun.
+- **A block lost** costs trust and leaves its district as pressed as it was;
+  one held with losses eases it to threatened (D-235). Before, any fight not
+  held left it threatened, so losing a block under attack eased its district,
+  and a fight lost did the city more good than none.
 
 ## What the simulation found
 
@@ -88,13 +92,14 @@ policies:
 - **safe:** take the least risk, and never answer a call.
 - **random:** take any option.
 
-Tuned settings, 1,000 operations each, cities held (city policy):
+Tuned settings, 1,000 operations each, cities held (city policy), with a
+block lost keeping its district's pressure (D-235):
 
 | Cities | Crews | Trust | 40% squad | 60% | 80% | Calls an operation |
 |---|---|---|---|---|---|---|
-| Today, alone (any city of 5 or more districts) | 0 | 7 | 50% | 77% | 94% | |
-| New York, San Francisco (9–10 districts) | 2 | 11 | 67% | 81% | 91% | 1.4 |
-| Paris, Tokyo, Hong Kong, Kyoto (5 districts) | 1 | 8 | 68% | 83% | 94% | 0.8 |
+| Today, alone (any city of 5 or more districts) | 0 | 7 | 46% | 72% | 91% | |
+| New York, San Francisco (9–10 districts) | 2 | 11 | 66% | 80% | 89% | 1.3 |
+| Paris, Tokyo, Hong Kong, Kyoto (5 districts) | 1 | 8 | 62% | 78% | 92% | 0.8 |
 
 What it showed:
 
@@ -108,17 +113,17 @@ What it showed:
   never fewer than 3). With 3 districts and crews, the squad had about one
   block to choose from each wave, and every city was held, crews or not
   (today, alone, Kyoto is held 70%, 89% and 98% against 50%, 77% and 94% in
-  the bigger cities). With 5 (about 4 boards each), they play like Paris, and
+  the bigger cities, before D-235). With 5 (about 4 boards each), they play like Paris, and
   no city ran out of boards.
 - **Answering calls is the main lever.** The safe policy, which never answers,
-  holds about 22 points fewer cities than the city policy (59% against 81%
+  holds about 24 points fewer cities than the city policy (56% against 80%
   for a 60% squad in New York).
 - **Sizing prizes by risk alone gives no choice.** The most pressed block is
   also the riskiest, and so pays the most: the greedy policy played like the
   city policy, within 2 points of it in cities held and in prizes. The real
-  trade-off comes from the kind: chasing salvage nearly doubled it (9.0 ★
-  against 4.9 for a 60% squad in New York) for 5 points fewer cities held,
-  and answered fewer calls (0.8 of 1.3 an operation, against 1.3 of 1.4). That's the tension the design wants,
+  trade-off comes from the kind: chasing salvage nearly doubled it (8.9 ★
+  against 5.0 for a 60% squad in New York) for 6 points fewer cities held,
+  and answered fewer calls (0.8 of 1.2 an operation, against 1.2 of 1.3). That's the tension the design wants,
   and nothing more is needed for it yet.
 - **The pay stays about as it is.** About 19 ★ worth an operation for a 60%
   squad. Today's pay by grade comes to about 21 ★ for the same squad (worked
@@ -130,8 +135,8 @@ What it showed:
   that's all.
 - **4 waves, not 6.** At 6 waves, New York was held 11% to 45% of the time
   with the same trust.
-- **Crews flatten skill.** A weak squad holds more cities with crews (67%
-  against 50%), and a strong one slightly fewer (91% against 94%): the crews'
+- **Crews flatten skill.** A weak squad holds more cities with crews (66%
+  against 46%), and a strong one slightly fewer (89% against 91%): the crews'
   rolls weigh on every operation. That suits Standard; Mastery could give
   crews worse odds.
 

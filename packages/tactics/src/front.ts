@@ -7,8 +7,8 @@ import { GRADES, type Grade } from "./replay";
  * district. Each wave opens threats on sites in the districts under most
  * pressure, one more than there are players, and each player takes one and
  * fights it on their own. A block held calms its district; one held with
- * losses or lost (D-208) leaves it threatened and costs the city's trust, a
- * lost one more; every district under
+ * losses (D-208) leaves it threatened, one lost leaves it as pressed as it
+ * was, and both cost the city's trust, a lost one more; every district under
  * pressure that nobody fought this wave is pressed harder, and one overrun
  * costs more trust and spreads to a neighbour. The operation is held when
  * the last wave ends with trust left, and lost when trust runs out.
@@ -380,14 +380,16 @@ function closeWave(f: Front, sites: readonly FrontSite[], players: readonly stri
       f.pressure[t.district] = CALM;
       news.push(crew ? `${crew} held ${name(t.district)}: calm again.` : `${name(t.district)} held${t.result.lost > 0.5 ? `, ${Math.round(t.result.lost)} people lost` : ""}: calm again.`);
     } else {
-      f.pressure[t.district] = THREATENED;
+      // held with losses eases it to threatened; lost leaves it as it was
+      if (g === "losses") f.pressure[t.district] = THREATENED;
+      const still = PRESSURE[f.pressure[t.district]!];
       f.trust -= trustCost(g);
       news.push(
         crew
           ? g === "lost"
             ? `${crew} fell back from ${name(t.district)}, and nobody came: lost (trust −${trustCost(g)}); ${crew} sits the next wave out.`
-            : `${crew} held ${name(t.district)} with losses: still threatened (trust −${trustCost(g)}).`
-          : `${name(t.district)} ${g === "lost" ? "lost" : "held with losses"}, ${t.result.lost > 0.5 || g === "lost" ? `${Math.round(t.result.lost)} people lost` : "nobody lost but a rig went down"}: still threatened (trust −${trustCost(g)}).`,
+            : `${crew} held ${name(t.district)} with losses: still ${still} (trust −${trustCost(g)}).`
+          : `${name(t.district)} ${g === "lost" ? "lost" : "held with losses"}, ${t.result.lost > 0.5 || g === "lost" ? `${Math.round(t.result.lost)} people lost` : "nobody lost but a rig went down"}: still ${still} (trust −${trustCost(g)}).`,
       );
     }
   }
