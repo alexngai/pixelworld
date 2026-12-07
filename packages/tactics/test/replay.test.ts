@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FEW_LOST, INVADERS, MINOR_LOST, SQUAD, aimOf, gradeOf, cloneCombat, fromWire, joinSquad, reinforce, loadoutOf, moveUnit, strikeCell, teamOf, newCombat, planInvaders, replayFight, resolveInvaders, endRound, solveTurn, strike, toWire, type Action, type Arena, type Combat } from "../src/index";
+import { FEW_LOST, FightRun, INVADERS, MINOR_LOST, SQUAD, aimOf, gradeOf, cloneCombat, fromWire, joinSquad, reinforce, loadoutOf, moveUnit, strikeCell, teamOf, newCombat, planInvaders, replayFight, resolveInvaders, endRound, solveTurn, strike, toWire, type Action, type Arena, type Combat } from "../src/index";
 
 /** A small arena: open ground, `#` a low building (1 hp, 100 people). */
 function arena(rows: string[]): Arena {
@@ -73,6 +73,22 @@ describe("a fight replayed (D-186)", () => {
     expect(replayFight(start, [[{ unit: 3, dest: start.pos[3]!, strike: null }], []], 2)).toBeNull();
     expect(replayFight(start, [[{ unit: 0, dest: start.pos[0]!, strike: null }, { unit: 0, dest: start.pos[0]!, strike: null }], []], 2)).toBeNull();
     expect(replayFight(start, [[{ unit: 0, dest: start.pos[0]!, strike: { weapon: 0, dir: 2, range: 9 } }], []], 2)).toBeNull();
+  });
+
+  it("takes a move alone, the rig's strike to come from where it stands, and refuses a second move (D-242)", () => {
+    const [w] = played(start, 1)[0]!.filter((a) => a.strike && a.dest !== start.pos[a.unit]);
+    expect(w).toBeDefined();
+    const run = new FightRun(start, 2);
+    expect(run.act({ unit: w!.unit, dest: w!.dest, strike: null, wait: true })).toBe(true);
+    expect(run.acted.has(w!.unit)).toBe(false);
+    expect(run.act({ unit: w!.unit, dest: start.pos[w!.unit]!, strike: null })).toBe(false);
+    expect(run.act({ ...w!, wait: true })).toBe(false);
+    expect(run.act(w!)).toBe(true);
+    expect(run.act(w!)).toBe(false);
+    // and the solver strikes such a rig from where it stands
+    const moved = cloneCombat(start);
+    moveUnit(moved, w!.unit, w!.dest);
+    for (const a of solveTurn(moved, { mode: "best", moved: [w!.unit], maxNodes: 20_000 }).best!.plan) if (a.unit === w!.unit) expect(a.dest).toBe(w!.dest);
   });
 
   it("joins a second squad's rigs on free cells out of the invaders' way (D-187), and the fight goes on with them", () => {

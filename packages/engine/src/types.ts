@@ -509,6 +509,8 @@ export interface CellDecal {
   heights: Float32Array;
   /** The lines between cells, painted over the ground, walls and roofs as they're drawn: rgb and opacity, 0–1. None by default. */
   grid?: readonly [r: number, g: number, b: number, a: number];
+  /** A cell picked out (the one pointed at): the lines along its row and its column drawn the whole way across in `line`, and the cell tinted with it. None by default. */
+  focus?: { x: number; y: number; line: readonly [r: number, g: number, b: number, a: number] };
 }
 
 /**

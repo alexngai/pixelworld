@@ -55,6 +55,8 @@ export class FightRun {
   roundsHeld = 0;
   /** Rigs that have acted this turn. */
   readonly acted = new Set<number>();
+  /** Rigs that have moved this turn, their strike still to come (D-242): they act again without moving. */
+  readonly moved = new Set<number>();
   /** Each turn's actions taken so far. */
   readonly turns: Action[][] = [[]];
   /** The fight's result, once it's over. */
@@ -72,14 +74,18 @@ export class FightRun {
     this.turnStart = cloneCombat(start);
   }
 
-  /** A rig's action (a move, then a strike or none), if the rules allow it now: false, and nothing changed, when not. */
+  /**
+   * A rig's action (a move, then a strike or none), if the rules allow it now: false, and nothing changed, when not. One that
+   * `wait`s is a move alone (D-242): the rig's next action strikes, or holds, from where it left it.
+   */
   act(a: Action): boolean {
     const c = this.c;
     const u = a.unit;
     if (this.result || !Number.isInteger(u) || u < 0 || u >= c.roster.length || teamOf(c, u) !== SQUAD || c.hp[u]! <= 0 || this.acted.has(u)) return false;
     const from = c.pos[u]!;
-    if (a.dest !== from && !movesOf(c, u).includes(a.dest)) return false;
+    if (a.dest !== from && (this.moved.has(u) || !movesOf(c, u).includes(a.dest))) return false;
     const s = a.strike;
+    if (s && a.wait) return false;
     if (s) {
       // the strike checked from where the move leaves it, on a copy, so a refused one changes nothing
       const d = cloneCombat(c);
@@ -88,7 +94,7 @@ export class FightRun {
     }
     if (a.dest !== from) moveUnit(c, u, a.dest);
     if (s) strike(c, u, s);
-    this.acted.add(u);
+    (a.wait ? this.moved : this.acted).add(u);
     this.turns[this.turns.length - 1]!.push(a);
     return true;
   }
@@ -111,6 +117,7 @@ export class FightRun {
     planInvaders(c);
     this.turnStart = cloneCombat(c);
     this.acted.clear();
+    this.moved.clear();
     this.turns.push([]);
     return null;
   }

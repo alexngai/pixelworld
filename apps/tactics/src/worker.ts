@@ -8,8 +8,8 @@ import { generatePuzzle, solveFight, solveTurn, type Action, type Arena, type Co
 
 export type Request =
   | { id: number; t: "generate"; arena: Arena; opts: PuzzleOptions }
-  | { id: number; t: "outlook"; combat: Combat; rounds: number; acted: number[] }
-  | { id: number; t: "hint"; combat: Combat; rounds: number; acted: number[] };
+  | { id: number; t: "outlook"; combat: Combat; rounds: number; acted: number[]; moved: number[] }
+  | { id: number; t: "hint"; combat: Combat; rounds: number; acted: number[]; moved: number[] };
 
 /** Can the fight still be held: to its end, only this round, or not even this round (or the search ran out)? */
 export type Outlook = "fight" | "round" | "lost" | "unknown";
@@ -30,8 +30,8 @@ self.onmessage = async (e: MessageEvent<Request>) => {
     const puzzle = await generatePuzzle(q.arena, { ...q.opts, onProgress: (tried, best) => post({ id: q.id, t: "progress", tried, best }) });
     return post({ id: q.id, t: "done", result: puzzle });
   }
-  const f = solveFight(q.combat, { rounds: q.rounds, acted: q.acted, maxNodes: q.t === "hint" ? 300_000 : 150_000 });
-  const turn = f.winnable ? null : solveTurn(q.combat, { acted: q.acted, keep: 1, maxNodes: 100_000 });
+  const f = solveFight(q.combat, { rounds: q.rounds, acted: q.acted, moved: q.moved, maxNodes: q.t === "hint" ? 300_000 : 150_000 });
+  const turn = f.winnable ? null : solveTurn(q.combat, { acted: q.acted, moved: q.moved, keep: 1, maxNodes: 100_000 });
   if (q.t === "outlook") {
     const outlook: Outlook = f.winnable ? (q.rounds > 1 ? "fight" : "round") : !f.complete ? "unknown" : turn!.perfect.length ? "round" : "lost";
     return post({ id: q.id, t: "done", result: outlook });
@@ -41,7 +41,7 @@ self.onmessage = async (e: MessageEvent<Request>) => {
     : turn!.perfect[0]
       ? { plan: turn!.perfect[0].plan, holds: "round" }
       : (() => {
-          const best = solveTurn(q.combat, { acted: q.acted, mode: "best", maxNodes: 100_000 }).best;
+          const best = solveTurn(q.combat, { acted: q.acted, moved: q.moved, mode: "best", maxNodes: 100_000 }).best;
           return best ? { plan: best.plan, holds: "best" as const } : null;
         })();
   post({ id: q.id, t: "done", result: hint });

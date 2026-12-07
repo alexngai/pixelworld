@@ -295,6 +295,24 @@ kbd {
 .fight .detail .hp {
   color: var(--rig);
 }
+/* an invader looked at (D-240): as the rig chosen, in the invaders' red, what its strike does beside its picture */
+.fight .detail.invader b,
+.fight .detail.invader .hp,
+.fight .detail.invader .act {
+  color: var(--enemy);
+}
+.fight .detail.invader .act {
+  cursor: default;
+}
+.fight .detail .does {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  max-width: 240px;
+  font-size: 11px;
+  line-height: 1.35;
+  white-space: normal;
+}
 .fight .acts {
   display: flex;
   gap: 4px;
@@ -506,6 +524,15 @@ kbd {
 .hpbar i.off {
   background: #3d394d;
 }
+/* what a strike looked at would take (D-240): blinking between lit and spent */
+.hpbar i.lose {
+  animation: hp-lose 0.7s steps(1, end) infinite;
+}
+@keyframes hp-lose {
+  50% {
+    background: #3d394d;
+  }
+}
 /* a mark in the text's colour (a building, a knock, a loss), its meaning on hover */
 .ico {
   width: 7px;
@@ -636,6 +663,12 @@ kbd {
 }
 .label.rig.done {
   opacity: 0.6;
+}
+/* a rig still to act, not looked at (D-239): only its mark */
+.label.bare {
+  padding: 0;
+  background: none;
+  box-shadow: none;
 }
 /* a rig still to act this turn (D-231): a small pixel arrow bobbing over its hit points */
 .label.rig.ready::before {
