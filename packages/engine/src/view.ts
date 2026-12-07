@@ -297,7 +297,7 @@ class View implements WorldView {
   private revealBoxes: ScreenBox[] = [];
   /** Tile images on the GPU from before an edit that touches them (D-124): drawn until their new bake is ready. */
   private readonly stale = new Set<TileKey>();
-  /** The live view (D-236): its tiles' scenes, made when first asked for; how it's drawn (`live`), and a turn under way. */
+  /** The live view (D-243): its tiles' scenes, made when first asked for; how it's drawn (`live`), and a turn under way. */
   private liveTiles: LiveTiles | null = null;
   /** The live renderer's chunk, asked for on first use (`liveTilesNow`). */
   private liveLoad: Promise<void> | null = null;
@@ -564,7 +564,7 @@ class View implements WorldView {
     this.invalidate();
   }
 
-  // ---------------------------------------------------------------- live (D-236)
+  // ---------------------------------------------------------------- live (D-243)
 
   get live(): LiveCamera | null {
     return this.liveCam ? { ...this.liveCam } : null;
@@ -993,7 +993,7 @@ class View implements WorldView {
     };
   }
 
-  /** A live frame (D-236): its info for layers and entities (sprites of the nearest quarter turn), projection, view and tiles. */
+  /** A live frame (D-243): its info for layers and entities (sprites of the nearest quarter turn), projection, view and tiles. */
   private liveFrame(c: LiveCamera) {
     const p = this.liveProjection(c);
     const { view, snap, refs } = this.liveRefs(p);
@@ -1029,7 +1029,7 @@ class View implements WorldView {
     const cam = this.cam;
     const r = cam.rotation;
     const snap = cam.snapped();
-    // the baked view of the camera's rotation: what's baked for it; and what this frame shows, live (D-236) or that
+    // the baked view of the camera's rotation: what's baked for it; and what this frame shows, live (D-243) or that
     const info = this.frameInfo(snap);
     // let go of: drawn on until the baked view is whole, as a turn lands
     if (this.liveHold && this.bakedComplete) {

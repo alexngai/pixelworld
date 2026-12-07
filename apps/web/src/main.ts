@@ -75,7 +75,7 @@ interface PixelworldDebug {
   worldSize: () => { cellsX: number; cellsY: number; tileSize: number };
   /** Set camera quarter-turn rotation (0–3). */
   setRotation: (rot: number) => void;
-  /** A smooth quarter turn, drawn live on the way (`view.turn`, D-236): resolves once the new rotation's tiles show. */
+  /** A smooth quarter turn, drawn live on the way (`view.turn`, D-243): resolves once the new rotation's tiles show. */
   turn: (delta: 1 | -1, duration?: number) => Promise<void>;
   /** Draw the view live at a yaw (degrees from rotation 0) and pitch, or null for the baked tiles (`view.live`). */
   setLive: (live: { yaw: number; pitch?: number } | null) => void;
@@ -182,7 +182,7 @@ async function main() {
   }
   // fx/fy: the camera looks there instead of following the rover
   const follow = !(params.has("fx") || params.has("fy"));
-  // marker=0: clean screenshots; turn=0: Q and E turn at once, not live (D-236)
+  // marker=0: clean screenshots; turn=0: Q and E turn at once, not live (D-243)
   const rover = roverController({ start, follow, visible: params.get("marker") !== "0", turn: num("turn", 350) });
 
   // Ambient traffic (D-060): on where the package has routes, unless traffic=0;
@@ -373,7 +373,7 @@ async function main() {
     view.depthOfField = { ...view.depthOfField, focus };
   });
 
-  // ---- C: the free camera (D-236), the world drawn live at any yaw, and in the 2:1 view any pitch ----
+  // ---- C: the free camera (D-243), the world drawn live at any yaw, and in the 2:1 view any pitch ----
   // held Q/E spin it and R/Z tilt it; C again eases it back to the nearest quarter turn, whose baked tiles then show
   const tilts = (["x", "y", "d"] as const).every((k) => view.camera.projection[k].every((v, i) => v === ISO_PROJECTION[k][i]));
   const free = { on: false, settling: false, yaw: 0, pitch: 30, held: new Set<string>() };

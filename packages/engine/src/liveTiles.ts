@@ -1,4 +1,4 @@
-/** The live view's renderer (D-236, `live.ts`): loaded by the view on first use, so the baker stays in the bake worker until then. */
+/** The live view's renderer (D-243, `live.ts`): loaded by the view on first use, so the baker stays in the bake worker until then. */
 import { EDGE_NEIGHBOR, STEP_WORLD, SUN_DIR, unprojectView, type Projection } from "@pixelworlds/grid";
 import { Baker, lightBasis, type BakeScene, type LivePart, type LiveShadow, type LiveTarget, type StyleParams } from "@pixelworlds/bake";
 import type { LiveTileRef } from "./live";

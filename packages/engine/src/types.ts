@@ -540,7 +540,7 @@ export interface ViewTools {
   timeFrames(n: number): number;
 }
 
-/** How the view is drawn live (`WorldView.live`, D-236). */
+/** How the view is drawn live (`WorldView.live`, D-243). */
 export interface LiveCamera {
   /** Degrees about the vertical from the view's rotation 0 (rotation r is 90 r), the way `rotation` counts. */
   yaw: number;
@@ -661,7 +661,7 @@ export interface WorldView extends ControllerView {
    */
   setProjection(projection: ProjectionPreset | Projection): void;
   /**
-   * The world drawn live (D-236), not from baked tiles: every frame, the tiles in view meshed (by the bake workers, once)
+   * The world drawn live (D-243), not from baked tiles: every frame, the tiles in view meshed (by the bake workers, once)
    * and drawn on the GPU as their bakes would draw them, at any yaw. Entities and layers' sprites are drawn as baked for
    * the nearest quarter turn (`FrameInfo.rotation`), placed where the live view puts them (`FrameInfo.project`). The app
    * decides when: set it to turn the view freely, null (the default) for the baked tiles of `camera.rotation`. Set, the

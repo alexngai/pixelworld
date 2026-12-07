@@ -1,5 +1,5 @@
 /**
- * The live view (`WorldView.live`, D-236): the world drawn every frame at any yaw with the bake's own passes (shadow
+ * The live view (`WorldView.live`, D-243): the world drawn every frame at any yaw with the bake's own passes (shadow
  * map, G-buffer, composite) on the view's GPU, nothing baked or read back. Each tile's scene is meshed by a bake worker
  * as its bake meshes it, kept to the cells it owns and its rectangles packed a record each (`BakeHost.meshLive`); a frame
  * draws the tiles in view, each only its own cells, into one image the compositor draws as it draws a baked tile

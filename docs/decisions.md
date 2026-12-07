@@ -238,7 +238,7 @@ Status values:
 | D-231 | The fight's marks tidied: arrivals within their cell, arrows under the units, struck cells striped corner to corner, a mark over each rig still to act | Accepted |
 | D-232 | The fight's squad as portraits, the chosen rig's panel in the bottom left, each action a picture of what it does | Accepted |
 | D-233 | The fight's grid and marks painted into the city by the view, a cross at each cell's middle | Accepted |
-| D-236 | Quarter turns drawn live between the baked angles; `view.live` for any yaw or pitch | Accepted |
+| D-243 | Quarter turns drawn live between the baked angles; `view.live` for any yaw or pitch | Accepted |
 
 ---
 
@@ -3418,7 +3418,7 @@ The point is more room for visual interest; both halves are wanted.
 - **What** (`closeWave`, `packages/tactics/src/front.ts`): a block lost, a squad's or a crew's call nobody answered, leaves its district's pressure as it was, and still costs 2 trust; held with losses eases it to threatened and costs 1; held calms it. The news says where it stands: "Pontochō lost, 280 people lost: still under attack (trust −2)." Co-op rooms play by the same rule.
 - **Checked:** rules tests (a district under attack stays under attack when its block is lost, is threatened when held with losses). `tools/front-sim.mjs`, 1,000 operations a row, a squad answering calls first: held New York 66, 80, 89 % (69, 82, 91 before), Paris and Kyoto 62, 78, 92 % (68, 82, 94), alone 46, 72, 91 % (51, 77, 93); docs/tactics/live-front.md updated. Typecheck, the tactics tests.
 
-### D-236: Quarter turns drawn live between the baked angles; `view.live` for any yaw or pitch (accepted)
+### D-243: Quarter turns drawn live between the baked angles; `view.live` for any yaw or pitch (accepted)
 - **Why:** a quarter turn jumped from one baked rotation to the next. The live-render prototype (per-face packing, ~1–4 ms a frame on an M4 Pro) showed the bake's own scenes could be drawn every frame at any angle, and the owner chose to bring it into the API as an explicit mode the app switches, animated turns first, sprites at their nearest baked heading.
 - **What:**
   - **API** (`packages/engine`): `view.live = { yaw, pitch? } | null` draws the world live; `view.turn(±1, { duration? })` animates a quarter turn through it and settles on the baked tiles of the new rotation; the camera controller's and rover's `turn` option (ms; 0, the default, turns at once) makes Q/E use it; the web app's rover turns over 350 ms (`?turn=`).

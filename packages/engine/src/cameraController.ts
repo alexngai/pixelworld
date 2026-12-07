@@ -15,7 +15,7 @@ export interface CameraControllerOptions {
   listen?: { keys?: EventTarget | null; pointer?: EventTarget | null };
   /** Called whenever user pan/drag moves the camera. */
   onPan?: () => void;
-  /** Q and E turn the view smoothly over this many ms, drawn live on the way (`WorldView.turn`, D-236); absent or 0: at once. */
+  /** Q and E turn the view smoothly over this many ms, drawn live on the way (`WorldView.turn`, D-243); absent or 0: at once. */
   turn?: number;
 }
 
