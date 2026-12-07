@@ -664,8 +664,10 @@ export interface WorldView extends ControllerView {
    * The world drawn live (D-236), not from baked tiles: every frame, the tiles in view meshed (by the bake workers, once)
    * and drawn on the GPU as their bakes would draw them, at any yaw. Entities and layers' sprites are drawn as baked for
    * the nearest quarter turn (`FrameInfo.rotation`), placed where the live view puts them (`FrameInfo.project`). The app
-   * decides when: set it to turn the view freely, null (the default) for the baked tiles of `camera.rotation`. `turn`
-   * sets it while it turns.
+   * decides when: set it to turn the view freely, null (the default) for the baked tiles of `camera.rotation`. Set, the
+   * baked view stays until the tiles in view are meshed; null again, the live frame stays until the baked tiles are
+   * there, so a live camera brought back to `yaw` 90 × `camera.rotation` (no `pitch`) lands without a jump. `turn` sets
+   * it while it turns.
    */
   live: LiveCamera | null;
   /**

@@ -373,10 +373,50 @@ async function main() {
     view.depthOfField = { ...view.depthOfField, focus };
   });
 
+  // ---- C: the free camera (D-236), the world drawn live at any yaw, and in the 2:1 view any pitch ----
+  // held Q/E spin it and R/Z tilt it; C again eases it back to the nearest quarter turn, whose baked tiles then show
+  const tilts = (["x", "y", "d"] as const).every((k) => view.camera.projection[k].every((v, i) => v === ISO_PROJECTION[k][i]));
+  const free = { on: false, settling: false, yaw: 0, pitch: 30, held: new Set<string>() };
+  const FREE_KEYS = new Set(["q", "e", "r", "z"]);
+  const toggleFree = () => {
+    if (free.on) free.settling = !free.settling;
+    else {
+      Object.assign(free, { on: true, settling: false, yaw: 90 * view.camera.rotation, pitch: 30 });
+      view.live = { yaw: free.yaw }; // the baked view until the tiles in view are meshed, then the same, live
+    }
+  };
+  const approach = (v: number, to: number, step: number) => (Math.abs(to - v) <= step ? to : v + Math.sign(to - v) * step);
+  view.onFrame(({ realDt }) => {
+    if (!free.on) return;
+    const { yaw, pitch } = free;
+    if (free.settling) {
+      free.yaw = approach(free.yaw, 90 * Math.round(free.yaw / 90), 180 * realDt);
+      free.pitch = approach(free.pitch, 30, 60 * realDt);
+    } else {
+      const held = (a: string, b: string) => (free.held.has(b) ? 1 : 0) - (free.held.has(a) ? 1 : 0);
+      free.yaw += 90 * held("q", "e") * realDt;
+      if (tilts) free.pitch = Math.min(60, Math.max(15, free.pitch + 30 * held("z", "r") * realDt));
+    }
+    if (free.yaw === yaw && free.pitch === pitch) {
+      // landed on a quarter turn: its baked tiles take over once they're there
+      if (free.settling) {
+        free.on = false;
+        view.live = null;
+      }
+      return;
+    }
+    // the camera's quarter turn follows the yaw: WASD pans the way the view faces, and its baked tiles are there to land on
+    const r = (((Math.round(free.yaw / 90) % 4) + 4) % 4) as 0 | 1 | 2 | 3;
+    if (r !== view.camera.rotation) view.camera.rotation = r;
+    view.live = free.pitch === 30 ? { yaw: free.yaw } : { yaw: free.yaw, pitch: free.pitch };
+  });
+
   // ---- input: the viewer's keys here, the rest to the rover controller ----
   window.addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase();
-    if (k === "t" && view.hasNight) view.palette = view.palette === "night" ? "day" : "night";
+    if (free.on && FREE_KEYS.has(k)) return void free.held.add(k); // the free camera's, not the rover's turns
+    if (k === "c") toggleFree();
+    else if (k === "t" && view.hasNight) view.palette = view.palette === "night" ? "day" : "night";
     else if (k === "h") {
       [hud, help, ...(hasLayers ? [layersEl] : [])].forEach((el) => el.classList.toggle("hidden"));
       mapEl.classList.toggle("hidden", hud.classList.contains("hidden")); // the map with the rest, even if M hid it
@@ -397,8 +437,14 @@ async function main() {
     }
     rover.keyDown(e);
   });
-  window.addEventListener("keyup", (e) => rover.keyUp(e));
-  window.addEventListener("blur", () => rover.blur());
+  window.addEventListener("keyup", (e) => {
+    free.held.delete(e.key.toLowerCase());
+    rover.keyUp(e);
+  });
+  window.addEventListener("blur", () => {
+    free.held.clear();
+    rover.blur();
+  });
   canvas.addEventListener("pointerdown", (e) => {
     if (!e.shiftKey) rover.pointerDown(e); // shift+drag picks depth of field's area
   });
@@ -470,7 +516,7 @@ async function main() {
       ...(levels.length > 1
         ? [`level ${levels.map((l) => (l.name === manifest.level ? `[${l.label ?? l.name}]` : (l.label ?? l.name))).join(" · ")} (L switches)${arrival}`]
         : []),
-      `view  rot ${view.camera.rotation} · zoom ${view.camera.zoom}× · ${view.camera.internalWidth}×${view.camera.internalHeight} internal`,
+      `view  rot ${view.camera.rotation}${free.on ? ` · free camera ${Math.round(free.yaw)}°, ${Math.round(free.pitch)}° down (C settles)` : ""} · zoom ${view.camera.zoom}× · ${view.camera.internalWidth}×${view.camera.internalHeight} internal`,
       `rover cell ${Math.floor(r.x)},${Math.floor(r.y)}${where} · ${r.h.toFixed(1)} steps (${meters} m)${rover.noclip ? " · no-clip" : ""}${rover.follow ? " · follow" : ""}`,
       `world ${s.chunksLoaded}/${s.chunksTotal} chunks · ${s.gpuTiles} tiles on GPU (${s.gpuMB.toFixed(0)} MB)`,
       `bake  ${s.tilesBaked} baked + ${s.tilesFromCache} cached · mesh ${s.avgMeshMs.toFixed(0)} ms + bake ${s.avgBakeMs.toFixed(0)} ms avg · max ${s.maxTileMs.toFixed(0)} ms${s.modelsFailed ? ` · ${s.modelsFailed} models failed (markers; see the console)` : ""}`,
@@ -494,7 +540,6 @@ async function main() {
     updateHud();
   });
 
-  // live=1: the live view prototype (src/liveView.ts)
   const inspect = inspector(view);
   inspectOnAltClick(canvas, inspect);
   window.__pixelworld = {

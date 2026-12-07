@@ -305,6 +305,10 @@ class View implements WorldView {
   private turning: { from: number; to: number; t0: number | null; asked: number | null; duration: number; done: (() => void)[] } | null = null;
   /** Every visible tile of the camera's rotation drawn, last frame: a turn may end. */
   private bakedComplete = false;
+  /** Whether the live frame shows: from when its visible tiles are first all meshed (the baked view until then). */
+  private liveReady = false;
+  /** The live camera let go of (`live = null`): drawn on until the baked tiles of the camera's rotation are there. */
+  private liveHold: LiveCamera | null = null;
   /** Where the live scenes were last asked for ahead of a turn (`warmLive`). */
   private warmAt = "";
 
@@ -568,8 +572,10 @@ class View implements WorldView {
 
   set live(c: LiveCamera | null) {
     if (this.stopped) return;
+    const was = this.liveReady ? this.liveCam : null;
     this.endTurn(); // the app takes over
     this.liveCam = c ? { ...c } : null;
+    this.liveHold = c ? null : was;
     this.dirty = true;
   }
 
@@ -1025,8 +1031,17 @@ class View implements WorldView {
     const snap = cam.snapped();
     // the baked view of the camera's rotation: what's baked for it; and what this frame shows, live (D-236) or that
     const info = this.frameInfo(snap);
-    // until the live renderer has loaded, the baked view
-    const live = this.liveCam && this.liveTilesNow() ? this.liveFrame(this.liveCam) : null;
+    // let go of: drawn on until the baked view is whole, as a turn lands
+    if (this.liveHold && this.bakedComplete) {
+      this.liveHold = null;
+      this.dirty = true;
+    }
+    const liveCam = this.liveCam ?? this.liveHold;
+    const lf = liveCam && this.liveTilesNow() ? this.liveFrame(liveCam) : null;
+    // the baked view until the live renderer has loaded and the tiles in view are meshed; then live, tiles panned into
+    // filling in as they're meshed
+    this.liveReady = !!lf && (this.liveReady || lf.missing === 0);
+    const live = this.liveReady ? lf : null;
     const shown = live?.info ?? info;
     // screen passes (fog, depth of field, the decal) follow the frame as it's drawn: live, rotation 0 in its projection
     const passTurn = live ? { rotation: 0 as Rotation, projection: live.projection } : { rotation: r, projection: cam.projection };
