@@ -616,9 +616,15 @@ export class BoardGlass {
     // world's own pixel size (a render pixel is `zoom` device pixels, as the city and the units are drawn), flat over the screen, and
     // laid on unsmoothed. The arrows lie under the units (D-231), so a unit stands over the arrow it strikes along
     const P = Math.max(1, Math.round(camera.zoom));
+    // laid on the city's own pixels, not the screen's: the view's top-left falls between art pixels as it pans, by (fx, fy) of
+    // one (the world's (0, 0, 0) projects to it, negated), so the layers are a pixel larger and drawn that much up and left; a
+    // mark then keeps its shape and moves with the city rather than redrawn on a grid of its own each frame (it jittered)
+    const o = camera.project(0, 0, 0);
+    const [fx, fy] = [-o.x, -o.y].map((v) => ((((v * dpr) / P) % 1) + 1) % 1) as [number, number];
+    const [pw, ph] = [Math.ceil((W * dpr) / P) + 1, Math.ceil((H * dpr) / P) + 1];
     let px = this.pxUnder;
-    px.begin(Math.ceil((W * dpr) / P), Math.ceil((H * dpr) / P));
-    const lo = ([x, y]: [number, number]): [number, number] => [(x * dpr) / P, (y * dpr) / P];
+    px.begin(pw, ph);
+    const lo = ([x, y]: [number, number]): [number, number] => [(x * dpr) / P + fx, (y * dpr) / P + fy];
     const beat = Math.floor(now / 70);
     // a cross lying flat at a board point (D-233): its arms along the board's sides as the city's own edges are drawn, each stepped out
     // from the middle pixel and mirrored back, so the two halves match
@@ -731,12 +737,12 @@ export class BoardGlass {
     g.save();
     g.setTransform(u.width / (W * dpr), 0, 0, u.height / (H * dpr), 0, 0);
     g.imageSmoothingEnabled = false;
-    g.drawImage(px.end(), 0, 0, px.w * P, px.h * P);
+    g.drawImage(px.end(), -fx * P, -fy * P, px.w * P, px.h * P);
     g.restore();
     // from here, over the units
     g = over;
     px = this.px;
-    px.begin(Math.ceil((W * dpr) / P), Math.ceil((H * dpr) / P));
+    px.begin(pw, ph);
     // units the strike looked at would move (D-191): a ghost of each sliding along its arrow, easing in, again and again
     for (const sl of s.slides ?? []) {
       const at = toward(sl.from, sl.to, 0, 1, standAt(c, sl.from) + 0.4, standAt(c, sl.to) + 0.4);
@@ -795,7 +801,7 @@ export class BoardGlass {
     g.save();
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.imageSmoothingEnabled = false;
-    g.drawImage(px.end(), 0, 0, px.w * P, px.h * P);
+    g.drawImage(px.end(), -fx * P, -fy * P, px.w * P, px.h * P);
     g.restore();
     // what could be struck from where the rig would go
     g.save();
