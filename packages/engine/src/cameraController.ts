@@ -15,6 +15,8 @@ export interface CameraControllerOptions {
   listen?: { keys?: EventTarget | null; pointer?: EventTarget | null };
   /** Called whenever user pan/drag moves the camera. */
   onPan?: () => void;
+  /** Q and E turn the view smoothly over this many ms, drawn live on the way (`WorldView.turn`, D-236); absent or 0: at once. */
+  turn?: number;
 }
 
 export class CameraController implements Controller {
@@ -25,12 +27,14 @@ export class CameraController implements Controller {
   protected unlisten: (() => void) | null = null;
   protected readonly panSpeed: number;
   protected readonly onPan?: () => void;
+  protected readonly turnMs: number;
   private readonly listenTargets?: CameraControllerOptions["listen"];
 
   constructor(opts: CameraControllerOptions = {}) {
     this.panSpeed = opts.panSpeed ?? DEFAULT_PAN_SPEED;
     this.listenTargets = opts.listen;
     this.onPan = opts.onPan;
+    this.turnMs = opts.turn ?? 0;
   }
 
   attach(view: ControllerView): void | Promise<void> {
@@ -67,12 +71,10 @@ export class CameraController implements Controller {
     if (!view) return false;
     const k = e.key.toLowerCase();
     this.keys.add(k);
-    if (k === "q") {
-      view.camera.rotate(-1);
-      return true;
-    }
-    if (k === "e") {
-      view.camera.rotate(1);
+    if (k === "q" || k === "e") {
+      const d = k === "q" ? -1 : 1;
+      if (this.turnMs > 0 && view.turn) void view.turn(d, { duration: this.turnMs });
+      else view.camera.rotate(d);
       return true;
     }
     if (k >= "1" && k <= "6" && k.length === 1) {

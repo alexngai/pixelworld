@@ -1,6 +1,6 @@
 import { MeshBuilder, TEXEL_ROW, VoxelModel, meshVoxels, type MeshData } from "@pixelworlds/generators";
 import { describe, expect, it } from "vitest";
-import { FACE_BYTES, packFaces, type FaceSet } from "../src/faces";
+import { FACE_BYTES, ownedInstances, ownedPart, packFaces, type FaceSet } from "../src/faces";
 
 /** The six vertices (a, b, c, a, c, e) each record stands for, as the quad shader reads them (faces.ts), a string each. */
 function expand(fs: FaceSet, withRef: boolean): string[] {
@@ -67,4 +67,48 @@ describe("packFaces", () => {
       // a rectangle: 44 bytes rather than six vertices' 480 (texels) or 336
       expect(faces!.data.byteLength).toBe(faces!.count * FACE_BYTES);
     });
+});
+
+describe("ownedPart / ownedInstances", () => {
+  const owned = { x0: 0, y0: 0, x1: 2, y1: 2 };
+  // three triangles: owned by their last vertex's cell (the G-buffer's flat vCell), as a bake owns them
+  function tris(cells: [number, number][][], lines = false): MeshData {
+    const mb = new MeshBuilder();
+    for (const t of cells) for (const [x, y] of t) mb.vertex([x, y, 0], [0, 0, 1], 105, 4, 1, x, y);
+    const m = mb.build();
+    return lines ? { ...m, primitive: "lines" } : m;
+  }
+
+  it("keeps the triangles whose last vertex's cell is owned", () => {
+    const m = tris([
+      [[5, 5], [5, 5], [1, 1]], // owned: its last vertex
+      [[1, 1], [1, 1], [5, 5]], // not
+      [[0, 0], [1, 0], [1, 1]],
+    ]);
+    const own = ownedPart(m, owned)!;
+    expect(own.vertexCount).toBe(6);
+    expect([...own.cell]).toEqual([5, 5, 5, 5, 1, 1, 0, 0, 1, 0, 1, 1]);
+    expect(ownedPart(tris([[[0, 0], [0, 0], [0, 0]]]), owned)).not.toBeNull();
+    expect(ownedPart(tris([[[0, 0], [0, 0], [3, 0]]]), owned)).toBeNull();
+  });
+
+  it("gives the mesh itself when all of it is owned, and keeps a lines mesh's segments whole", () => {
+    const m = tris([[[0, 0], [1, 1], [1, 0]]]);
+    expect(ownedPart(m, owned)).toBe(m);
+    const lines = tris([[[0, 0], [9, 9]], [[9, 9], [1, 1]]], true);
+    const own = ownedPart(lines, owned)!;
+    expect(own.primitive).toBe("lines");
+    expect([...own.cell]).toEqual([9, 9, 1, 1]);
+  });
+
+  it("keeps an instanced batch's owned instances and shares its mesh", () => {
+    const mesh = tris([[[0, 0], [0, 0], [0, 0]]]);
+    const batch = { mesh, offsets: new Float32Array([1, 1, 0, 7, 7, 0, 2, 3, 0]), cells: new Float32Array([1, 1, 7, 7, 1, 0]) };
+    const own = ownedInstances(batch, owned)!;
+    expect(own.mesh).toBe(mesh);
+    expect([...own.offsets]).toEqual([1, 1, 0, 2, 3, 0]);
+    expect([...own.cells]).toEqual([1, 1, 1, 0]);
+    expect(ownedInstances({ ...batch, cells: new Float32Array([1, 1, 0, 1, 1, 1]) }, owned)).toEqual({ ...batch, cells: new Float32Array([1, 1, 0, 1, 1, 1]) });
+    expect(ownedInstances({ ...batch, cells: new Float32Array([5, 5, 6, 6, 7, 7]) }, owned)).toBeNull();
+  });
 });

@@ -1,6 +1,7 @@
 import { EDGE_NEIGHBOR, NO_WATER, PIECES, STEP_WORLD, SUN_DIR, rotateXY, rotationMat2, type Rotation } from "@pixelworlds/grid";
 import { TEXEL_ROW, type InstancedBatch, type MeshData, type TerrainField } from "@pixelworlds/generators";
 import { SHADES, type MaterialTables } from "@pixelworlds/style";
+import type { CellRect } from "@pixelworlds/generators";
 import { ISO_PROJECTION, asScene, lightBasis, lightBounds, pixelRect, screenBounds, type BakeScene, type LightBasis, type LightBounds, type Ownership, type Projection } from "./bounds";
 import { Uniforms, compileProgram, createTexture, depthTexture, framebuffer, rgba8Texture, type GL } from "./gl";
 import { FACE_BYTES, QUAD_GBUFFER_VS, QUAD_SHADOW_VS, type FaceSet } from "./faces";
@@ -408,11 +409,25 @@ export class Baker {
     gl.activeTexture(gl.TEXTURE0);
   }
 
-  /** water: also draw the water planes (D-094; the G-buffer pass, not the shadow map's). */
-  private drawFields(u: Uniforms, fields: TerrainField[], rotation: Rotation, water = false, front: readonly number[] = frontEdges(rotation)): void {
+  /**
+   * water: also draw the water planes (D-094; the G-buffer pass, not the shadow map's). owned: only the micro-cells of
+   * those cells (a live tile's own, `liveFrame`), else all of them.
+   */
+  private drawFields(u: Uniforms, fields: TerrainField[], rotation: Rotation, water = false, front: readonly number[] = frontEdges(rotation), owned?: CellRect): void {
     const gl = this.gl;
     for (const f of fields) {
       const up = this.uploadField(f);
+      let tops = up.instances;
+      let rect = [0, 0, 0, 0];
+      if (owned) {
+        const k = f.k;
+        const clampX = (x: number) => Math.min(f.width * k, Math.max(0, (x - f.origin[0]) * k));
+        const clampY = (y: number) => Math.min(f.height * k, Math.max(0, (y - f.origin[1]) * k));
+        rect = [clampX(owned.x0), clampY(owned.y0), clampX(owned.x1) - clampX(owned.x0), clampY(owned.y1) - clampY(owned.y0)];
+        tops = rect[2]! * rect[3]!;
+        if (!tops) continue;
+      }
+      gl.uniform4i(u.loc("uDrawRect"), rect[0]!, rect[1]!, rect[2]!, rect[3]!);
       this.setFieldUniforms(u, f, up.corners, up.cells, up.vmap, up.ways, up.rails, up.segs, rotation, up.ao);
       gl.activeTexture(gl.TEXTURE0 + SHAPE_UNIT);
       gl.bindTexture(gl.TEXTURE_2D, up.shape);
@@ -424,7 +439,7 @@ export class Baker {
       gl.uniform1i(u.loc("uWallEdge"), -1);
       gl.activeTexture(gl.TEXTURE4);
       gl.bindTexture(gl.TEXTURE_2D, up.walls[0]!.list); // unused, but an integer texture
-      gl.drawArrays(gl.TRIANGLES, 0, 6 * up.instances);
+      gl.drawArrays(gl.TRIANGLES, 0, 6 * tops);
       // walls: only micro-cells that have one on an edge facing the viewer
       for (const e of front) {
         const w = up.walls[e]!;
@@ -436,7 +451,7 @@ export class Baker {
       if (water && f.shores && up.water) {
         gl.uniform1i(u.loc("uWallEdge"), WATER_PLANE);
         gl.bindTexture(gl.TEXTURE_2D, up.walls[0]!.list);
-        gl.drawArrays(gl.TRIANGLES, 0, 6 * up.instances);
+        gl.drawArrays(gl.TRIANGLES, 0, 6 * tops);
       }
       gl.activeTexture(gl.TEXTURE0);
     }
@@ -663,6 +678,7 @@ export class Baker {
       gl.uniform2fv(u.loc("uLightDepth"), lb.depth);
       const o = owned === "all" ? [-1e9, -1e9, 1e9, 1e9] : [owned.x0, owned.y0, owned.x1, owned.y1];
       gl.uniform4fv(u.loc("uOwned"), o);
+      gl.uniform1i(u.loc("uOwnedOnly"), 0);
       gl.uniform1f(u.loc("uAoStrength"), style.aoStrength);
       gl.uniform4fv(u.loc("uSurfaces"), t.surfaces);
       gl.uniform4fv(u.loc("uStrataMin"), t.strataMin);
@@ -712,10 +728,13 @@ export class Baker {
     gl.uniform1i(u.loc("uShades"), SHADES);
   }
 
-  // ── Live view (prototype): the bake's own passes at any linear projection, every frame, nothing read back ──
+  // ── Live view (WorldView.live): the bake's own passes at any linear projection, every frame, nothing read back ──
 
-  /** The shadow map of a sun fixed in the world (rotation 0), drawn into `keep`'s texture when it's the same size. */
-  liveShadow(scene: BakeScene, basis: LightBasis, lb: LightBounds, texel: number, keep: LiveShadow | null = null): LiveShadow {
+  /**
+   * The shadow map of tiles' scenes, each its own cells, the sun given in the world (rotation 0), drawn into `keep`'s
+   * texture when it's the same size. `front`: the terrain walls drawn, as the frame's (`LiveFrame.front`), as a bake's are.
+   */
+  liveShadow(parts: readonly LivePart[], basis: LightBasis, lb: LightBounds, texel: number, front: readonly number[], keep: LiveShadow | null = null): LiveShadow {
     const gl = this.gl;
     const sw = Math.min(MAX_SHADOW, Math.max(1, Math.ceil((lb.rect[2] - lb.rect[0]) / texel)));
     const sh = Math.min(MAX_SHADOW, Math.max(1, Math.ceil((lb.rect[3] - lb.rect[1]) / texel)));
@@ -727,10 +746,9 @@ export class Baker {
     }
     out.basis = basis;
     out.lb = lb;
-    const draws = [...scene.meshes.map((m) => this.upload(m)), ...scene.batches.map((b) => this.uploadBatch(b))];
-    const faces = (scene.faces ?? []).map((fs) => this.uploadFaces(fs));
-    const fields = scene.fields ?? [];
-    fields.forEach((f) => this.uploadField(f));
+    const draws = parts.flatMap(({ scene: sc }) => [...sc.meshes.map((m) => this.upload(m)), ...sc.batches.map((b) => this.uploadBatch(b))]);
+    const faces = parts.flatMap(({ scene: sc }) => (sc.faces ?? []).map((fs) => this.uploadFaces(fs)));
+    for (const { scene } of parts) (scene.fields ?? []).forEach((f) => this.uploadField(f));
     gl.bindFramebuffer(gl.FRAMEBUFFER, out.fb);
     gl.viewport(0, 0, sw, sh);
     gl.disable(gl.CULL_FACE);
@@ -740,18 +758,21 @@ export class Baker {
     gl.depthMask(true);
     gl.clearDepth(1);
     gl.clear(gl.DEPTH_BUFFER_BIT);
-    this.shadowPass(draws, fields, 0, basis, lb, faces);
+    this.shadowPass(draws, [], 0, basis, lb, faces);
+    gl.useProgram(this.fieldShadow.prog);
+    for (const { scene, owned } of parts) if (scene.fields?.length) this.drawFields(this.fieldShadow.u, scene.fields, 0, false, front, owned);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.bindVertexArray(null);
     return out;
   }
 
   /**
-   * One live frame: the G-buffer and composite passes over `f.width` × `f.height` screen pixels from `f.origin`, into
-   * `keep`'s buffers when they're the same size. The result's `out` holds what a bake reads back (palette index in R).
-   * `mark` is called after each pass ("g", "composite"), for timing.
+   * One live frame of tiles' scenes, each drawing only the cells it owns (as its bake would): the G-buffer and composite
+   * passes over `f.width` × `f.height` screen pixels from `f.origin`, into `keep`'s buffers when they're the same size.
+   * The result's `out` holds what a bake reads back (palette index in R, depth above `f.depthRange[0]` floored in G and
+   * B). `mark` is called after each pass ("g", "composite"), for timing.
    */
-  liveFrame(scene: BakeScene, f: LiveFrame, shadow: LiveShadow | null, keep: LiveTarget | null = null, mark?: (pass: string) => void): LiveTarget {
+  liveFrame(parts: readonly LivePart[], f: LiveFrame, shadow: LiveShadow | null, keep: LiveTarget | null = null, mark?: (pass: string) => void): LiveTarget {
     const gl = this.gl;
     const gw = f.width + 2 * PAD;
     const gh = f.height + 2 * PAD;
@@ -763,9 +784,7 @@ export class Baker {
       const out = rgba8Texture(gl, f.width, f.height);
       t = { g, depth, gFb: framebuffer(gl, g, depth), out, outFb: framebuffer(gl, out, null), width: f.width, height: f.height };
     }
-    const draws = [...scene.meshes.map((m) => this.upload(m)), ...scene.batches.map((b) => this.uploadBatch(b))];
-    const fields = scene.fields ?? [];
-    fields.forEach((fl) => this.uploadField(fl));
+    for (const { scene } of parts) (scene.fields ?? []).forEach((fl) => this.uploadField(fl)); // AO prepasses before pass state is set
     const proj = f.projection;
     const [px, py, pd] = [proj.x, proj.y, proj.d];
     let toward = [px[1] * py[2] - px[2] * py[1], px[2] * py[0] - px[0] * py[2], px[0] * py[1] - px[1] * py[0]];
@@ -785,15 +804,22 @@ export class Baker {
     const basis = shadow?.basis ?? lightBasis(SUN_DIR);
     const lb = shadow?.lb ?? { rect: [0, 0, 1, 1] as [number, number, number, number], depth: [0, 1] as [number, number] };
     this.gUniforms(rotationMat2(0), proj, origin, gw, gh, f.depthRange, basis, SUN_DIR, shadow?.tex ?? null, lb, "all", toward, null);
-    gl.useProgram(this.g.prog);
-    this.drawScene(draws, true);
-    if (scene.faces?.length) {
-      gl.useProgram(this.gQuad.prog);
-      this.drawScene(scene.faces.map((fs) => this.uploadFaces(fs)), true);
-    }
-    if (fields.length) {
-      gl.useProgram(this.fieldG.prog);
-      this.drawFields(this.fieldG.u, fields, 0, true, f.front);
+    for (const { scene, owned } of parts) {
+      for (const { prog, u } of [this.g, this.fieldG, this.gQuad]) {
+        gl.useProgram(prog);
+        gl.uniform4f(u.loc("uOwned"), owned.x0, owned.y0, owned.x1, owned.y1);
+        gl.uniform1i(u.loc("uOwnedOnly"), 1);
+      }
+      gl.useProgram(this.g.prog);
+      this.drawScene([...scene.meshes.map((m) => this.upload(m)), ...scene.batches.map((b) => this.uploadBatch(b))], true);
+      if (scene.faces?.length) {
+        gl.useProgram(this.gQuad.prog);
+        this.drawScene(scene.faces.map((fs) => this.uploadFaces(fs)), true);
+      }
+      if (scene.fields?.length) {
+        gl.useProgram(this.fieldG.prog);
+        this.drawFields(this.fieldG.u, scene.fields, 0, true, f.front, owned);
+      }
     }
     mark?.("g");
 
@@ -826,7 +852,7 @@ export class Baker {
   }
 }
 
-/** A live view's shadow map (prototype): kept while the sun and the scene stay. */
+/** A live view's shadow map: kept while the sun and the scene stay. */
 export interface LiveShadow {
   tex: WebGLTexture;
   fb: WebGLFramebuffer;
@@ -835,7 +861,7 @@ export interface LiveShadow {
   lb: LightBounds;
 }
 
-/** A live view's buffers (prototype): the G-buffer and the composite's output, kept between frames. */
+/** A live view's buffers: the G-buffer and the composite's output, kept between frames. */
 export interface LiveTarget {
   g: WebGLTexture;
   depth: WebGLTexture;
@@ -846,7 +872,13 @@ export interface LiveTarget {
   height: number;
 }
 
-/** What a live frame shows (prototype). */
+/** A tile's scene in a live frame, and the cells it draws (those its bake owns). */
+export interface LivePart {
+  scene: BakeScene;
+  owned: CellRect;
+}
+
+/** What a live frame shows. */
 export interface LiveFrame {
   /** Any linear projection: a yaw and a pitch (and a scale) of the 2:1 view's. */
   projection: Projection;

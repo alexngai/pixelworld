@@ -1,5 +1,5 @@
 /**
- * Per-face storage, a prototype: a mesh's axis-aligned rectangles (what greedy voxel meshing emits, as two triangles
+ * Per-face storage, for the live view (Baker.liveFrame): a mesh's axis-aligned rectangles (what greedy voxel meshing emits, as two triangles
  * a, b, c, a, c, e of six vertices × 80 bytes) as one 44-byte record each, drawn as instanced four-corner strips whose
  * vertex shader makes the corners back from it. What isn't such a rectangle stays a triangle mesh.
  *
@@ -12,7 +12,7 @@
  *  36  owning cell               uint16 × 2
  *  40  texel offset              uint32
  */
-import { TEXEL_ROW, type MeshData } from "@pixelworlds/generators";
+import { TEXEL_ROW, type CellRect, type InstancedBatch, type MeshData } from "@pixelworlds/generators";
 import { ATTRIBS, GBUFFER_VS, SHADOW_VS } from "./shaders";
 
 export const FACE_BYTES = 44;
@@ -159,21 +159,61 @@ export function packFaces(mesh: MeshData): { faces: FaceSet | null; rest: MeshDa
     }
   }
   const faces = count ? { count, data: out.slice(0, count * FACE_BYTES), ...(mesh.texels ? { texels: mesh.texels } : {}) } : null;
-  if (!keep.length) return { faces, rest: null };
+  return { faces, rest: keep.length ? subMesh(mesh, keep, 3) : null };
+}
+
+/**
+ * The primitives (triangles, or a "lines" mesh's segments) of a mesh whose owning cell lies in `owned`, as a mesh (null:
+ * none): what a bake that owns those cells draws of it. A primitive's cell is its last vertex's, as the G-buffer's flat
+ * `vCell` takes it.
+ */
+export function ownedPart(mesh: MeshData, owned: CellRect): MeshData | null {
+  const n = mesh.primitive === "lines" ? 2 : 3;
+  const C = mesh.cell;
+  const keep: number[] = [];
+  for (let i = 0; i + n <= mesh.vertexCount; i += n) {
+    const x = C[(i + n - 1) * 2]!;
+    const y = C[(i + n - 1) * 2 + 1]!;
+    if (x >= owned.x0 && y >= owned.y0 && x < owned.x1 && y < owned.y1) keep.push(i);
+  }
+  return keep.length === mesh.vertexCount / n ? mesh : keep.length ? subMesh(mesh, keep, n) : null;
+}
+
+/** An instanced batch's instances whose owning cell lies in `owned` (null: none); the mesh they share is kept as it is. */
+export function ownedInstances(batch: InstancedBatch, owned: CellRect): InstancedBatch | null {
+  const keep: number[] = [];
+  for (let i = 0; i < batch.cells.length / 2; i++) {
+    const x = batch.cells[i * 2]!;
+    const y = batch.cells[i * 2 + 1]!;
+    if (x >= owned.x0 && y >= owned.y0 && x < owned.x1 && y < owned.y1) keep.push(i);
+  }
+  if (keep.length === batch.cells.length / 2) return batch;
+  if (!keep.length) return null;
+  const offsets = new Float32Array(keep.length * 3);
+  const cells = new Float32Array(keep.length * 2);
+  keep.forEach((k, j) => {
+    offsets.set(batch.offsets.subarray(k * 3, k * 3 + 3), j * 3);
+    cells.set(batch.cells.subarray(k * 2, k * 2 + 2), j * 2);
+  });
+  return { mesh: batch.mesh, offsets, cells };
+}
+
+/** The primitives of `n` vertices starting at `keep`, as a mesh of their own (texels shared). */
+function subMesh(mesh: MeshData, keep: readonly number[], n: number): MeshData {
   const pick = (arr: Float32Array, size: number) => {
-    const o = new Float32Array(keep.length * 3 * size);
-    keep.forEach((v, t) => o.set(arr.subarray(v * size, (v + 3) * size), t * 3 * size));
+    const o = new Float32Array(keep.length * n * size);
+    keep.forEach((v, t) => o.set(arr.subarray(v * size, (v + n) * size), t * n * size));
     return o;
   };
-  const rest: MeshData = {
-    vertexCount: keep.length * 3,
-    position: pick(P, 3),
-    normal: pick(N, 3),
-    material: pick(M, 3),
-    cell: pick(C, 2),
-    road: pick(R, 2),
-    geology: pick(G, 1),
-    ...(UV && F ? { faceUv: pick(UV, 2), faceRef: pick(F, 4), ...(mesh.texels ? { texels: mesh.texels } : {}) } : {}),
+  return {
+    vertexCount: keep.length * n,
+    position: pick(mesh.position, 3),
+    normal: pick(mesh.normal, 3),
+    material: pick(mesh.material, 3),
+    cell: pick(mesh.cell, 2),
+    road: pick(mesh.road, 2),
+    geology: pick(mesh.geology, 1),
+    ...(mesh.primitive ? { primitive: mesh.primitive } : {}),
+    ...(mesh.faceUv && mesh.faceRef ? { faceUv: pick(mesh.faceUv, 2), faceRef: pick(mesh.faceRef, 4), ...(mesh.texels ? { texels: mesh.texels } : {}) } : {}),
   };
-  return { faces, rest };
 }

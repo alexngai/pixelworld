@@ -16,7 +16,6 @@ import { stylePack } from "./styles";
 import { verticalExaggeration, type WorldManifest } from "@pixelworlds/world-format";
 import { inspectOnAltClick, inspector, type Inspection } from "./inspect";
 import { viewerPlugins } from "./plugins";
-import { installLiveView } from "./liveView";
 import { resolveStartTiles, resolveTileSource, resolveWorldUrl } from "../../site/src/worlds";
 
 /**
@@ -76,6 +75,12 @@ interface PixelworldDebug {
   worldSize: () => { cellsX: number; cellsY: number; tileSize: number };
   /** Set camera quarter-turn rotation (0–3). */
   setRotation: (rot: number) => void;
+  /** A smooth quarter turn, drawn live on the way (`view.turn`, D-236): resolves once the new rotation's tiles show. */
+  turn: (delta: 1 | -1, duration?: number) => Promise<void>;
+  /** Draw the view live at a yaw (degrees from rotation 0) and pitch, or null for the baked tiles (`view.live`). */
+  setLive: (live: { yaw: number; pitch?: number } | null) => void;
+  /** How the view is drawn live now (`view.live`), null when baked. */
+  live: () => { yaw: number; pitch?: number } | null;
   /** Bake a top-down rectangle into the tile cache (tools/tiles.mjs --topdown). */
   bakeTopDown: (x0: number, y0: number, x1: number, y1: number, opts?: { px?: number; tilt?: number; shadows?: boolean; cache?: boolean }) => Promise<boolean>;
   /** Depth of field (D-224), null for none. */
@@ -177,7 +182,8 @@ async function main() {
   }
   // fx/fy: the camera looks there instead of following the rover
   const follow = !(params.has("fx") || params.has("fy"));
-  const rover = roverController({ start, follow, visible: params.get("marker") !== "0" }); // marker=0: clean screenshots
+  // marker=0: clean screenshots; turn=0: Q and E turn at once, not live (D-236)
+  const rover = roverController({ start, follow, visible: params.get("marker") !== "0", turn: num("turn", 350) });
 
   // Ambient traffic (D-060): on where the package has routes, unless traffic=0;
   // trafficTime, trafficPause, trafficSeed and trafficDensity fix a scene for tests.
@@ -489,7 +495,6 @@ async function main() {
   });
 
   // live=1: the live view prototype (src/liveView.ts)
-  if (params.has("live")) installLiveView(view);
   const inspect = inspector(view);
   inspectOnAltClick(canvas, inspect);
   window.__pixelworld = {
@@ -553,6 +558,11 @@ async function main() {
       view.camera.rotation = (r & 3) as 0 | 1 | 2 | 3;
       view.invalidate();
     },
+    turn: (d, duration) => view.turn(d, duration === undefined ? {} : { duration }),
+    setLive: (live) => {
+      view.live = live;
+    },
+    live: () => view.live,
     bakeTopDown: async (x0, y0, x1, y1, opts) => Boolean(await view.bakeTopDown(x0, y0, x1, y1, opts)),
     setDepthOfField: (d) => {
       view.depthOfField = d;

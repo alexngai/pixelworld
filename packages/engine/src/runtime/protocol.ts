@@ -1,5 +1,5 @@
 import type { MicroLayers, Rotation, TerrainLayers } from "@pixelworlds/grid";
-import type { BakedImage, Projection, StyleParams } from "@pixelworlds/bake";
+import type { BakeScene, BakedImage, Projection, StyleParams } from "@pixelworlds/bake";
 import type { HeroPaint } from "./heroPaint";
 import { BIG_FOOTPRINT_CELLS, footprintBounds, type AssetCatalog, type Box, type ModelFailure, type ObjectInstance, type ScatterRules } from "@pixelworlds/generators";
 
@@ -136,6 +136,19 @@ export interface BakeLoneMessage {
   slice: TerrainSlice;
 }
 
+/**
+ * A tile's scene for the live view (`WorldView.live`): meshed as its bake meshes it, kept to the cells its bake owns,
+ * its rectangles a record each (`packFaces`), and sent back (`MeshedMessage`) to be drawn on the view's own GPU.
+ */
+export interface MeshLiveMessage {
+  type: "meshLive";
+  id: number;
+  tx: number;
+  ty: number;
+  slice: TerrainSlice;
+  removed?: number[];
+}
+
 /** A plugin for the bake worker to import (docs/plugins.md §9): an absolute module URL. */
 export interface PluginRef {
   name: string;
@@ -159,7 +172,7 @@ export interface ProjectionMessage {
   projection?: Projection;
 }
 
-export type ToWorker = InitMessage | BakeTileMessage | BakeSpriteMessage | BakeObjectsMessage | BakeAreaMessage | BakeLoneMessage | LoadPluginsMessage | ProjectionMessage;
+export type ToWorker = InitMessage | BakeTileMessage | BakeSpriteMessage | BakeObjectsMessage | BakeAreaMessage | BakeLoneMessage | MeshLiveMessage | LoadPluginsMessage | ProjectionMessage;
 
 export interface BakeStats {
   meshMs: number;
@@ -195,7 +208,16 @@ export interface PluginsLoadedMessage {
   plugins: { name: string; generators: string[] }[];
 }
 
-export type FromWorker = BakedMessage | ReadyMessage | ErrorMessage | PluginsLoadedMessage;
+/** A tile's live scene (`MeshLiveMessage`); null if it has nothing. */
+export interface MeshedMessage {
+  type: "meshed";
+  id: number;
+  scene: BakeScene | null;
+  meshMs: number;
+  failures?: ModelFailure[];
+}
+
+export type FromWorker = BakedMessage | MeshedMessage | ReadyMessage | ErrorMessage | PluginsLoadedMessage;
 
 /**
  * Whether a tile's bake builds an object, its slice the cells [x0, x1) ×
