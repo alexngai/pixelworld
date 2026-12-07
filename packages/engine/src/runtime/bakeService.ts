@@ -1,5 +1,5 @@
 import { projectionKey, type Rotation } from "@pixelworlds/grid";
-import type { BakedImage, Projection } from "@pixelworlds/bake";
+import type { BakeScene, BakedImage, Projection } from "@pixelworlds/bake";
 import { loadPlugin, type Box, type ObjectInstance, type PluginReport } from "@pixelworlds/generators";
 import { BakeHost, sceneOut } from "./bakeHost";
 import { ModelFailures } from "./modelFailures";
@@ -11,6 +11,7 @@ import {
   type PluginRef,
   type BakeAreaMessage,
   type BakeLoneMessage,
+  type MeshLiveMessage,
   type TerrainSlice,
   type ToWorker,
 } from "./protocol";
@@ -143,6 +144,8 @@ export class BakeService {
   /** Scenes each baker keeps (its share of MESH_SCENES). */
   private meshScenes = MESH_SCENES;
   private spriteJobs = new Map<number, (img: BakedImage | null) => void>();
+  /** Tiles being meshed for the live view (`meshLive`). */
+  private meshJobs = new Map<number, (scene: BakeScene | null) => void>();
   /** Disposed: nothing more is baked, and late answers are dropped. */
   private disposed = false;
   private pluginJobs = new Map<number, { resolve: (p: PluginReport[]) => void; reject: (e: Error) => void }>();
@@ -151,6 +154,7 @@ export class BakeService {
     | { id: number; rotation: Rotation; instances: ObjectInstance[]; slice: TerrainSlice }
     | Omit<BakeAreaMessage, "type">
     | Omit<BakeLoneMessage, "type">
+    | (Omit<MeshLiveMessage, "type"> & { live: true })
   )[] = [];
   renderer = "pending";
   mode: "worker" | "inline" = "worker";
@@ -290,6 +294,9 @@ export class BakeService {
     const sprites = [...this.spriteJobs.values()];
     this.spriteJobs.clear();
     for (const done of sprites) done(null);
+    const meshes = [...this.meshJobs.values()];
+    this.meshJobs.clear();
+    for (const done of meshes) done(null);
     const plugins = [...this.pluginJobs.values()];
     this.pluginJobs.clear();
     for (const job of plugins) job.reject(new Error("the bake service was disposed"));
@@ -363,6 +370,20 @@ export class BakeService {
     });
   }
 
+  /**
+   * A tile's scene for the live view (`MeshLiveMessage`): meshed by a baker, queued with the sprite bakes, ahead of the
+   * tiles; null if that failed or the service was disposed.
+   */
+  meshLive(tx: number, ty: number, slice: TerrainSlice, removed: number[] = []): Promise<BakeScene | null> {
+    if (this.disposed) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      const id = this.nextId++;
+      this.meshJobs.set(id, resolve);
+      this.spriteQueue.push({ id, tx, ty, slice, ...(removed.length ? { removed } : {}), live: true });
+      this.pump();
+    });
+  }
+
   /** Bake a rectangle of the world in another projection (D-155), once. */
   bakeArea(area: Omit<BakeAreaMessage, "type" | "id">): Promise<BakedImage | null> {
     if (this.disposed) return Promise.resolve(null);
@@ -397,7 +418,10 @@ export class BakeService {
       const sprite = this.spriteQueue.shift();
       if (sprite) {
         b.job = { id: sprite.id, tile: null, epoch: this.epoch };
-        if ("boxes" in sprite) b.transport.send({ type: "bakeSprite", ...sprite });
+        if ("live" in sprite) {
+          const { live: _, ...msg } = sprite;
+          b.transport.send({ type: "meshLive", ...msg }, sliceTransferables(msg.slice));
+        } else if ("boxes" in sprite) b.transport.send({ type: "bakeSprite", ...sprite });
         else if ("owned" in sprite) b.transport.send({ type: "bakeArea", ...sprite });
         else if ("objects" in sprite) b.transport.send({ type: "bakeLone", ...sprite });
         else b.transport.send({ type: "bakeObjects", ...sprite });
@@ -472,6 +496,15 @@ export class BakeService {
       return;
     }
     if (msg.type === "pluginsLoaded") return;
+    if (msg.type === "meshed") {
+      if (msg.failures) this.failures.add(msg.failures);
+      if (b.job?.id === msg.id) b.job = null;
+      const done = this.meshJobs.get(msg.id);
+      this.meshJobs.delete(msg.id);
+      done?.(msg.scene);
+      this.pump();
+      return;
+    }
     if (msg.type === "error") {
       this.onError(msg.message);
       if (msg.id !== undefined) this.finish(b, msg.id, null, null, false);
@@ -485,6 +518,11 @@ export class BakeService {
     if (this.disposed) return; // a tile prepared, or an answer in flight, after dispose
     const job = b.job?.id === id ? b.job : null;
     if (job) b.job = null;
+    const mesh = this.meshJobs.get(id);
+    if (mesh) {
+      this.meshJobs.delete(id);
+      mesh(null);
+    }
     const sprite = this.spriteJobs.get(id);
     if (sprite) {
       this.spriteJobs.delete(id);

@@ -542,6 +542,17 @@ export interface ViewTools {
   timeFrames(n: number): number;
 }
 
+/** How the view is drawn live (`WorldView.live`, D-243). */
+export interface LiveCamera {
+  /** Degrees about the vertical from the view's rotation 0 (rotation r is 90 r), the way `rotation` counts. */
+  yaw: number;
+  /**
+   * Degrees down from level, in place of the view's own projection: the 2:1 view tilted (it is 30; 90 looks straight
+   * down). Absent: the view's projection, turned.
+   */
+  pitch?: number;
+}
+
 export interface WorldView extends ControllerView {
   readonly layers: LayerRegistry;
   /** Placed objects taken out and put back at runtime (D-124): the queries agree at once, the tiles they touch bake again. */
@@ -651,6 +662,22 @@ export interface WorldView extends ControllerView {
    * again when `FrameInfo.projection` changes.
    */
   setProjection(projection: ProjectionPreset | Projection): void;
+  /**
+   * The world drawn live (D-243), not from baked tiles: every frame, the tiles in view meshed (by the bake workers, once)
+   * and drawn on the GPU as their bakes would draw them, at any yaw. Entities and layers' sprites are drawn as baked for
+   * the nearest quarter turn (`FrameInfo.rotation`), placed where the live view puts them (`FrameInfo.project`). The app
+   * decides when: set it to turn the view freely, null (the default) for the baked tiles of `camera.rotation`. Set, the
+   * baked view stays until the tiles in view are meshed; null again, the live frame stays until the baked tiles are
+   * there, so a live camera brought back to `yaw` 90 × `camera.rotation` (no `pitch`) lands without a jump. `turn` sets
+   * it while it turns.
+   */
+  live: LiveCamera | null;
+  /**
+   * Turn the view a quarter turn (`delta` ±1), drawn live (`live`) on the way: once the tiles along the way are meshed
+   * it turns over `duration` ms (default 350; 0 turns at once, as `camera.rotate`) and shows the baked tiles of its new
+   * rotation as soon as they're there, resolving then. A turn asked for while one is under way carries on from it.
+   */
+  turn(delta: 1 | -1, opts?: { duration?: number }): Promise<void>;
   /** The camera, every layer's state and the controller's (where it has `serialize`). */
   serialize(): ViewState;
   restore(state: ViewState): void;
@@ -943,6 +970,7 @@ export interface EntityList {
 
 /** The frame as layers see it. */
 export interface FrameInfo {
+  /** The camera's quarter turn; while live (`WorldView.live`), the nearest to its yaw: sprites are baked for it. */
   rotation: Rotation;
   /** Camera focus (cells, steps). */
   focus: { x: number; y: number; h: number };
@@ -953,7 +981,7 @@ export interface FrameInfo {
   renderScale: number;
   /** How the view lays the world out (D-195). */
   projection: Projection;
-  /** Screen position (render px) and depth of a point (cells, steps) in this rotation. */
+  /** Screen position (render px) and depth of a point (cells, steps) as the frame draws it (live, at its yaw). */
   project(x: number, y: number, h: number): { sx: number; sy: number; depth: number };
   /**
    * Whether the ground at a place (cells) is baked in this rotation. A layer
@@ -1065,6 +1093,8 @@ export interface ControllerView {
   readonly query: ViewQuery;
   /** Device pixels per CSS pixel of the canvas, as the view sized it. */
   readonly pixelRatio: number;
+  /** A smooth quarter turn (`WorldView.turn`), where the view has one. */
+  turn?(delta: 1 | -1, opts?: { duration?: number }): Promise<void>;
 }
 
 /**

@@ -1,3 +1,4 @@
+import type { FaceSet } from "./faces";
 import { DEPTH_PER_STEP, ISO_PROJECTION, STEP_WORLD, rotateXY, type Projection, type Rotation } from "@pixelworlds/grid";
 import { forEachFieldPoint, type CellRect, type InstancedBatch, type MeshData, type TerrainField } from "@pixelworlds/generators";
 
@@ -9,6 +10,8 @@ export interface BakeScene {
   meshes: MeshData[];
   batches: InstancedBatch[];
   fields?: TerrainField[];
+  /** Rectangles stored a record each (faces.ts, a prototype): drawn by the live view only. */
+  faces?: FaceSet[];
 }
 
 export function asScene(s: MeshData | BakeScene): BakeScene {

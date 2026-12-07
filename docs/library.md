@@ -258,6 +258,8 @@ interface WorldView {
   bakeObject(id): Promise<((BakedImage & { rotation }) | null)[]>; // the hero tool's bake
   bakeTopDown(x0, y0, x1, y1, { px?, tilt?, shadows?, angle? }?): Promise<TopDownImage | null>; // a rectangle from above, north up (D-155), or turned `angle`° about its middle and drawn along it (D-205): RGBA in the day palette, and the baked indices
   setProjection(p: Projection | "iso" | "steep"): void;            // lay the world out another way from now on: another yaw (D-205)
+  live: { yaw: number; pitch?: number } | null;                    // drawn live at any yaw (and pitch), not from baked tiles (D-243)
+  turn(±1, { duration? }?): Promise<void>;                         // a quarter turn, drawn live on the way (D-243)
   onFrame(listener: (e: FrameEvent) => void): () => void;          // FrameEvent: the FrameClock, now, drawn
   serialize(): ViewState; restore(state: ViewState): void;         // camera, every layer's state, the controller's
   destroy(): void;
@@ -297,6 +299,10 @@ interface ViewCamera {
   - **What stays 2:1:** start tiles (`tools/prebake.mjs`) don't match another projection, so its first view bakes (unless baked ahead, as above); and the minimap still draws its map as a 2:1 diamond, unturned by a yaw.
   - **Cost:** the 4:3 view's tiles cover half again as many pixels for the same ground, so they bake longer and hold more GPU memory.
   - **The grid's own functions** take a projection as their last argument, 2:1 when it is left out: `project`, `projectView`, `unprojectAtHeight` and `unprojectView`. `projectionInverse` and `groundInverse` invert a projection (column-major, for shaders), `sumUV` gives how near the camera a point is over the ground from its screen position and depth (u + v unturned), and `tileAspect` gives a tile's height over its width. `cameraRay(p, r)` is the way to the camera along a view ray in grid space (a world cell across each way unturned, (1, 1); turned with a yaw) and the steps it rises over that, `rayRise(p)` those steps (2 in the 2:1 view, 3 in the higher one, at any yaw), and `projectionYaw(p)` how far a projection is turned. App code that calls them for a view should pass `camera.projection`.
+- **Live turns (D-243):** `view.turn(±1, { duration? })` turns the view a quarter turn smoothly: the tiles in view are meshed once by the bake workers, drawn live through the turn (350 ms by default, eased), and the view settles on its new rotation's baked tiles as soon as they're there, then resolves. The landing doesn't jump: the live frame at 90° × r is the baked rotation r to within a few edge pixels. A turn asked for during one carries on from it; `duration: 0`, or a turn whose tiles aren't meshed within a quarter second (the first turn, or one after a long jump), turns at once, as `camera.rotate`. The rover turns so with Q/E given `roverController({ turn: ms })` (0, the default, at once; the web app's 350, `?turn=`).
+  - **Free view:** `view.live = { yaw, pitch? }` draws live at any yaw (degrees from `camera.rotation` 0's, as `yawProjection` turns) and, with `pitch`, any angle down (30 is the 2:1 view's); null (the default) is the baked tiles of `camera.rotation` again. Set, the baked view stays until the tiles in view are meshed, then it's live (tiles panned into fill in as they're meshed); null again, the live frame stays until the baked tiles are there, so a camera brought back to `yaw` 90 × `camera.rotation` with no pitch lands without a jump (the web viewer's free camera, C, eases there). The app decides when, and pays for it: ~1–4 ms a frame on an M4 Pro (more tiles at lower zoom), and ~6 MB a meshed tile, at most 384 MB, the least recently drawn let go.
+  - **What layers and entities see:** while live, `FrameInfo.rotation` is the nearest quarter turn (sprites keep their baked headings for it), `FrameInfo.projection` the view's own (so nothing bakes again), and `FrameInfo.project` places things where the live view draws them. Fog, steam, depth of field and the cell decal follow the live view.
+  - **Not live yet:** painted-over hero landmarks (their geometry is drawn, not their paint), the cutaway around a player, and sprites at another pitch. Screen-anchored patterns (dithers) crawl while it turns. A live frame deeper than 256 steps from front to back clamps its depth.
 - **Depth of field (D-224):** `view.depthOfField = { focus, range?, falloff?, blur? }` keeps what's in focus sharp and blurs the rest by how far it is over the ground: within `range` cells sharp (3), then over `falloff` more (6) to `blur` art pixels (3). `focus` is `{ x, y }`, the row across the view through a place: everything as far from the camera (tilt-shift); without it, the row through the camera's focus, which follows the camera. Or `{ area: [x0, y0, x1, y1] }`, an area of cells with all that stands on it (one point for a round focus). Null turns it off. `view.drawnAt(x, y)` finds what was clicked, roofs and units included, so a click can focus on it:
 
   ```ts
@@ -371,7 +377,7 @@ interface Controller {
 interface ControllerView { canvas; world; camera; entities; query; pixelRatio }   // a test can fake it
 view.controllers.use(controller | null)                     // one at a time
 listenTo(controller, { keys?: EventTarget; pointer?: EventTarget }): () => void
-roverController({ start?: { x?, y? } | { lon, lat }, follow?, visible?, listen? }): RoverController
+roverController({ start?: { x?, y? } | { lon, lat }, follow?, visible?, listen?, turn? }): RoverController   // turn: Q/E's turn in ms, drawn live (D-243); 0, the default, at once
 ```
 
 - **Input:** the app forwards events (the viewer does, since it keeps T, L, V, G, I, H and Esc), or the controller listens on targets it is given (`listen`, as the example does).

@@ -18,7 +18,7 @@ const DRIVE_SPEED = 3; // cells / s
 // steep slope tiles and cliffs are not.
 const MAX_GRADE = 2;
 
-export interface RoverOptions extends Pick<CameraControllerOptions, "listen" | "panSpeed"> {
+export interface RoverOptions extends Pick<CameraControllerOptions, "listen" | "panSpeed" | "turn"> {
   /** Where the rover starts: a cell, or a lon/lat (worlds with a geo grid). Default, or outside the world: the world's start. */
   start?: { x?: number; y?: number } | { lon: number; lat: number };
   /** The camera follows the rover (default true); without, it stays where the view put it. */
@@ -49,6 +49,7 @@ export class RoverController extends CameraController {
     super({
       listen: opts.listen,
       panSpeed: opts.panSpeed,
+      ...(opts.turn !== undefined ? { turn: opts.turn } : {}),
       onPan: () => {
         this.follow = false;
       },

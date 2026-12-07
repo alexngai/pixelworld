@@ -107,6 +107,15 @@ export class TileGrid {
     return out.map(({ rotation, tx, ty }) => ({ rotation, tx, ty }));
   }
 
+  /** The heights (render steps) a tile's scene stands between, as estimated before it's baked. */
+  range(tx: number, ty: number): [number, number] {
+    const RS = this.renderScale;
+    const i = ty * this.tilesX + tx;
+    const [lo, hi] = this.heights[i]!;
+    // objects rise ~96 px above the terrain, or to the top of the tallest one added
+    return [lo * RS, Math.max(hi * RS + (this.objects ? 12 : 0), this.tops[i]! * RS)];
+  }
+
   /** Tiles on or near a view (render px), visible ones first, then by distance from the centre; in another projection than the view's if given. */
   inView(r: Rotation, view: ViewRect, projection = this.projection): TileInView[] {
     const RS = this.renderScale;
@@ -120,16 +129,14 @@ export class TileGrid {
     const list: TileInView[] = [];
     for (let ty = 0; ty < this.tilesY; ty++)
       for (let tx = 0; tx < this.tilesX; tx++) {
-        const i = ty * this.tilesX + tx;
-        const [lo, hi] = this.heights[i]!;
+        const [lo, hi] = this.range(tx, ty);
         const rect = cellsScreenRect(
           tx * ts * RS,
           ty * ts * RS,
           Math.min(this.cellsX, (tx + 1) * ts) * RS,
           Math.min(this.cellsY, (ty + 1) * ts) * RS,
-          lo * RS,
-          // objects rise ~96 px above the terrain, or to the top of the tallest one added
-          Math.max(hi * RS + (this.objects ? 12 : 0), this.tops[i]! * RS),
+          lo,
+          hi,
           r,
           projection,
         );

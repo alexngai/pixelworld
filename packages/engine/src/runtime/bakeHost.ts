@@ -1,5 +1,5 @@
 import { ISO_PROJECTION, TerrainGrid, sameProjection } from "@pixelworlds/grid";
-import { Baker, type BakeScene, type Projection } from "@pixelworlds/bake";
+import { Baker, ownedInstances, ownedPart, packFaces, type BakeScene, type Projection } from "@pixelworlds/bake";
 import { applyHeroPaint, applyHeroPaintReprojected } from "./heroPaint";
 import {
   buildBoxesMesh,
@@ -14,7 +14,7 @@ import {
   type ModelFailure,
   type ObjectInstance,
 } from "@pixelworlds/generators";
-import { objectInSlice, type BakeAreaMessage, type BakeLoneMessage, type BakeTileMessage, type FromWorker, type InitMessage, type TerrainSlice, type ToWorker, type WorldObjects } from "./protocol";
+import { objectInSlice, type BakeAreaMessage, type BakeLoneMessage, type BakeTileMessage, type FromWorker, type InitMessage, type MeshLiveMessage, type TerrainSlice, type ToWorker, type WorldObjects } from "./protocol";
 
 /**
  * The scene a lane of at most `size` scenes ("yaw|tx,ty", oldest first) lets go to take a tile's new one, if it's full: its
@@ -34,7 +34,7 @@ export function sceneOut(lane: readonly string[], key: string, size: number, ahe
  * worker, or directly on the main thread when workers can't create WebGL2.
  */
 export class BakeHost {
-  private baker: Baker;
+  private readonly baker: Baker;
   private init: InitMessage | null = null;
   /**
    * Tile scenes kept, oldest first, by the yaw they're voxelised at and the tile ("yaw|tx,ty"), each up to the share: the view's
@@ -109,6 +109,9 @@ export class BakeHost {
           break;
         case "bakeLone":
           this.bakeLone(msg);
+          break;
+        case "meshLive":
+          this.meshLive(msg);
           break;
         case "bakeSprite": {
           const t0 = performance.now();
@@ -207,6 +210,37 @@ export class BakeHost {
       heights[k] = heights[k] ? Math.min(heights[k]!, c) : Math.max(1e-3, c);
     }
     return { x0, y0, w, h, heights };
+  }
+
+  /** A tile's scene for the live view (`MeshLiveMessage`): what its bake owns of it, packed, sent back. */
+  private meshLive(msg: MeshLiveMessage): void {
+    const init = this.init;
+    if (!init) throw new Error("bake host not initialised");
+    const t0 = performance.now();
+    const s = init.tileSize;
+    const owned = { x0: msg.tx * s, y0: msg.ty * s, x1: (msg.tx + 1) * s, y1: (msg.ty + 1) * s };
+    const built = this.buildScene(init, msg.slice, owned, msg.removed ?? []);
+    // the field (micro-terrain) is the slice's whole: the live frame draws only its owned cells of it
+    const faces: NonNullable<BakeScene["faces"]> = [];
+    const scene: BakeScene = { meshes: [], batches: [], faces, fields: built.fields ?? [] };
+    for (const m of built.meshes) {
+      const own = ownedPart(m, owned);
+      if (!own) continue;
+      if (own.primitive === "lines") {
+        scene.meshes.push(own);
+        continue;
+      }
+      const packed = packFaces(own);
+      if (packed.faces) faces.push(packed.faces);
+      if (packed.rest) scene.meshes.push(packed.rest);
+    }
+    for (const b of built.batches) {
+      const own = ownedInstances(b, owned);
+      if (own) scene.batches.push(own);
+    }
+    const failures = this.sceneFailures.get(built);
+    // the records are new: sent, not copied (the rest is copied: a batch's mesh may be a model's, kept here)
+    this.post({ type: "meshed", id: msg.id, scene, meshMs: performance.now() - t0, ...(failures?.length ? { failures } : {}) }, faces.map((f) => f.data));
   }
 
   /** A slice's scene, in render units: its terrain, and its placed objects but those removed (none: no objects). */

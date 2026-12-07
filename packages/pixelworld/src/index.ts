@@ -93,6 +93,7 @@ export {
   type WorldManifest,
   type WorldQuery,
   type WorldStats,
+  type LiveCamera,
   type WorldView,
   type WorldViewOptions,
 } from "@pixelworlds/engine";

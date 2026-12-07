@@ -32,6 +32,23 @@ function fakeView() {
 }
 
 describe("cameraController", () => {
+  it("turns smoothly with Q/E where asked and the view can (`turn`), at once otherwise", () => {
+    const { view, rotations } = fakeView();
+    const turns: [number, number | undefined][] = [];
+    const smooth = { ...view, turn: async (d: 1 | -1, o?: { duration?: number }) => void turns.push([d, o?.duration]) } as ControllerView;
+    const ctrl = cameraController({ turn: 300 });
+    ctrl.attach(smooth);
+    ctrl.keyDown({ key: "e" });
+    ctrl.keyDown({ key: "q" });
+    expect(turns).toEqual([[1, 300], [-1, 300]]);
+    expect(rotations).toEqual([]);
+    // a view without turn: at once
+    const plain = cameraController({ turn: 300 });
+    plain.attach(view);
+    plain.keyDown({ key: "e" });
+    expect(rotations).toEqual([1]);
+  });
+
   it("pans with WASD and pointer drag, rotates with Q/E, zooms with 1–6, and spawns no entities", () => {
     const { view, camera, pans, rotations, add } = fakeView();
     const ctrl = cameraController({ panSpeed: 100 });

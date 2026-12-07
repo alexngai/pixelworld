@@ -36,7 +36,9 @@ import { EditLog, TileEdits } from "./edits";
 import { Entities, viewTurn } from "./entities";
 import { Layers } from "./layers";
 import { checkGenerators, pluginsKey, registerOnMainThread, viewPlugins } from "./plugins";
-import { BakedTiles, CameraMotion, Prefetches, TileGrid, bakeOrder, shiftView, type PrefetchArea, type TileInView } from "./tiles";
+import { liveOrigin, pitchedProjection, turnedProjection, type LiveTileRef } from "./live";
+import type { LiveTiles } from "./liveTiles";
+import { BakedTiles, CameraMotion, Prefetches, TileGrid, bakeOrder, shiftView, type PrefetchArea, type TileInView, type ViewRect } from "./tiles";
 import type {
   CutawayHost,
   TopDownImage,
@@ -46,6 +48,7 @@ import type {
   FrameEvent,
   FrameInfo,
   LayerContext,
+  LiveCamera,
   LayerRegistry,
   PrefetchOptions,
   TileBake,
@@ -79,6 +82,12 @@ import {
 } from "./world";
 
 const GPU_BUDGET_BYTES = 192 * 1024 * 1024; // baked tile textures kept on the GPU
+/** A quarter turn's length (`WorldView.turn`), ms. */
+const TURN_MS = 350;
+/** Where a turn's tiles are asked for before it starts: its yaws, as parts of the way. */
+const TURN_SAMPLES = [0, 0.25, 0.5, 0.75, 1];
+/** A turn whose tiles aren't meshed this soon turns at once (they're meshed ahead for the next one), ms. */
+const TURN_WAIT_MS = 250;
 /** Object voxel size in render units (objectVoxelScale at render scale 1, D-010). */
 const VOXEL = { h: 1 / 16, v: 1 / 8 };
 
@@ -288,6 +297,20 @@ class View implements WorldView {
   private revealBoxes: ScreenBox[] = [];
   /** Tile images on the GPU from before an edit that touches them (D-124): drawn until their new bake is ready. */
   private readonly stale = new Set<TileKey>();
+  /** The live view (D-243): its tiles' scenes, made when first asked for; how it's drawn (`live`), and a turn under way. */
+  private liveTiles: LiveTiles | null = null;
+  /** The live renderer's chunk, asked for on first use (`liveTilesNow`). */
+  private liveLoad: Promise<void> | null = null;
+  private liveCam: LiveCamera | null = null;
+  private turning: { from: number; to: number; t0: number | null; asked: number | null; duration: number; done: (() => void)[] } | null = null;
+  /** Every visible tile of the camera's rotation drawn, last frame: a turn may end. */
+  private bakedComplete = false;
+  /** Whether the live frame shows: from when its visible tiles are first all meshed (the baked view until then). */
+  private liveReady = false;
+  /** The live camera let go of (`live = null`): drawn on until the baked tiles of the camera's rotation are there. */
+  private liveHold: LiveCamera | null = null;
+  /** Where the live scenes were last asked for ahead of a turn (`warmLive`). */
+  private warmAt = "";
 
   constructor(
     opts: WorldViewOptions,
@@ -535,7 +558,143 @@ class View implements WorldView {
     this.loneBaking.clear();
     // headings to the nearest of an entity's count from the view's yaw, as the unturned views' are from east
     this.entityList.reproject(viewTurn(next));
+    // live scenes are voxelised at the view's yaw
+    this.liveTiles?.forget();
+    this.warmAt = "";
     this.invalidate();
+  }
+
+  // ---------------------------------------------------------------- live (D-243)
+
+  get live(): LiveCamera | null {
+    return this.liveCam ? { ...this.liveCam } : null;
+  }
+
+  set live(c: LiveCamera | null) {
+    if (this.stopped) return;
+    const was = this.liveReady ? this.liveCam : null;
+    this.endTurn(); // the app takes over
+    this.liveCam = c ? { ...c } : null;
+    this.liveHold = c ? null : was;
+    this.dirty = true;
+  }
+
+  turn(delta: 1 | -1, opts: { duration?: number } = {}): Promise<void> {
+    const duration = Math.max(0, opts.duration ?? TURN_MS);
+    if (this.stopped) return Promise.resolve();
+    if (!duration && !this.turning) {
+      this.liveCam = null;
+      this.viewCamera.rotate(delta);
+      return Promise.resolve();
+    }
+    return new Promise((done) => {
+      const t = this.turning;
+      if (!t) {
+        // from where it's drawn: the camera's rotation, or the live yaw the app left it at
+        const from = this.liveCam && this.liveCam.pitch === undefined ? this.liveCam.yaw : 90 * this.cam.rotation;
+        this.turning = { from, to: 90 * (Math.round(from / 90) + delta), t0: null, asked: null, duration, done: [done] };
+      } else {
+        // carrying on from where it is
+        if (t.t0 !== null) {
+          t.from = this.liveCam?.yaw ?? t.from;
+          t.t0 = null;
+          t.asked = null;
+        }
+        t.to += 90 * delta;
+        t.duration = duration;
+        t.done.push(done);
+      }
+      this.dirty = true;
+    });
+  }
+
+  /** The turn under way is over (or let go): the baked tiles show, and those waiting on it hear. */
+  private endTurn(): void {
+    const t = this.turning;
+    if (!t) return;
+    this.turning = null;
+    this.liveCam = null;
+    this.dirty = true;
+    for (const f of t.done) f();
+  }
+
+  /** The live renderer, null until its chunk (the baker's passes, kept out of a view that never goes live) has loaded. */
+  private liveTilesNow(): LiveTiles | null {
+    this.liveLoad ??= import("./liveTiles").then(
+      ({ LiveTiles }) => {
+        if (this.stopped) return;
+        this.liveTiles = new LiveTiles(
+          this.compositor.gl,
+          bakeInit(this.w, [], false).style,
+          this.w.tileSize,
+          this.rs,
+          async (tx, ty) => {
+            const { slice } = await tileSlice(this.w, { rotation: 0, tx, ty });
+            return this.service.meshLive(tx, ty, slice, this.tileEdits.removedFor(tx, ty));
+          },
+          () => (this.dirty = true),
+        );
+        this.dirty = true;
+      },
+      (e: unknown) => this.service.onError(`live view: ${e instanceof Error ? e.message : String(e)}`),
+    );
+    return this.liveTiles;
+  }
+
+  /** The projection a live yaw draws in (rotation 0), and whether sprites face the nearest quarter turn. */
+  private liveProjection(c: LiveCamera): Projection {
+    return c.pitch === undefined ? turnedProjection(this.cam.projection, c.yaw) : turnedProjection(pitchedProjection(c.pitch), c.yaw);
+  }
+
+  /** The view (art px) a live projection shows, and the tiles in and near it with their heights. */
+  private liveRefs(p: Projection): { view: ViewRect; snap: ReturnType<typeof liveOrigin>; refs: LiveTileRef[] } {
+    const cam = this.cam;
+    const snap = liveOrigin(cam.fx, cam.fy, cam.fh, p, cam.internalWidth, cam.internalHeight);
+    // a pixel more each way: the fraction shifts the image up to one
+    const view = { left: snap.left, top: snap.top, width: cam.internalWidth + 1, height: cam.internalHeight + 1 };
+    const refs = this.tiles.inView(0, view, p).map((t) => {
+      const [lo, hi] = this.tiles.range(t.tx, t.ty);
+      return { tx: t.tx, ty: t.ty, visible: t.visible, lo, hi };
+    });
+    return { view, snap, refs };
+  }
+
+  /**
+   * A turn a frame on: until the scenes along its way are meshed it waits (the baked view stays), then the camera takes
+   * its new rotation (whose tiles bake meanwhile) and the live yaw eases there; there, once those tiles are drawn, it ends.
+   */
+  private stepTurn(now: number): void {
+    const t = this.turning;
+    if (!t) return;
+    if (t.t0 === null) {
+      const lt = this.liveTilesNow();
+      let missing = lt ? 0 : 1;
+      if (lt) for (const k of TURN_SAMPLES) missing += lt.want(this.liveRefs(turnedProjection(this.cam.projection, t.from + (t.to - t.from) * k)).refs);
+      t.asked ??= now;
+      if (missing && now - t.asked < TURN_WAIT_MS) return;
+      this.cam.rotation = (((Math.round(t.to / 90) % 4) + 4) % 4) as Rotation;
+      // not meshed yet (the first turn here): at once, as before; they're meshed ahead for the next
+      if (missing) return this.endTurn();
+      t.t0 = now;
+    }
+    const k = Math.min(1, (now - t.t0) / t.duration);
+    if (k >= 1 && this.liveCam?.yaw === t.to && this.bakedComplete) return this.endTurn();
+    const e = k * k * (3 - 2 * k);
+    this.liveCam = { yaw: k >= 1 ? t.to : t.from + (t.to - t.from) * e };
+    this.dirty = true;
+  }
+
+  /**
+   * Once the view has turned or been drawn live, its scenes are meshed ahead while nothing else bakes, for the way to each
+   * neighbouring quarter turn: the next turn starts at once.
+   */
+  private warmLive(): void {
+    if (!this.liveTiles || this.turning || this.liveCam) return;
+    const at = `${this.cam.rotation}:${this.cam.snapped().left},${this.cam.snapped().top}`;
+    if (at === this.warmAt) return;
+    this.warmAt = at;
+    const base = 90 * this.cam.rotation;
+    for (const k of [0, 0.5, -0.5, 1, -1]) this.liveTiles.want(this.liveRefs(turnedProjection(this.cam.projection, base + 90 * k)).refs);
   }
 
   // ---------------------------------------------------------------- state
@@ -575,7 +734,7 @@ class View implements WorldView {
   }
 
   /** The cell decal for a frame (D-233): in render units, the view's (u, v) → the board's (x, y) worked out for its rotation. */
-  private decalFrame(info: FrameInfo): DecalFrame | null {
+  private decalFrame(info: FrameInfo, rotation: Rotation): DecalFrame | null {
     const d = this.decal;
     if (!d) return null;
     const rs = info.renderScale;
@@ -584,14 +743,14 @@ class View implements WorldView {
       heights: d.heights.map((h) => h * rs),
       w: d.w,
       h: d.h,
-      toBoard: decalTransform(d.toWorld, rs, info.rotation),
+      toBoard: decalTransform(d.toWorld, rs, rotation),
       grid: d.grid ?? null,
       focus: d.focus ?? null,
     };
   }
 
   /** This frame's depth of field, in render units in the camera's rotation. */
-  private dofFrame(info: FrameInfo): DofFrame | null {
+  private dofFrame(info: FrameInfo, turn: { rotation: Rotation; projection: Projection }): DofFrame | null {
     const d = this.dof;
     if (!d || d.blur === 0) return null;
     const rs = info.renderScale;
@@ -599,10 +758,10 @@ class View implements WorldView {
     let focus: DofFrame["focus"];
     if ("area" in f) {
       const [x0, y0, x1, y1] = f.area;
-      focus = { area: [...rotateXY(x0 * rs, y0 * rs, info.rotation), ...rotateXY(x1 * rs, y1 * rs, info.rotation)] };
+      focus = { area: [...rotateXY(x0 * rs, y0 * rs, turn.rotation), ...rotateXY(x1 * rs, y1 * rs, turn.rotation)] };
     } else {
       const p = info.project(f.x, f.y, 0);
-      const [a, b, c] = sumUV(info.projection);
+      const [a, b, c] = sumUV(turn.projection);
       focus = { row: a * p.sx + b * p.sy + c * p.depth };
     }
     return { focus, range: (d.range ?? 3) * rs, falloff: (d.falloff ?? 6) * rs, blur: d.blur ?? 3 };
@@ -667,6 +826,7 @@ class View implements WorldView {
     variants: readonly ("plain" | "bare" | "cutaway")[] = ["plain", "bare", "cutaway"],
   ): void {
     const r = this.cam.rotation;
+    this.liveTiles?.forget(tiles);
     for (const [tx, ty] of tiles)
       for (const rot of rotations)
         for (const v of variants) {
@@ -834,6 +994,30 @@ class View implements WorldView {
     };
   }
 
+  /** A live frame (D-243): its info for layers and entities (sprites of the nearest quarter turn), projection, view and tiles. */
+  private liveFrame(c: LiveCamera) {
+    const p = this.liveProjection(c);
+    const { view, snap, refs } = this.liveRefs(p);
+    const missing = this.liveTiles!.want(refs);
+    const cam = this.cam;
+    const rs = this.rs;
+    const info: FrameInfo = {
+      rotation: (((Math.round(c.yaw / 90) % 4) + 4) % 4) as Rotation,
+      focus: { x: cam.fx / rs, y: cam.fy / rs, h: cam.fh / rs },
+      zoom: cam.zoom,
+      view: { left: snap.left, top: snap.top, width: cam.internalWidth, height: cam.internalHeight },
+      night: this.night,
+      renderScale: rs,
+      // layers keep the sprites they baked for the view's projection
+      projection: cam.projection,
+      project: (x, y, h) => project(x * rs, y * rs, h * rs, 0, p),
+      isDrawn: () => true,
+    };
+    // lit as a bake in the view's projection turned that far would be
+    const yaw = c.pitch === undefined ? (cam.projection.yaw ?? 0) + c.yaw : c.yaw;
+    return { info, projection: p, yaw, snap, view, refs, missing };
+  }
+
   private readonly frame = (now: number): void => {
     if (this.stopped) return;
     this.frameNo++;
@@ -842,13 +1026,29 @@ class View implements WorldView {
     const dt = clock.dt;
     this.lastT = now;
     this.controllerHost.update(dt, clock);
+    this.stepTurn(now);
     const cam = this.cam;
     const r = cam.rotation;
-    this.entityList.request(r);
     const snap = cam.snapped();
+    // the baked view of the camera's rotation: what's baked for it; and what this frame shows, live (D-243) or that
     const info = this.frameInfo(snap);
+    // let go of: drawn on until the baked view is whole, as a turn lands
+    if (this.liveHold && this.bakedComplete) {
+      this.liveHold = null;
+      this.dirty = true;
+    }
+    const liveCam = this.liveCam ?? this.liveHold;
+    const lf = liveCam && this.liveTilesNow() ? this.liveFrame(liveCam) : null;
+    // the baked view until the live renderer has loaded and the tiles in view are meshed; then live, tiles panned into
+    // filling in as they're meshed
+    this.liveReady = !!lf && (this.liveReady || lf.missing === 0);
+    const live = this.liveReady ? lf : null;
+    const shown = live?.info ?? info;
+    // screen passes (fog, depth of field, the decal) follow the frame as it's drawn: live, rotation 0 in its projection
+    const passTurn = live ? { rotation: 0 as Rotation, projection: live.projection } : { rotation: r, projection: cam.projection };
+    this.entityList.request(shown.rotation);
     const layers = this.layerList.enabled();
-    for (const layer of layers) if (layer.update?.(dt, info, clock)) this.dirty = true;
+    for (const layer of layers) if (layer.update?.(dt, shown, clock)) this.dirty = true;
 
     // tiles: the visible ones, then ahead of the camera's motion and where asked, then around the view
     const order = this.tiles.inView(r, info.view);
@@ -877,6 +1077,7 @@ class View implements WorldView {
     // the view); while it moves, the look-ahead has the tiles that matter
     const still = Math.hypot(this.motion.vx, this.motion.vy) < IDLE_SPEED;
     const busy = !still || this.wanted.some((t) => !this.bakedFor(t));
+    if (!busy) this.warmLive();
     const idle = this.idleBake && !busy ? this.nextIdle(r, info) : null;
     if (idle) this.idleAsked.add(tileKey(idle.rotation, idle.tx, idle.ty, false, false, idle.cutaway));
     this.service.want(idle ? [...this.wanted, idle] : this.wanted);
@@ -910,6 +1111,14 @@ class View implements WorldView {
       for (const [key, e] of [...this.gpu]) if (e.ground) this.drop(key);
       grounds.length = 0;
     }
+    this.bakedComplete = complete;
+    if (live) {
+      // drawn live: the baked tiles wait (kept as drawn), the frame is whole once the scenes in view are here
+      drawTiles.length = 0;
+      grounds.length = 0;
+      complete = live.missing === 0;
+      missingTiles = live.missing;
+    }
 
     // ponytail: an underlay redraws the whole frame every frame; draw only when it changed if a still view's frames cost too much
     if (this.underlay) this.dirty = true;
@@ -917,7 +1126,7 @@ class View implements WorldView {
     if (this.dirty) {
       const sprites: SpriteInstance[] = [];
       for (const layer of layers) {
-        const s = layer.sprites?.(info);
+        const s = layer.sprites?.(shown);
         if (!s) continue;
         for (const d of s.list) sprites.push(d);
         if (!s.complete) complete = false;
@@ -928,14 +1137,14 @@ class View implements WorldView {
       const fog: (FogDraw | SteamDraw)[] = [];
       const overlays: OverlayDraw[] = [];
       for (const layer of layers) {
-        const pass = layer.screenPass?.(info);
+        const pass = layer.screenPass?.(shown);
         if (!pass) continue;
         if (pass.type === "overlay") {
           overlays.push({ id: layer.id, draw: pass.draw });
           continue;
         }
         if (pass.type === "steam") {
-          fog.push({ id: layer.id, steam: { ...pass.frame, projection: info.projection, night: info.night } });
+          fog.push({ id: layer.id, steam: { ...pass.frame, projection: passTurn.projection, night: info.night } });
           continue;
         }
         if (pass.field !== this.fogFields.get(layer.id)) {
@@ -944,7 +1153,7 @@ class View implements WorldView {
         }
         fog.push({
           id: layer.id,
-          frame: { ...pass.frame, rotation: info.rotation, projection: info.projection, renderScale: info.renderScale, night: info.night },
+          frame: { ...pass.frame, rotation: passTurn.rotation, projection: passTurn.projection, renderScale: info.renderScale, night: info.night },
         });
       }
       // a layer taken out of the view: its pass goes with it
@@ -953,7 +1162,7 @@ class View implements WorldView {
           this.compositor.setFogField(null, id);
           this.fogFields.delete(id);
         }
-      const ents = this.entityList.draws(r, info.project, info.isDrawn);
+      const ents = this.entityList.draws(shown.rotation, shown.project, shown.isDrawn);
       if (!ents.complete) complete = false;
       for (const d of ents.list) sprites.push(d);
       // revealing entities: the bare tiles under each (asked for from the next frame); each sees through once all of
@@ -966,7 +1175,7 @@ class View implements WorldView {
         if (under) for (const b of under) bareSet.add(b);
         else s.reveal = null; // this frame's draw only; the entity keeps its reveal
       });
-      const bare = [...bareSet];
+      const bare = live ? [] : [...bareSet];
       if (this.replacing && !complete) {
         // hold: the view being replaced keeps the canvas until this one has a whole frame
         drawn = false;
@@ -976,19 +1185,21 @@ class View implements WorldView {
           this.replacing = null;
           old.destroy();
         }
+        const at = live?.snap ?? snap;
         const frameParams = {
-          left: snap.left,
-          top: snap.top,
-          fracX: snap.fracX,
-          fracY: snap.fracY,
+          left: at.left,
+          top: at.top,
+          fracX: at.fracX,
+          fracY: at.fracY,
           zoom: cam.zoom,
-          depthRange: this.depthRange,
-          projection: cam.projection,
-          dof: this.dofFrame(info),
-          decal: this.decalFrame(info),
+          depthRange: live ? this.depthRangeFor(live.projection) : this.depthRange,
+          projection: passTurn.projection,
+          dof: this.dofFrame(shown, passTurn),
+          decal: this.decalFrame(shown, passTurn.rotation),
           night: info.night,
         };
-        const lone = this.loneList.length ? this.loneFor(r) : [];
+        if (live) drawTiles.push(this.liveTiles!.draw(live.refs, { projection: live.projection, yaw: live.yaw, ...live.view }));
+        const lone = this.loneList.length && !live ? this.loneFor(r) : [];
         this.redrawLast = () => this.compositor.render(frameParams, drawTiles, sprites, fog, bare, grounds, lone, overlays);
         if (this.underlay) this.compositor.setUnderlay(this.underlay());
         this.redrawLast();
@@ -1401,6 +1612,9 @@ class View implements WorldView {
     void this.controllerHost.use(null);
     this.layerList.dispose();
     this.service.dispose();
+    this.endTurn();
+    this.liveTiles?.dispose();
+    this.liveTiles = null;
     for (const e of this.gpu.values()) if (e.img) this.compositor.release(e.img);
     this.gpu.clear();
     for (const img of this.loneImages.values()) if (img) this.compositor.release(img);

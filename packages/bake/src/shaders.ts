@@ -1,6 +1,6 @@
 /** GLSL ES 3.00 sources for the bake passes. See docs/architecture.md §8.1. */
 
-const ATTRIBS = /* glsl */ `
+export const ATTRIBS = /* glsl */ `
 layout(location = 0) in vec3 aPos;     // grid x, y, height steps
 layout(location = 1) in vec3 aNormal;  // true 3D, z up
 layout(location = 2) in vec3 aMat;     // material, face kind, ambient occlusion
@@ -141,6 +141,7 @@ uniform sampler2D uShadowMap;
 uniform vec4 uLightRect;
 uniform vec2 uLightDepth;
 uniform vec4 uOwned;         // x0, y0, x1, y1 (cells)
+uniform int uOwnedOnly;      // 1: nothing outside uOwned is drawn (a live frame's tiles, each its own)
 uniform float uAoStrength;
 uniform float uScale;
 
@@ -727,6 +728,7 @@ int strataRampAt(int set, float h, out float above) {
 }
 
 void main() {
+  if (uOwnedOnly == 1 && !(vCell.x >= uOwned.x && vCell.y >= uOwned.y && vCell.x < uOwned.z && vCell.y < uOwned.w)) discard;
   int mat = int(vMat.x + 0.5);
   int kind = int(vMat.y + 0.5);
   bool vertical = kind == 2 || kind == 3;
@@ -1078,6 +1080,7 @@ vec3 groundShape(vec2 grid) {
 const FIELD_VERTEX = /* glsl */ `
 const int FACE_WATER = 5;  // as GBUFFER_FS
 uniform isampler2D uWallList;  // wall draws: micro-cells (row-major index) with a wall on uWallEdge, 4096 per row
+uniform ivec4 uDrawRect;       // only these micro-cells (x0, y0, w, h; w 0: all): a live tile's own (Baker.liveFrame)
 // One vertex of the instance. pos: world cells and steps. hm: its height in
 // micro-steps; corner: the micro-corner it sits on (for AO). kind: face kind.
 void fieldVertex(out vec3 pos, out vec3 nrm, out int kind, out ivec2 corner, out float hm, out ivec2 m) {
@@ -1087,10 +1090,14 @@ void fieldVertex(out vec3 pos, out vec3 nrm, out int kind, out ivec2 corner, out
   int item = gl_VertexID / 6;
   int vid = gl_VertexID % 6;
   if (uWallEdge < 0) {
-    m = ivec2(item % ms.x, item / ms.x);
+    // tops and water: one micro-cell each of the rectangle drawn
+    ivec2 lo = uDrawRect.z > 0 ? uDrawRect.xy : ivec2(0);
+    ivec2 n = uDrawRect.z > 0 ? uDrawRect.zw : ms;
+    m = ivec2(item % n.x, item / n.x);
     // draw nearest micro-cells first so hidden fragments fail the depth test early
-    if (uNearFirst.x == 1) m.x = ms.x - 1 - m.x;
-    if (uNearFirst.y == 1) m.y = ms.y - 1 - m.y;
+    if (uNearFirst.x == 1) m.x = n.x - 1 - m.x;
+    if (uNearFirst.y == 1) m.y = n.y - 1 - m.y;
+    m += lo;
   } else {
     int cell = texelFetch(uWallList, ivec2(item % 4096, item / 4096), 0).r;
     m = ivec2(cell % ms.x, cell / ms.x);
@@ -1183,6 +1190,8 @@ void fieldVertex(out vec3 pos, out vec3 nrm, out int kind, out ivec2 corner, out
       else v = j == 0 ? vec3(pb, tb) : j == 1 ? vec3(pb, bb) : cr;
     }
   }
+  // a wall of a micro-cell outside the rectangle drawn: nothing
+  if (uDrawRect.z > 0 && (any(lessThan(m, uDrawRect.xy)) || any(greaterThanEqual(m, uDrawRect.xy + uDrawRect.zw)))) v = vec3(pa, ta);
   hm = v.z;
   pos = vec3(v.xy, v.z / k);
   corner = m + (distance(v.xy, pa) <= distance(v.xy, pb) ? CORNER_OFF[ec.x] : CORNER_OFF[ec.y]);
