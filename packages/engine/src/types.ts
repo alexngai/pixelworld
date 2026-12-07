@@ -538,6 +538,14 @@ export interface ViewTools {
   tileBakes(): TileBake[];
   /** Redraw the last frame n times, waiting for the GPU each time: mean milliseconds per frame. */
   timeFrames(n: number): number;
+  /** What the live view prototype (`@pixelworlds/engine/live`) meshes from: the bake's init, and slices of the world. */
+  liveSource(): LiveSource;
+}
+
+/** The world as the bake workers get it (prototype, `@pixelworlds/engine/live`). */
+export interface LiveSource {
+  init: import("./runtime/protocol").InitMessage;
+  slice(x0: number, y0: number, x1: number, y1: number): Promise<import("./runtime/protocol").TerrainSlice>;
 }
 
 export interface WorldView extends ControllerView {

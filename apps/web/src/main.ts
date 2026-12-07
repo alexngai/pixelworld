@@ -16,6 +16,7 @@ import { stylePack } from "./styles";
 import { verticalExaggeration, type WorldManifest } from "@pixelworlds/world-format";
 import { inspectOnAltClick, inspector, type Inspection } from "./inspect";
 import { viewerPlugins } from "./plugins";
+import { installLiveView } from "./liveView";
 import { resolveStartTiles, resolveTileSource, resolveWorldUrl } from "../../site/src/worlds";
 
 /**
@@ -487,6 +488,8 @@ async function main() {
     updateHud();
   });
 
+  // live=1: the live view prototype (src/liveView.ts)
+  if (params.has("live")) installLiveView(view);
   const inspect = inspector(view);
   inspectOnAltClick(canvas, inspect);
   window.__pixelworld = {

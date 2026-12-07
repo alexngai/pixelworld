@@ -1,6 +1,6 @@
 /** GLSL ES 3.00 sources for the bake passes. See docs/architecture.md §8.1. */
 
-const ATTRIBS = /* glsl */ `
+export const ATTRIBS = /* glsl */ `
 layout(location = 0) in vec3 aPos;     // grid x, y, height steps
 layout(location = 1) in vec3 aNormal;  // true 3D, z up
 layout(location = 2) in vec3 aMat;     // material, face kind, ambient occlusion

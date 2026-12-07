@@ -1,8 +1,9 @@
 import { EDGE_NEIGHBOR, NO_WATER, PIECES, STEP_WORLD, SUN_DIR, rotateXY, rotationMat2, type Rotation } from "@pixelworlds/grid";
 import { TEXEL_ROW, type InstancedBatch, type MeshData, type TerrainField } from "@pixelworlds/generators";
 import { SHADES, type MaterialTables } from "@pixelworlds/style";
-import { ISO_PROJECTION, asScene, lightBasis, lightBounds, pixelRect, screenBounds, type BakeScene, type Ownership, type Projection } from "./bounds";
+import { ISO_PROJECTION, asScene, lightBasis, lightBounds, pixelRect, screenBounds, type BakeScene, type LightBasis, type LightBounds, type Ownership, type Projection } from "./bounds";
 import { Uniforms, compileProgram, createTexture, depthTexture, framebuffer, rgba8Texture, type GL } from "./gl";
+import { FACE_BYTES, QUAD_GBUFFER_VS, QUAD_SHADOW_VS, type FaceSet } from "./faces";
 import {
   COMPOSITE_FS,
   FIELD_AO_FS,
@@ -90,6 +91,8 @@ interface UploadedMesh {
   instances: number;
   /** One-pixel lines (MeshData.primitive "lines", D-098), instanced or not: drawn as GL lines, and casting no shadow. */
   lines: boolean;
+  /** A face set's quads (faces.ts): four-corner strips. */
+  strip?: boolean;
   /** The mesh's texels (MeshData.texels), or null. */
   texels: WebGLTexture | null;
 }
@@ -149,6 +152,10 @@ export class Baker {
   private fieldG: Program;
   private fieldAo: Program;
   private fieldShape: Program;
+  /** Rectangles stored a record each (faces.ts): the G-buffer and shadow programs fed from one. */
+  private gQuad: Program;
+  private shadowQuad: Program;
+  private faceSets = new WeakMap<FaceSet, UploadedMesh>();
   private meshes = new WeakMap<MeshData, UploadedMesh>();
   private batches = new WeakMap<InstancedBatch, UploadedMesh>();
   private fields = new WeakMap<TerrainField, UploadedField>();
@@ -169,6 +176,8 @@ export class Baker {
     this.fieldG = program(FIELD_GBUFFER_VS, FIELD_GBUFFER_FS);
     this.fieldAo = program(FULLSCREEN_VS, FIELD_AO_FS);
     this.fieldShape = program(FULLSCREEN_VS, FIELD_SHAPE_FS);
+    this.gQuad = program(QUAD_GBUFFER_VS, GBUFFER_FS);
+    this.shadowQuad = program(QUAD_SHADOW_VS, SHADOW_FS);
     this.emptyVao = gl.createVertexArray()!;
     this.noTexels = createTexture(gl, 1, 1, gl.R8UI, gl.RED_INTEGER, gl.UNSIGNED_BYTE, new Uint8Array(1));
   }
@@ -227,6 +236,36 @@ export class Baker {
     return { vao, buffers, count: mesh.vertexCount, instances: batch ? batch.offsets.length / 3 : 0, lines: mesh.primitive === "lines", texels };
   }
 
+  /** A face set's records as instances of one quad (six vertices made in the vertex shader). */
+  uploadFaces(fs: FaceSet): UploadedMesh {
+    const existing = this.faceSets.get(fs);
+    if (existing) return existing;
+    const gl = this.gl;
+    const vao = gl.createVertexArray()!;
+    gl.bindVertexArray(vao);
+    const buf = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, fs.data, gl.STATIC_DRAW);
+    const at = (loc: number, size: number, type: number, offset: number, int: boolean) => {
+      gl.enableVertexAttribArray(loc);
+      if (int) gl.vertexAttribIPointer(loc, size, type, FACE_BYTES, offset);
+      else gl.vertexAttribPointer(loc, size, type, false, FACE_BYTES, offset);
+      gl.vertexAttribDivisor(loc, 1);
+    };
+    at(0, 3, gl.FLOAT, 0, false);
+    at(1, 3, gl.FLOAT, 12, false);
+    at(2, 2, gl.UNSIGNED_SHORT, 24, true);
+    at(3, 4, gl.UNSIGNED_BYTE, 28, true);
+    at(4, 1, gl.UNSIGNED_SHORT, 32, true);
+    at(5, 2, gl.UNSIGNED_SHORT, 36, true);
+    at(6, 1, gl.UNSIGNED_INT, 40, true);
+    gl.bindVertexArray(null);
+    const texels = fs.texels?.length ? this.texelTexture(fs.texels) : null;
+    const up: UploadedMesh = { vao, buffers: [buf], count: 4, instances: fs.count, lines: false, strip: true, texels };
+    this.faceSets.set(fs, up);
+    return up;
+  }
+
   /** Texels as an R8UI texture TEXEL_ROW wide, row after row. */
   private texelTexture(texels: Uint8Array): WebGLTexture {
     const gl = this.gl;
@@ -262,6 +301,12 @@ export class Baker {
       if (!up) continue;
       this.free(up);
       this.batches.delete(b);
+    }
+    for (const fs of sc.faces ?? []) {
+      const up = this.faceSets.get(fs);
+      if (!up) continue;
+      this.free(up);
+      this.faceSets.delete(fs);
     }
     for (const f of sc.fields ?? []) {
       const up = this.fields.get(f);
@@ -364,7 +409,7 @@ export class Baker {
   }
 
   /** water: also draw the water planes (D-094; the G-buffer pass, not the shadow map's). */
-  private drawFields(u: Uniforms, fields: TerrainField[], rotation: Rotation, water = false): void {
+  private drawFields(u: Uniforms, fields: TerrainField[], rotation: Rotation, water = false, front: readonly number[] = frontEdges(rotation)): void {
     const gl = this.gl;
     for (const f of fields) {
       const up = this.uploadField(f);
@@ -381,7 +426,7 @@ export class Baker {
       gl.bindTexture(gl.TEXTURE_2D, up.walls[0]!.list); // unused, but an integer texture
       gl.drawArrays(gl.TRIANGLES, 0, 6 * up.instances);
       // walls: only micro-cells that have one on an edge facing the viewer
-      for (const e of frontEdges(rotation)) {
+      for (const e of front) {
         const w = up.walls[e]!;
         if (!w.count) continue;
         gl.uniform1i(u.loc("uWallEdge"), e);
@@ -409,7 +454,7 @@ export class Baker {
         gl.activeTexture(gl.TEXTURE0);
       }
       gl.bindVertexArray(d.vao);
-      if (d.instances) gl.drawArraysInstanced(d.lines ? gl.LINES : gl.TRIANGLES, 0, d.count, d.instances);
+      if (d.instances) gl.drawArraysInstanced(d.lines ? gl.LINES : d.strip ? gl.TRIANGLE_STRIP : gl.TRIANGLES, 0, d.count, d.instances);
       else gl.drawArrays(d.lines ? gl.LINES : gl.TRIANGLES, 0, d.count);
     }
   }
@@ -492,22 +537,7 @@ export class Baker {
         gl.viewport(0, 0, sw, sh);
         gl.clearDepth(1);
         gl.clear(gl.DEPTH_BUFFER_BIT);
-        for (const { prog, u } of [this.shadow, this.fieldShadow]) {
-          gl.useProgram(prog);
-          gl.uniformMatrix2fv(u.loc("uRot"), false, rot);
-          gl.uniform1f(u.loc("uStepWorld"), STEP_WORLD);
-          gl.uniform3fv(u.loc("uSun"), basis.sun);
-          gl.uniform3fv(u.loc("uLightRight"), basis.right);
-          gl.uniform3fv(u.loc("uLightUp"), basis.up);
-          gl.uniform4fv(u.loc("uLightRect"), lb.rect);
-          gl.uniform2fv(u.loc("uLightDepth"), lb.depth);
-        }
-        gl.useProgram(this.shadow.prog);
-        this.drawScene(draws.filter((d) => !d.lines));
-        if (fields.length) {
-          gl.useProgram(this.fieldShadow.prog);
-          this.drawFields(this.fieldShadow.u, fields, rotation);
-        }
+        this.shadowPass(draws, fields, rotation, basis, lb);
       }
 
       // the cut's heights, and which way the camera is: across the projection's screen axes, the way depth grows
@@ -525,58 +555,7 @@ export class Baker {
       gl.clearColor(0, 0, 0, 0);
       gl.clearDepth(1);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      for (const { prog, u } of [this.g, this.fieldG]) {
-        gl.useProgram(prog);
-        const t = style.tables;
-        gl.uniformMatrix2fv(u.loc("uRot"), false, rot);
-        gl.uniform3fv(u.loc("uProjX"), proj.x);
-        gl.uniform3fv(u.loc("uProjY"), proj.y);
-        gl.uniform3fv(u.loc("uProjD"), proj.d);
-        gl.uniform1i(u.loc("uSnap"), proj.yaw ? 1 : 0);
-        gl.uniform2f(u.loc("uOrigin"), origin[0], origin[1]);
-        gl.uniform2f(u.loc("uSize"), gw, gh);
-        gl.uniform2fv(u.loc("uDepthRange"), depthRange);
-        gl.uniform1f(u.loc("uStepWorld"), STEP_WORLD);
-        gl.uniform1f(u.loc("uScale"), scale);
-        gl.uniform3fv(u.loc("uSun"), basis.sun);
-        gl.uniform3fv(u.loc("uLightRight"), basis.right);
-        gl.uniform3fv(u.loc("uLightUp"), basis.up);
-        // A lit top face lands on shade 4; the right (+x) face two shades lower (canonical SUN_DIR even when yaw-turned).
-        const refSun = options.sun ? basis.sun : SUN_DIR;
-        const spacing = (refSun[2] - refSun[0]) / 2;
-        gl.uniform3f(u.loc("uLightLevels"), refSun[2], spacing, 1.6);
-        gl.uniform1i(u.loc("uShadowEnabled"), options.shadows ? 1 : 0);
-        gl.uniform4fv(u.loc("uLightRect"), lb.rect);
-        gl.uniform2fv(u.loc("uLightDepth"), lb.depth);
-        const o = owned === "all" ? [-1e9, -1e9, 1e9, 1e9] : [owned.x0, owned.y0, owned.x1, owned.y1];
-        gl.uniform4fv(u.loc("uOwned"), o);
-        gl.uniform1f(u.loc("uAoStrength"), style.aoStrength);
-        gl.uniform4fv(u.loc("uSurfaces"), t.surfaces);
-        gl.uniform4fv(u.loc("uStrataMin"), t.strataMin);
-        gl.uniform4iv(u.loc("uStrataRamp"), t.strataRamp);
-        gl.uniform4iv(u.loc("uStrataCount"), t.strataCount);
-        gl.uniform4iv(u.loc("uProvinceSet"), t.provinceSet);
-        gl.uniform4fv(u.loc("uRoads"), t.roads);
-        gl.uniform4fv(u.loc("uPaths"), t.paths);
-        gl.uniform1i(u.loc("uAsphaltRamp"), t.asphaltRamp);
-        gl.uniform1i(u.loc("uMarkingRamp"), t.markingRamp);
-        gl.uniform1i(u.loc("uRailRamp"), t.railRamp);
-        gl.uniform4fv(u.loc("uLanes"), t.lanes);
-        gl.uniform1i(u.loc("uLaneRamp"), t.laneRamp);
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, shadowTex);
-        gl.uniform1i(u.loc("uShadowMap"), 0);
-        gl.uniform1i(u.loc("uFaceTexels"), TEXEL_UNIT);
-        gl.uniform1i(u.loc("uCutOn"), cutTex ? 1 : 0);
-        gl.uniform1i(u.loc("uCutMask"), CUT_UNIT);
-        gl.uniform2i(u.loc("uCutOrigin"), cut?.x0 ?? 0, cut?.y0 ?? 0);
-        gl.uniform3fv(u.loc("uToward"), toward);
-        const sr = style.steepRock;
-        gl.uniform1i(u.loc("uSteepDrop"), sr?.drop ?? 0);
-        gl.uniform1i(u.loc("uRockSurface"), sr?.rockSurface ?? -1);
-        gl.uniform1i(u.loc("uWaterSurface"), sr?.waterSurface ?? -1);
-        gl.uniform1i(u.loc("uSnowSurface"), sr?.snowSurface ?? -1);
-      }
+      this.gUniforms(rot, proj, origin, gw, gh, depthRange, basis, options.sun ? basis.sun : SUN_DIR, options.shadows ? shadowTex : null, lb, owned, toward, cut ?? null);
       gl.activeTexture(gl.TEXTURE0 + CUT_UNIT);
       gl.bindTexture(gl.TEXTURE_2D, cutTex);
       gl.activeTexture(gl.TEXTURE0);
@@ -594,22 +573,7 @@ export class Baker {
       outFb = framebuffer(gl, outTex, null);
       gl.viewport(0, 0, rect.width, rect.height);
       gl.disable(gl.DEPTH_TEST);
-      gl.useProgram(this.comp.prog);
-      {
-        const u = this.comp.u;
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, gTex);
-        gl.uniform1i(u.loc("uG"), 0);
-        gl.activeTexture(gl.TEXTURE1);
-        gl.bindTexture(gl.TEXTURE_2D, gDepth);
-        gl.uniform1i(u.loc("uDepth"), 1);
-        gl.uniform2i(u.loc("uPad"), PAD, PAD);
-        gl.uniform2i(u.loc("uOrigin"), rect.left, rect.top);
-        gl.uniform2fv(u.loc("uDepthRange"), depthRange);
-        gl.uniform1f(u.loc("uDepthBase"), depthBase);
-        gl.uniform1f(u.loc("uOutlineThreshold"), style.outlineThreshold * scale);
-        gl.uniform1i(u.loc("uShades"), SHADES);
-      }
+      this.compUniforms(gTex, gDepth, rect.left, rect.top, depthRange, depthBase);
       gl.bindVertexArray(this.emptyVao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
@@ -631,4 +595,267 @@ export class Baker {
       for (const tex of [shadowTex, gTex, gDepth, outTex, cutTex]) if (tex) gl.deleteTexture(tex);
     }
   }
+  /** The shadow map: the scene's casters seen from the sun, into the bound framebuffer. */
+  private shadowPass(draws: UploadedMesh[], fields: TerrainField[], rotation: Rotation, basis: LightBasis, lb: LightBounds, faces: UploadedMesh[] = []): void {
+    const gl = this.gl;
+    for (const { prog, u } of [this.shadow, this.fieldShadow, this.shadowQuad]) {
+      gl.useProgram(prog);
+      gl.uniformMatrix2fv(u.loc("uRot"), false, rotationMat2(rotation));
+      gl.uniform1f(u.loc("uStepWorld"), STEP_WORLD);
+      gl.uniform3fv(u.loc("uSun"), basis.sun);
+      gl.uniform3fv(u.loc("uLightRight"), basis.right);
+      gl.uniform3fv(u.loc("uLightUp"), basis.up);
+      gl.uniform4fv(u.loc("uLightRect"), lb.rect);
+      gl.uniform2fv(u.loc("uLightDepth"), lb.depth);
+    }
+    gl.useProgram(this.shadow.prog);
+    this.drawScene(draws.filter((d) => !d.lines));
+    if (faces.length) {
+      gl.useProgram(this.shadowQuad.prog);
+      this.drawScene(faces);
+    }
+    if (fields.length) {
+      gl.useProgram(this.fieldShadow.prog);
+      this.drawFields(this.fieldShadow.u, fields, rotation);
+    }
+  }
+
+  /** The G-buffer programs' uniforms; the shadow map (or none) on unit 0. */
+  private gUniforms(
+    rot: Float32Array | number[],
+    proj: Projection,
+    origin: readonly [number, number],
+    gw: number,
+    gh: number,
+    depthRange: readonly [number, number],
+    basis: LightBasis,
+    refSun: readonly [number, number, number],
+    shadowTex: WebGLTexture | null,
+    lb: LightBounds,
+    owned: Ownership,
+    toward: readonly number[],
+    cut: { x0: number; y0: number } | null,
+  ): void {
+    const gl = this.gl;
+    const style = this.style!;
+    const t = style.tables;
+    const scale = style.renderScale ?? 1;
+    for (const { prog, u } of [this.g, this.fieldG, this.gQuad]) {
+      gl.useProgram(prog);
+      gl.uniformMatrix2fv(u.loc("uRot"), false, rot);
+      gl.uniform3fv(u.loc("uProjX"), proj.x);
+      gl.uniform3fv(u.loc("uProjY"), proj.y);
+      gl.uniform3fv(u.loc("uProjD"), proj.d);
+      gl.uniform1i(u.loc("uSnap"), proj.yaw ? 1 : 0);
+      gl.uniform2f(u.loc("uOrigin"), origin[0], origin[1]);
+      gl.uniform2f(u.loc("uSize"), gw, gh);
+      gl.uniform2fv(u.loc("uDepthRange"), depthRange);
+      gl.uniform1f(u.loc("uStepWorld"), STEP_WORLD);
+      gl.uniform1f(u.loc("uScale"), scale);
+      gl.uniform3fv(u.loc("uSun"), basis.sun);
+      gl.uniform3fv(u.loc("uLightRight"), basis.right);
+      gl.uniform3fv(u.loc("uLightUp"), basis.up);
+      // A lit top face lands on shade 4; the right (+x) face two shades lower (canonical SUN_DIR even when yaw-turned).
+      const spacing = (refSun[2] - refSun[0]) / 2;
+      gl.uniform3f(u.loc("uLightLevels"), refSun[2], spacing, 1.6);
+      gl.uniform1i(u.loc("uShadowEnabled"), shadowTex ? 1 : 0);
+      gl.uniform4fv(u.loc("uLightRect"), lb.rect);
+      gl.uniform2fv(u.loc("uLightDepth"), lb.depth);
+      const o = owned === "all" ? [-1e9, -1e9, 1e9, 1e9] : [owned.x0, owned.y0, owned.x1, owned.y1];
+      gl.uniform4fv(u.loc("uOwned"), o);
+      gl.uniform1f(u.loc("uAoStrength"), style.aoStrength);
+      gl.uniform4fv(u.loc("uSurfaces"), t.surfaces);
+      gl.uniform4fv(u.loc("uStrataMin"), t.strataMin);
+      gl.uniform4iv(u.loc("uStrataRamp"), t.strataRamp);
+      gl.uniform4iv(u.loc("uStrataCount"), t.strataCount);
+      gl.uniform4iv(u.loc("uProvinceSet"), t.provinceSet);
+      gl.uniform4fv(u.loc("uRoads"), t.roads);
+      gl.uniform4fv(u.loc("uPaths"), t.paths);
+      gl.uniform1i(u.loc("uAsphaltRamp"), t.asphaltRamp);
+      gl.uniform1i(u.loc("uMarkingRamp"), t.markingRamp);
+      gl.uniform1i(u.loc("uRailRamp"), t.railRamp);
+      gl.uniform4fv(u.loc("uLanes"), t.lanes);
+      gl.uniform1i(u.loc("uLaneRamp"), t.laneRamp);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+      gl.uniform1i(u.loc("uShadowMap"), 0);
+      gl.uniform1i(u.loc("uFaceTexels"), TEXEL_UNIT);
+      gl.uniform1i(u.loc("uCutOn"), cut ? 1 : 0);
+      gl.uniform1i(u.loc("uCutMask"), CUT_UNIT);
+      gl.uniform2i(u.loc("uCutOrigin"), cut?.x0 ?? 0, cut?.y0 ?? 0);
+      gl.uniform3fv(u.loc("uToward"), toward);
+      const sr = style.steepRock;
+      gl.uniform1i(u.loc("uSteepDrop"), sr?.drop ?? 0);
+      gl.uniform1i(u.loc("uRockSurface"), sr?.rockSurface ?? -1);
+      gl.uniform1i(u.loc("uWaterSurface"), sr?.waterSurface ?? -1);
+      gl.uniform1i(u.loc("uSnowSurface"), sr?.snowSurface ?? -1);
+    }
+  }
+
+  /** The composite program, in use, with the G-buffer on units 0 and 1. */
+  private compUniforms(gTex: WebGLTexture, gDepth: WebGLTexture, left: number, top: number, depthRange: readonly [number, number], depthBase: number): void {
+    const gl = this.gl;
+    const style = this.style!;
+    gl.useProgram(this.comp.prog);
+    const u = this.comp.u;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, gTex);
+    gl.uniform1i(u.loc("uG"), 0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, gDepth);
+    gl.uniform1i(u.loc("uDepth"), 1);
+    gl.uniform2i(u.loc("uPad"), PAD, PAD);
+    gl.uniform2i(u.loc("uOrigin"), left, top);
+    gl.uniform2fv(u.loc("uDepthRange"), depthRange);
+    gl.uniform1f(u.loc("uDepthBase"), depthBase);
+    gl.uniform1f(u.loc("uOutlineThreshold"), style.outlineThreshold * (style.renderScale ?? 1));
+    gl.uniform1i(u.loc("uShades"), SHADES);
+  }
+
+  // ── Live view (prototype): the bake's own passes at any linear projection, every frame, nothing read back ──
+
+  /** The shadow map of a sun fixed in the world (rotation 0), drawn into `keep`'s texture when it's the same size. */
+  liveShadow(scene: BakeScene, basis: LightBasis, lb: LightBounds, texel: number, keep: LiveShadow | null = null): LiveShadow {
+    const gl = this.gl;
+    const sw = Math.min(MAX_SHADOW, Math.max(1, Math.ceil((lb.rect[2] - lb.rect[0]) / texel)));
+    const sh = Math.min(MAX_SHADOW, Math.max(1, Math.ceil((lb.rect[3] - lb.rect[1]) / texel)));
+    let out = keep;
+    if (!out || out.size[0] !== sw || out.size[1] !== sh) {
+      if (out) this.freeLive(out);
+      const tex = depthTexture(gl, sw, sh);
+      out = { tex, fb: framebuffer(gl, null, tex), size: [sw, sh], basis, lb };
+    }
+    out.basis = basis;
+    out.lb = lb;
+    const draws = [...scene.meshes.map((m) => this.upload(m)), ...scene.batches.map((b) => this.uploadBatch(b))];
+    const faces = (scene.faces ?? []).map((fs) => this.uploadFaces(fs));
+    const fields = scene.fields ?? [];
+    fields.forEach((f) => this.uploadField(f));
+    gl.bindFramebuffer(gl.FRAMEBUFFER, out.fb);
+    gl.viewport(0, 0, sw, sh);
+    gl.disable(gl.CULL_FACE);
+    gl.disable(gl.BLEND);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LESS);
+    gl.depthMask(true);
+    gl.clearDepth(1);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    this.shadowPass(draws, fields, 0, basis, lb, faces);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindVertexArray(null);
+    return out;
+  }
+
+  /**
+   * One live frame: the G-buffer and composite passes over `f.width` × `f.height` screen pixels from `f.origin`, into
+   * `keep`'s buffers when they're the same size. The result's `out` holds what a bake reads back (palette index in R).
+   * `mark` is called after each pass ("g", "composite"), for timing.
+   */
+  liveFrame(scene: BakeScene, f: LiveFrame, shadow: LiveShadow | null, keep: LiveTarget | null = null, mark?: (pass: string) => void): LiveTarget {
+    const gl = this.gl;
+    const gw = f.width + 2 * PAD;
+    const gh = f.height + 2 * PAD;
+    let t = keep;
+    if (!t || t.width !== f.width || t.height !== f.height) {
+      if (t) this.freeLive(t);
+      const g = rgba8Texture(gl, gw, gh);
+      const depth = depthTexture(gl, gw, gh);
+      const out = rgba8Texture(gl, f.width, f.height);
+      t = { g, depth, gFb: framebuffer(gl, g, depth), out, outFb: framebuffer(gl, out, null), width: f.width, height: f.height };
+    }
+    const draws = [...scene.meshes.map((m) => this.upload(m)), ...scene.batches.map((b) => this.uploadBatch(b))];
+    const fields = scene.fields ?? [];
+    fields.forEach((fl) => this.uploadField(fl));
+    const proj = f.projection;
+    const [px, py, pd] = [proj.x, proj.y, proj.d];
+    let toward = [px[1] * py[2] - px[2] * py[1], px[2] * py[0] - px[0] * py[2], px[0] * py[1] - px[1] * py[0]];
+    if (toward[0]! * pd[0] + toward[1]! * pd[1] + toward[2]! * pd[2] < 0) toward = toward.map((v) => -v);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, t.gFb);
+    gl.viewport(0, 0, gw, gh);
+    gl.disable(gl.CULL_FACE);
+    gl.disable(gl.BLEND);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LESS);
+    gl.depthMask(true);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clearDepth(1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const origin: [number, number] = [f.origin[0] - PAD, f.origin[1] - PAD];
+    const basis = shadow?.basis ?? lightBasis(SUN_DIR);
+    const lb = shadow?.lb ?? { rect: [0, 0, 1, 1] as [number, number, number, number], depth: [0, 1] as [number, number] };
+    this.gUniforms(rotationMat2(0), proj, origin, gw, gh, f.depthRange, basis, SUN_DIR, shadow?.tex ?? null, lb, "all", toward, null);
+    gl.useProgram(this.g.prog);
+    this.drawScene(draws, true);
+    if (scene.faces?.length) {
+      gl.useProgram(this.gQuad.prog);
+      this.drawScene(scene.faces.map((fs) => this.uploadFaces(fs)), true);
+    }
+    if (fields.length) {
+      gl.useProgram(this.fieldG.prog);
+      this.drawFields(this.fieldG.u, fields, 0, true, f.front);
+    }
+    mark?.("g");
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, t.outFb);
+    gl.viewport(0, 0, f.width, f.height);
+    gl.disable(gl.DEPTH_TEST);
+    this.compUniforms(t.g, t.depth, f.origin[0], f.origin[1], f.depthRange, Math.floor(f.depthRange[0]));
+    gl.bindVertexArray(this.emptyVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    mark?.("composite");
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindVertexArray(null);
+    for (const unit of [TEXEL_UNIT, SHAPE_UNIT, 8, 7, 6, 5, 4, 3, 2, 1, 0]) {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+    }
+    return t;
+  }
+
+  /** Let a live view's buffers go. */
+  freeLive(x: LiveShadow | LiveTarget): void {
+    const gl = this.gl;
+    if ("tex" in x) {
+      gl.deleteFramebuffer(x.fb);
+      gl.deleteTexture(x.tex);
+    } else {
+      for (const fb of [x.gFb, x.outFb]) gl.deleteFramebuffer(fb);
+      for (const tex of [x.g, x.depth, x.out]) gl.deleteTexture(tex);
+    }
+  }
+}
+
+/** A live view's shadow map (prototype): kept while the sun and the scene stay. */
+export interface LiveShadow {
+  tex: WebGLTexture;
+  fb: WebGLFramebuffer;
+  size: [number, number];
+  basis: LightBasis;
+  lb: LightBounds;
+}
+
+/** A live view's buffers (prototype): the G-buffer and the composite's output, kept between frames. */
+export interface LiveTarget {
+  g: WebGLTexture;
+  depth: WebGLTexture;
+  gFb: WebGLFramebuffer;
+  out: WebGLTexture;
+  outFb: WebGLFramebuffer;
+  width: number;
+  height: number;
+}
+
+/** What a live frame shows (prototype). */
+export interface LiveFrame {
+  /** Any linear projection: a yaw and a pitch (and a scale) of the 2:1 view's. */
+  projection: Projection;
+  /** Screen px of the output's top-left corner. */
+  origin: readonly [number, number];
+  width: number;
+  height: number;
+  /** The scene's depth range in this projection. */
+  depthRange: readonly [number, number];
+  /** The cell edges (0 N, 1 E, 2 S, 3 W) whose terrain walls face the camera. */
+  front: readonly number[];
 }

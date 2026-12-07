@@ -351,6 +351,14 @@ class View implements WorldView {
       bakeObject: (id) => this.bakeObject(id),
       tileBakes: () => (this.bakes ? this.bakes.slice() : []),
       timeFrames: (n) => this.timeFrames(n),
+      liveSource: () => ({
+        init: bakeInit(this.w, [], true),
+        slice: async (x0, y0, x1, y1) => {
+          await this.w.store.ensureRect(x0, y0, x1, y1);
+          const s = this.w.store.slice(x0, y0, x1, y1);
+          return { x0: s.x0, y0: s.y0, width: s.grid.width, height: s.grid.height, layers: s.grid.layers(), micro: s.grid.micro };
+        },
+      }),
     };
     editLog.onChange((e) => this.edited(this.tileEdits.apply(e)));
     this.viewCamera = new ViewCameraImpl(this.cam, this.rs, invalidate, {

@@ -7,7 +7,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./boards": "./src/boardsIndex.ts",
-    "./maps": "./src/mapsIndex.ts"
+    "./maps": "./src/mapsIndex.ts",
+    "./live": "./src/live.ts"
   },
   "dependencies": {
     "@pixelworlds/bake": "workspace:*",

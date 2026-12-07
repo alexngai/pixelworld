@@ -34,7 +34,8 @@ export function sceneOut(lane: readonly string[], key: string, size: number, ahe
  * worker, or directly on the main thread when workers can't create WebGL2.
  */
 export class BakeHost {
-  private baker: Baker;
+  /** Its baker (public for the live view prototype, src/live.ts). */
+  readonly baker: Baker;
   private init: InitMessage | null = null;
   /**
    * Tile scenes kept, oldest first, by the yaw they're voxelised at and the tile ("yaw|tx,ty"), each up to the share: the view's
@@ -210,7 +211,7 @@ export class BakeHost {
   }
 
   /** A slice's scene, in render units: its terrain, and its placed objects but those removed (none: no objects). */
-  private buildScene(
+  buildScene(
     init: InitMessage,
     slice: TerrainSlice,
     owned: { x0: number; y0: number; x1: number; y1: number },
