@@ -32,11 +32,12 @@ export class Brain {
     return this.ask({ t: "generate", arena, opts }, progress);
   }
 
-  outlook(combat: Combat, rounds: number, acted: number[]): Promise<Outlook> {
-    return this.ask({ t: "outlook", combat, rounds, acted });
+  /** `moved`: rigs whose move is used, their strike still to come (D-242). */
+  outlook(combat: Combat, rounds: number, acted: number[], moved: number[]): Promise<Outlook> {
+    return this.ask({ t: "outlook", combat, rounds, acted, moved });
   }
 
-  hint(combat: Combat, rounds: number, acted: number[]): Promise<Hint | null> {
-    return this.ask({ t: "hint", combat, rounds, acted });
+  hint(combat: Combat, rounds: number, acted: number[], moved: number[]): Promise<Hint | null> {
+    return this.ask({ t: "hint", combat, rounds, acted, moved });
   }
 }

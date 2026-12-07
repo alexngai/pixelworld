@@ -271,6 +271,8 @@ uniform highp sampler2D uDecal;    // per cell: rgb its colour, a its tint (0–
 uniform highp sampler2D uDecalH;   // per cell: the lowest and highest a surface of it stands (render units)
 uniform ivec2 uDecalSize;
 uniform vec4 uGrid;                // the lines between cells, rgba (a 0 for none)
+uniform ivec2 uFocus;              // a cell picked out (x < 0 for none): its row's and column's lines the whole way across, it tinted
+uniform vec4 uFocusLine;           // their colour, rgba
 uniform mat3 uInv;                 // screen point and depth → view (u, v, h)
 uniform mat3 uToBoard;             // view (u, v) → board (x, y)
 uniform vec2 uOrigin;              // the view's top-left (absolute art px)
@@ -320,6 +322,7 @@ void main() {
       float s = tint(d);
       if (d.a * 255.0 >= 127.5 && fract((b.x + b.y) * 3.0) < 0.5) s *= 0.3;  // striped corner to corner
       o.rgb = mix(o.rgb, d.rgb, s);
+      if (c == uFocus) o.rgb = mix(o.rgb, uFocusLine.rgb, uFocusLine.a * 0.3);
     }
     // the grid: where the next art pixel right or down stands in another cell close by (not past a building's edge), both the cells'
     // own surfaces, so a line runs over the street, up a wall and across a roof; then a region's outline: where it stands in a cell
@@ -332,7 +335,9 @@ void main() {
       if (c2 == c) continue;
       bool of2 = ofCell(b2, c2);
       if (of && of2 && !lined) {
-        o.rgb = mix(o.rgb, uGrid.rgb, uGrid.a);
+        // the lines along the picked cell's row (between it and a row beside) and its column, in its colour
+        bool lane = uFocus.x >= 0 && ((c.y != c2.y && (c.y == uFocus.y || c2.y == uFocus.y)) || (c.x != c2.x && (c.x == uFocus.x || c2.x == uFocus.x)));
+        o.rgb = lane ? mix(o.rgb, uFocusLine.rgb, uFocusLine.a) : mix(o.rgb, uGrid.rgb, uGrid.a);
         lined = true;
       }
       if (!(of || of2) || !(of || !onBoard(c)) || !(of2 || !onBoard(c2))) continue;
@@ -419,6 +424,8 @@ export interface DecalFrame {
   toBoard: readonly number[];
   /** The lines between cells, rgba 0–1; null for none. */
   grid: readonly number[] | null;
+  /** A cell picked out: its row's and column's lines, and it tinted, in `line` (rgba 0–1); null for none. */
+  focus: { x: number; y: number; line: readonly number[] } | null;
 }
 
 /**
@@ -862,6 +869,8 @@ export class Compositor {
       gl.uniform1i(p.loc("uDecalH"), 4);
       gl.uniform2i(p.loc("uDecalSize"), decal.w, decal.h);
       gl.uniform4fv(p.loc("uGrid"), decal.grid ?? [0, 0, 0, 0]);
+      gl.uniform2i(p.loc("uFocus"), decal.focus?.x ?? -1, decal.focus?.y ?? -1);
+      gl.uniform4fv(p.loc("uFocusLine"), decal.focus?.line ?? [0, 0, 0, 0]);
       gl.uniformMatrix3fv(p.loc("uInv"), false, projectionInverse(frame.projection ?? ISO_PROJECTION));
       gl.uniformMatrix3fv(p.loc("uToBoard"), false, [...decal.toBoard]);
       gl.uniform2f(p.loc("uOrigin"), ox, oy);

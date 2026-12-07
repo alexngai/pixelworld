@@ -745,6 +745,7 @@ class View implements WorldView {
       h: d.h,
       toBoard: decalTransform(d.toWorld, rs, rotation),
       grid: d.grid ?? null,
+      focus: d.focus ?? null,
     };
   }
 

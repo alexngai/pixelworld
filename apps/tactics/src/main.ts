@@ -545,10 +545,12 @@ async function operation(
   canvas.addEventListener("pointerleave", () => fight?.leave());
   canvas.addEventListener("pointerdown", (e) => (down = { x: e.clientX, y: e.clientY }));
   canvas.addEventListener("pointerup", (e) => {
-    const p = down && e.button === 0 && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 8 ? pick(e) : null;
+    const clicked = !!down && e.button === 0 && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 8;
+    const p = clicked ? pick(e) : null;
     // a touch screen's tap: a strike is tapped twice, the first showing it (D-190)
     if (p && e.pointerType === "touch") fight?.tap(p.x, p.y, p.object, p.h);
     else if (p) fight?.click(p.x, p.y, p.object, p.h);
+    else if (clicked) fight?.click(-1e9, -1e9); // the sky: off the board (D-241)
     down = null;
   });
   canvas.addEventListener("contextmenu", (e) => {
