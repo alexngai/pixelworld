@@ -1,7 +1,7 @@
 import type { BakedImage } from "@pixelworlds/bake";
 import type { Box, ObjectInstance, PluginDescriptor } from "@pixelworlds/generators";
 import type { Projection, ProjectionPreset, Rotation } from "@pixelworlds/grid";
-import type { FogField, FogFrame, GpuImage, SpriteInstance, SteamFrame } from "./runtime";
+import type { FogField, FogFrame, GpuImage, OverlayPassContext, SpriteInstance, SteamFrame } from "./runtime";
 import type { Palette, StylePack } from "@pixelworlds/style";
 import type { DroppableLayer, WorldFetch, WorldManifest } from "@pixelworlds/world-format";
 
@@ -11,7 +11,7 @@ import type { DroppableLayer, WorldFetch, WorldManifest } from "@pixelworlds/wor
  * steps, screen positions in internal (render) pixels before the zoom.
  */
 
-export type { Box, ObjectInstance, PluginDescriptor, Projection, ProjectionPreset, Rotation, BakedImage, StylePack, Palette, WorldManifest };
+export type { Box, ObjectInstance, OverlayPassContext, PluginDescriptor, Projection, ProjectionPreset, Rotation, BakedImage, StylePack, Palette, WorldManifest };
 
 /** A rectangle of world cells (`VeilLayer.set`, `readCells`). */
 export interface CellRect {
@@ -967,8 +967,14 @@ export type FogPassFrame = Omit<FogFrame, "rotation" | "projection" | "renderSca
 /** Per-pass parameters for a steam pass; the view supplies `projection` and `night`. */
 export type SteamPassFrame = Omit<SteamFrame, "projection" | "night">;
 
-/** A pass over the drawn frame before the palette: fog/veil's (D-063, D-125), or steam's (D-138). */
-export type ScreenPass = { type: "fog"; field: FogField; frame: FogPassFrame } | { type: "steam"; frame: SteamPassFrame };
+/** Callback invoked by the compositor for a custom post-palette WebGL2 overlay pass. */
+export type OverlayPassDraw = (ctx: OverlayPassContext) => void;
+
+/** A pass over the drawn frame: fog/veil (D-063, D-125), steam (D-138), or a custom post-palette WebGL2 overlay. */
+export type ScreenPass =
+  | { type: "fog"; field: FogField; frame: FogPassFrame }
+  | { type: "steam"; frame: SteamPassFrame }
+  | { type: "overlay"; draw: OverlayPassDraw };
 
 /** What a layer gets when it joins a view. */
 export interface LayerContext {

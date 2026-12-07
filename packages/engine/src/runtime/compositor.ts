@@ -25,6 +25,48 @@ export interface SteamDraw {
   steam: SteamFrame;
 }
 
+/**
+ * Context passed to a custom post-palette WebGL2 overlay pass (such as a
+ * depth-composited Gaussian splat renderer like `pixelsplat`).
+ */
+export interface OverlayPassContext {
+  readonly gl: GL;
+  /**
+   * Composed RGBA8 index + depth texture (top-down canvas rows): R = palette index (0 = sky), GBA = 24-bit depth whose last two
+   * bits are the page: 1 the entities' own palette (read from `entityRow`, D-223), 2 a sprite (D-226).
+   */
+  readonly frameTex: WebGLTexture;
+  /** Resolved RGBA8 color texture from the palette pass or prior overlay (bottom-up canvas rows), decals and underlay included. */
+  readonly colorTex: WebGLTexture;
+  /** RGBA8 palette lookup texture, 256 wide: the world's rows (the active palette, day or night), then the entities' own. */
+  readonly paletteTex: WebGLTexture;
+  /** The world's palette row in `paletteTex`. */
+  readonly lutRow: number;
+  /** The entities' palette row in `paletteTex`, for a pixel whose page includes 1. */
+  readonly entityRow: number;
+  /** Target framebuffer to render the updated RGBA8 color image into (`null` = display canvas). */
+  readonly outputFb: WebGLFramebuffer | null;
+  /** Viewport size in canvas pixels. */
+  readonly width: number;
+  readonly height: number;
+  /** Absolute screen (art) pixel coordinates of the view's top-left corner. */
+  readonly origin: readonly [number, number];
+  /** Canvas pixels per art pixel. */
+  readonly zoom: number;
+  /** `[minDepth, maxDepth]` used to decode the 24-bit depth in `frameTex.gba`. */
+  readonly depthRange: readonly [number, number];
+  /** Active view projection (`ISO_PROJECTION`, `STEEP_PROJECTION`, or yawed). */
+  readonly projection: Projection;
+  /** Whether the night palette is active (it is swapped into `lutRow`, not a row of its own). */
+  readonly night: boolean;
+}
+
+/** A custom post-palette WebGL2 overlay pass drawn in layer order before DoF, lone buildings, and sprite outlines. */
+export interface OverlayDraw {
+  id: string;
+  draw: (ctx: OverlayPassContext) => void;
+}
+
 /** How far back (depth units) `behind` tiles are drawn: beyond a depth's 1/256 quantisation, short of anything standing in front. */
 const BEHIND_DEPTH = 0.5;
 
@@ -462,6 +504,8 @@ export interface FrameParams {
   dof?: DofFrame | null;
   /** A board's cells painted into the world (D-233); none if absent. */
   decal?: DecalFrame | null;
+  /** Whether the night palette is active, for overlay passes; day if absent. */
+  night?: boolean;
 }
 
 export class Compositor {
@@ -664,6 +708,7 @@ export class Compositor {
     bare: GpuImage[] = [],
     behind: GpuImage[] = [],
     lone: readonly { image: GpuImage; alpha: number }[] = [],
+    overlays: readonly OverlayDraw[] = [],
   ): void {
     const gl = this.gl;
     // the canvas's own pixels; the view's top-left in absolute art px, and target px per art px
@@ -780,15 +825,16 @@ export class Compositor {
       turn = 1 - turn;
     }
 
-    // Palette + integer upscale to the canvas (to a texture first, with depth of field).
+    // Palette + integer upscale to the canvas (to a texture first, with depth of field or custom overlays).
     const dof = frame.dof;
-    if (dof)
+    const needColorFb = Boolean(dof) || overlays.length > 0;
+    if (needColorFb)
       for (const i of [0, 1])
         if (!t.dofFb[i]) {
           t.dofColor[i] = rgba8Texture(gl, w, h);
           t.dofFb[i] = framebuffer(gl, t.dofColor[i]!, null);
         }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, dof ? t.dofFb[0]! : null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, needColorFb ? t.dofFb[0]! : null);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.useProgram(this.palProg);
     const p = this.palU;
@@ -837,6 +883,39 @@ export class Compositor {
       gl.activeTexture(gl.TEXTURE0);
     }
 
+    // Custom post-palette WebGL2 overlays (e.g. pixelsplat depth-composited lights & volumetrics).
+    let colorSlot = 0;
+    if (overlays.length > 0) {
+      const projection = frame.projection ?? ISO_PROJECTION;
+      for (let i = 0; i < overlays.length; i++) {
+        const dstSlot = 1 - colorSlot;
+        const outputFb = i === overlays.length - 1 && !dof ? null : t.dofFb[dstSlot]!;
+        overlays[i]!.draw({
+          gl,
+          frameTex: shown,
+          colorTex: t.dofColor[colorSlot]!,
+          paletteTex: this.paletteTex!,
+          lutRow: this.lut,
+          entityRow: this.world?.rows ?? 1,
+          outputFb,
+          width: w,
+          height: h,
+          origin: [ox, oy],
+          zoom: k,
+          depthRange: frame.depthRange,
+          projection,
+          night: frame.night ?? false,
+        });
+        // Restore compositor baseline state after external WebGL2 pass
+        gl.disable(gl.BLEND);
+        gl.disable(gl.DEPTH_TEST);
+        gl.bindVertexArray(this.vao);
+        gl.viewport(0, 0, w, h);
+        colorSlot = dstSlot;
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, dof ? t.dofFb[colorSlot]! : null);
+    }
+
     // Depth of field: each pixel's blur, then across, then down onto the canvas.
     if (dof) {
       gl.useProgram(this.dofProg);
@@ -864,10 +943,12 @@ export class Compositor {
       const step = Math.max(1, Math.ceil((dof.blur * k) / DOF_TAPS));
       gl.uniform1f(D.loc("uStepArt"), step / k);
       gl.activeTexture(gl.TEXTURE0);
+      const s0 = colorSlot;
+      const s1 = 1 - colorSlot;
       const passes = [
-        [0, t.dofFb[1]!, t.dofColor[0]!, 0],
-        [1, t.dofFb[0]!, t.dofColor[1]!, step],
-        [2, null, t.dofColor[0]!, step],
+        [0, t.dofFb[s1]!, t.dofColor[s0]!, 0],
+        [1, t.dofFb[s0]!, t.dofColor[s1]!, step],
+        [2, null, t.dofColor[s0]!, step],
       ] as const;
       for (const [pass, fb, from, dx] of passes) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, fb);

@@ -57,6 +57,8 @@ export {
   type ObjectHit,
   type OpenWorldOptions,
   type OpenedWorld,
+  type OverlayPassContext,
+  type OverlayPassDraw,
   type PickResult,
   type PluginDescriptor,
   type PointerInput,
