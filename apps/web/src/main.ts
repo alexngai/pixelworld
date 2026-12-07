@@ -16,6 +16,7 @@ import { stylePack } from "./styles";
 import { verticalExaggeration, type WorldManifest } from "@pixelworlds/world-format";
 import { inspectOnAltClick, inspector, type Inspection } from "./inspect";
 import { viewerPlugins } from "./plugins";
+import { splatExportLayer } from "./splatExport";
 import { resolveStartTiles, resolveTileSource, resolveWorldUrl } from "../../site/src/worlds";
 
 /**
@@ -219,7 +220,8 @@ async function main() {
       x: maybeNum("fx"),
       y: maybeNum("fy"),
     },
-    layers: [...(traffic ? [traffic] : []), fog, steam],
+    // splatExport=1: the baked-splats proof of concept (src/splatExport.ts)
+    layers: [...(traffic ? [traffic] : []), fog, steam, ...(params.has("splatExport") ? [splatExportLayer()] : [])],
     controller: rover,
     // the city packs the world's style pack names, from the viewer's list (src/plugins.ts);
     // plugins=0 loads none, to see a style's models fail as markers (e2e, D-072)
