@@ -266,7 +266,9 @@ function portrait(base: TopDownSprite, idle: TopDownSprite | null): { src: strin
   return { src: canvas.toDataURL(), side };
 }
 
-const pips = (hp: number, max: number) => `<span class="hpbar">${"<i></i>".repeat(Math.max(0, hp))}${'<i class="off"></i>'.repeat(Math.max(0, max - hp))}</span>`;
+/** Hit points as segments, lit and spent; those a strike looked at would take (`after` it) blinking (D-240). */
+const pips = (hp: number, max: number, after = hp) =>
+  `<span class="hpbar">${"<i></i>".repeat(Math.max(0, Math.min(hp, after)))}${'<i class="lose"></i>'.repeat(Math.max(0, hp - Math.max(0, after)))}${'<i class="off"></i>'.repeat(Math.max(0, max - hp))}</span>`;
 /** People, as a mark: a figure before a count. */
 const PERSON = `<svg class="person" viewBox="0 0 5 8" aria-label="people"><rect x="1.5" width="2" height="2"/><rect x="1" y="2.5" width="3" height="3"/><rect x="1" y="5.5" width="1" height="2.5"/><rect x="3" y="5.5" width="1" height="2.5"/></svg>`;
 const peopleMark = (n: number, sign = "") => `<span class="ppl">${sign}${PERSON}${n >= 1000 ? `${(n / 1000).toFixed(1)}k` : Math.round(n)}</span>`;
@@ -310,8 +312,12 @@ export class Fight {
   private roundsHeld = 0;
   private acted = new Set<number>();
   private selected = -1;
-  /** Where the selected rig stood before this move (to take the move back). */
+  /** Where the selected rig stood before this move (to take the move back), or -1 (D-242: its move fixed). */
   private moveFrom = -1;
+  /** Rigs moved and put down (D-242), in the order they moved: where each stood, its move taken back if it's chosen again, till another rig acts. */
+  private parked = new Map<number, number>();
+  /** Rigs whose move is fixed, another rig having acted since (D-242): their strike still to come, from where they stand. */
+  private moved = new Set<number>();
   private weapon = 0;
   /** For a hoist: the direction of the unit to lift, once clicked. */
   private lift = -1;
@@ -358,10 +364,13 @@ export class Fight {
   /** A strike under the pointer, played on a copy: what it would do. */
   /**
    * A strike looked at (D-191): the fight after it, its arrows and words over the board, the buildings it hurts (pulsing) and the
-   * units it moves (sliding), what it does in words, and which strike it is (to work it out once).
+   * units it moves (sliding), what it does in words, and which strike it is (to work it out once). An invader's pointed at (D-240):
+   * the board as it stands (`state`), the fight after its strike (`after`), and the invader.
    */
   private preview: {
     state: Combat;
+    after?: Combat;
+    invader?: number;
     arrows: Arrow[];
     tags: { k: number; text: string; cls: string }[];
     hurt: number[];
@@ -387,6 +396,8 @@ export class Fight {
   private blockedNow = new Map<number, number>();
   /** V: the cutaway always. */
   private pinned = false;
+  /** Every standing building's label (L), not only those that matter now. */
+  private allLabels = false;
   /** Till when the cutaway stays after what called for it ended (ms), or 0. */
   private cutTill = 0;
   private cutTimer = 0;
@@ -1330,17 +1341,21 @@ export class Fight {
   /** The cells a state's round would harm: struck, crushed, buildings hit. */
   /**
    * What the invaders will do this round (D-192, D-194): the cells their strikes hurt (a building on the cell struck), and on each,
-   * the damage a badge shows: hit points off a unit or a building.
+   * the damage a badge shows: hit points off a unit or a building; and which invaders hit each.
    */
-  private intents(s: Combat): { cells: Set<number>; hits: Map<number, number> } {
+  private intents(s: Combat): { cells: Set<number>; hits: Map<number, number>; by: Map<number, Set<number>> } {
     // each invader's strike in turn; a building it hurts marked on the cell struck (D-192), not the whole of it
     const r = cloneCombat(s);
     const cells = new Set<number>();
     const hits = new Map<number, number>();
-    const hit = (k: number, n: number) => hits.set(k, (hits.get(k) ?? 0) + n);
+    const by = new Map<number, Set<number>>();
     const w = s.arena.w;
     for (let u = 0; u < r.roster.length; u++) {
       if (teamOf(r, u) !== INVADERS || r.hp[u]! <= 0 || r.aim[u]! < 0) continue;
+      const hit = (k: number, n: number) => {
+        hits.set(k, (hits.get(k) ?? 0) + n);
+        by.set(k, (by.get(k) ?? new Set()).add(u));
+      };
       const t = strikeCell(r, u, aimOf(r, u));
       const log: CombatEvent[] = [];
       strike(r, u, aimOf(r, u), log);
@@ -1358,7 +1373,7 @@ export class Fight {
         hit(near, e.amount);
       }
     }
-    return { cells, hits };
+    return { cells, hits, by };
   }
 
   private targets(u: number): Map<number, Strike> {
@@ -1444,7 +1459,8 @@ export class Fight {
     const unitAt = (k: number) => (c.occ[k]! >= 0 ? aimed.add(c.occ[k]!) : aimed);
     if (this.selected >= 0 && this.phase === "strike") for (const k of this.targets(this.selected).keys()) unitAt(k);
     for (const k of reach) unitAt(k);
-    if (this.preview) for (let u = 0; u < c.roster.length; u++) if (this.preview.state.hp[u] !== c.hp[u] || this.preview.state.pos[u] !== c.pos[u]) aimed.add(u);
+    const will = this.preview?.after ?? shown;
+    for (let u = 0; u < c.roster.length; u++) if (will.hp[u] !== c.hp[u] || will.pos[u] !== c.pos[u]) aimed.add(u);
     for (let u = 0; u < c.roster.length; u++) {
       const e = this.entities[u];
       if (!e) continue;
@@ -1478,15 +1494,19 @@ export class Fight {
     const arrows = [...this.aims(shown), ...(this.preview?.arrows ?? []), ...this.hintArrows()];
     this.map.draw({ state: shown, marks, arrows, acted: this.acted, striking: this.striking, order: this.order(shown), cursor: this.cursor, reach, blocked: this.blockedNow, lines, hits: plan?.hits, hurt: this.preview?.hurt, goals });
 
-    // labels: hit points over every unit, the invaders' order, arrivals, what a hovered strike would do
+    // labels: hit points and the invaders' order over the unit looked at, the rig chosen and the invader striking, every unit with L
+    // (D-239), a rig still to act keeping its mark; arrivals, what a hovered strike would do
     const keep = new Set<string>();
     const order = this.order(shown);
     for (let u = 0; u < shown.roster.length; u++) {
       const id = `unit-${u}`;
       if (shown.hp[u]! <= 0) continue;
+      const cls = teamOf(shown, u) === SQUAD ? (this.acted.has(u) ? "rig done" : this.ready(u) ? "rig ready" : "rig") : u === this.striking ? "invader striking" : "invader";
+      const full = this.allLabels || shown.pos[u] === focus || u === this.selected || u === this.striking || will.hp[u] !== c.hp[u] || will.pos[u] !== c.pos[u];
+      if (!full && cls !== "rig ready") continue;
       keep.add(id);
       const n = order.get(u);
-      this.label(id, shown.pos[u]!, `${FIGHTERS[shown.roster[u]!].boss ? `<b class="crown" title="a boss">♛</b>` : ""}${n ? `<b class="order">${n}</b>` : ""}${pips(shown.hp[u]!, this.maxHp(u))}`, teamOf(shown, u) === SQUAD ? (this.acted.has(u) ? "rig done" : this.ready(u) ? "rig ready" : "rig") : u === this.striking ? "invader striking" : "invader");
+      this.label(id, shown.pos[u]!, full ? `${FIGHTERS[shown.roster[u]!].boss ? `<b class="crown" title="a boss">♛</b>` : ""}${n ? `<b class="order">${n}</b>` : ""}${pips(c.hp[u]!, this.maxHp(u), will.hp[u])}` : "", full ? cls : `${cls} bare`);
     }
     arriving(shown).forEach(({ at }, i) => {
       keep.add(`arrive-${i}`);
@@ -1496,13 +1516,17 @@ export class Fight {
       keep.add(`tag-${i}`);
       this.label(`tag-${i}`, t.k, t.text, `${t.cls} preview`, 52);
     });
-    // each building standing on the board (D-191): its hit points as a bar; red, with the people in it, when the invaders strike it,
-    // pulsing when the strike looked at hurts it, faint when it's empty; its people and height whole on hover (the tooltip)
+    // what the strikes' numbers show for (D-238): the cell looked at, its building, the invader on it (what it hits); every one with L
+    const on = focus >= 0 ? shown.arena.struct[focus]! : -1;
+    const who = focus >= 0 ? shown.occ[focus]! : -1;
+    const looked = (k: number) => this.allLabels || k === focus || (on >= 0 && shown.arena.struct[k] === on) || (who >= 0 && !!plan?.by.get(k)?.has(who));
+    // each building standing on the board (D-191) that matters now: its hit points as a bar; red, with the people in it, when the
+    // invaders strike it (looked at, D-238), pulsing when the strike looked at hurts it, and while it's evacuated. The rest only with
+    // L, faint when empty, so the board isn't covered in them; any building's people and height on hover (the tooltip)
     if (this.phase !== "over")
       shown.arena.structures.forEach((st, id) => {
         if (shown.structHp[id]! <= 0 || !st.cells.length) return;
         const bid = `bld-${id}`;
-        keep.add(bid);
         const at = this.middleCell(st.cells);
         const cls = this.preview?.hurt.includes(id)
           ? "building hurt preview"
@@ -1513,12 +1537,15 @@ export class Fight {
               : shown.evacuated[id]
                 ? "building empty"
                 : "building";
+        if (!this.allLabels && (cls === "building" || cls === "building empty" || (cls === "building threat" && !st.cells.some(looked)))) return;
+        keep.add(bid);
         const atStake = !shown.evacuated[id] && (cls.includes("threat") || cls.includes("hurt"));
-        this.label(bid, at, `${pips(shown.structHp[id]!, st.hp)}${atStake ? ` ${peopleMark(st.people)}` : ""}`, cls, 8);
+        this.label(bid, at, `${pips(c.structHp[id]!, st.hp, will.structHp[id])}${atStake ? ` ${peopleMark(st.people)}` : ""}`, cls, 8);
       });
-    // each cell the invaders will hit (D-194): a badge with the damage, where it lands
+    // each cell the invaders will hit (D-194), looked at (D-238): a badge with the damage, where it lands
     if (plan)
       for (const [k, n] of plan.hits) {
+        if (!looked(k)) continue;
         const hid = `hit-${k}`;
         keep.add(hid);
         this.label(hid, k, `−${n}`, "badge", -4);
@@ -1588,6 +1615,25 @@ export class Fight {
     </div>`;
   }
 
+  /**
+   * An invader looked at (D-240), as the rig chosen is shown: its name, hit points and moves over its portrait, its strike as a
+   * picture, and beside it when it strikes and what the strike does (its preview, when pointed at).
+   */
+  private invaderDetail(u: number): string {
+    const c = this.c;
+    const f = FIGHTERS[c.roster[u]!];
+    const w = weaponsOf(c, u)[0]!;
+    const n = this.order(c).get(u);
+    const moves = `move ${f.move} · ${f.flying ? "flies" : f.climb >= 1e3 ? "climbs any wall" : `climb ${f.climb} m`}${f.leaps ? " · leaps" : ""}`;
+    const dmg = w.damage ? `<small class="dmg">${"<i></i>".repeat(w.damage)}</small>` : "";
+    const when = c.aim[u]! < 0 ? "not aiming" : n ? `strikes ${n}${["st", "nd", "rd"][n - 1] ?? "th"} ${this.arrowOf(c.aim[u]!)}` : "has struck";
+    const does = this.preview?.invader === u ? this.preview.text : "";
+    return `<div class="detail invader">
+      <div class="who"><b>${f.boss ? "♛ " : ""}${f.name}</b><span class="hp">${pips(c.hp[u]!, this.maxHp(u))}</span><small class="moves">${moves}</small></div>
+      <div class="row">${this.portrait(c.roster[u]!, 3, true)}<div class="act" title="${w.name}: ${weaponWhat(w)}">${weaponArt(w, weaponWhat(w))}<span>${w.name}</span>${dmg}</div><div class="does"><small>${when}</small>${does}</div></div>
+    </div>`;
+  }
+
   private panels(): void {
     const c = this.c;
     const o = outcome(this.start, c);
@@ -1606,6 +1652,11 @@ export class Fight {
       })
       .join("");
     const detail = this.selected >= 0 && teamOf(c, this.selected) === SQUAD ? this.detail(this.selected) : "";
+    const focus = this.focus();
+    // an invader looked at (D-240): its panel in the rig's place, unless it's what the rig's strike is aimed at
+    const t = focus >= 0 ? c.occ[focus]! : -1;
+    const aimed = this.phase === "strike" && this.targets(this.selected).has(focus);
+    const them = t >= 0 && teamOf(c, t) === INVADERS && c.hp[t]! > 0 && !aimed ? this.invaderDetail(t) : "";
     const said = this.strikesSaid(c);
     const threats = [...this.order(c).entries()]
       .map(([u, n]) => {
@@ -1661,14 +1712,14 @@ export class Fight {
         <button data-act="help" title="Symbols and rules (?)">Help <kbd>?</kbd></button>
       </div>
       </div>
-      <div class="foot">${detail}<div class="say"></div></div>
+      <div class="foot">${them || detail}<div class="say"></div></div>
       ${
         this.helpOpen
           ? `<div class="help-overlay" data-act="help">
               <div class="help-box" data-stop>
                 <h3>Field Guide</h3>
                 <dl>
-                  <dt>Keys</dt><dd>Click a rig, a cell, a target. <kbd>←↑→↓</kbd> cursor · <kbd>Space</kbd> act there · <kbd>Tab</kbd> next rig / weapon · <kbd>X</kbd> hold fire · right-click, <kbd>Esc</kbd> back · <kbd>WASD</kbd>/drag pan · <kbd>Q</kbd>/<kbd>E</kbd> turn · <kbd>1</kbd>–<kbd>6</kbd> zoom · <kbd>M</kbd> larger map · <kbd>C</kbd> the city · <kbd>V</kbd> cutaway ${this.pinned ? "on" : "auto"}</dd>
+                  <dt>Keys</dt><dd>Click a rig, a cell, a target. <kbd>←↑→↓</kbd> cursor · <kbd>Space</kbd> act there · <kbd>Tab</kbd> next rig / weapon · <kbd>X</kbd> hold fire · right-click, <kbd>Esc</kbd> back · <kbd>WASD</kbd>/drag pan · <kbd>Q</kbd>/<kbd>E</kbd> turn · <kbd>1</kbd>–<kbd>6</kbd> zoom · <kbd>M</kbd> larger map · <kbd>L</kbd> every label · <kbd>C</kbd> the city · <kbd>V</kbd> cutaway ${this.pinned ? "on" : "auto"}</dd>
                   <dt>Weapons</dt><dd><b>■</b> damage · <b>↦ 1</b> melee · <b>↦ line</b> straight shot · <b>↦ 2–4</b> lob over buildings · <b>lift ⤴ 2</b> hoist a neighbour · <b>push</b> shoves the target one cell on (bump = +1 damage to both) · <b>push round</b> (lobs) shoves the 4 cells round where it lands outward, not the cell hit</dd>
                   <dt>Heights</dt><dd>Roof borders show height: <b>≤6 m</b> low · <b>≤15 m</b> rigs climb · <b>≤40 m</b> mid-rise · <b>40+</b> towers. Attacking from <b>${HIGH_GROUND_M} m+</b> above deals <b>+1</b> damage.</dd>
                   <dt>Hazards</dt><dd><b>Red stripes</b> mark invader strikes · <b>Water</b> drowns walkers · <b>Fire</b> burns units &amp; spreads on grass/trees · <b>Tall towers</b> topple when destroyed, crushing cells in line.</dd>
@@ -1721,7 +1772,7 @@ export class Fight {
     if (!this.assist || this.phase === "over") return;
     const token = ++this.outlookToken;
     this.outlook = "checking";
-    void this.brain.outlook(this.c, this.rounds - this.c.round, [...this.acted]).then((o) => {
+    void this.brain.outlook(this.c, this.rounds - this.c.round, [...this.acted], this.stayers()).then((o) => {
       if (token !== this.outlookToken) return;
       this.outlook = o;
       this.panels();
@@ -1738,21 +1789,30 @@ export class Fight {
       this.say(!this.joint.mine.has(u) ? `That's ${this.joint.partner}'s rig.` : `${this.joint.partner} is acting: a moment.`);
       return this.paint();
     }
-    // in the strike phase, the rig moved put back first (itself chosen again: its move taken again, from where it started)
-    if (this.phase === "strike") this.cancelMove();
+    // in the strike phase, the rig in hand put down, a move it made kept (D-242); itself chosen again, its move taken back to take again
+    if (this.phase === "strike" && u === this.selected) this.cancelMove();
+    else if (this.phase === "strike") this.park();
     this.joint?.take(u);
     if (u !== this.selected) {
       this.hopAt.set(u, this.now);
       sound.select();
     }
     this.selected = u;
-    this.moveFrom = c.pos[u]!;
+    const from = this.parked.get(u);
+    this.moveFrom = from ?? (this.moved.has(u) ? -1 : c.pos[u]!);
     if (this.cursor >= 0) this.cursor = c.pos[u]!;
     this.weapon = 0;
     this.lift = -1;
     this.phase = "move";
     this.confirmEnd = false;
     this.confirmStrike = -1;
+    // a rig moved and put down (D-242): back in hand where it stands, its strike to choose
+    if (from !== undefined || this.moved.has(u)) {
+      this.phase = "strike";
+      this.sync();
+      this.say(this.strikePrompt());
+      return this.paint();
+    }
     const stepHint = this.hintSteps.find((s) => s.unit === u && !this.acted.has(s.unit));
     this.say(`${stepHint ? `Hint: ${stepHint.word} · ` : ""}${FIGHTERS[c.roster[u]!].name}: click where it moves (its own cell to stay, X to hold fire). Right-click to cancel.`);
     this.paint();
@@ -1777,22 +1837,67 @@ export class Fight {
     const w = weaponsOf(this.c, this.selected)[this.weapon]!;
     if (w.kind === "hoist") return this.lift >= 0 ? "Click where to set it down." : "Hoist: click the unit beside the crane to lift.";
     if (w.kind === "evacuate") return "Evacuate: click the building beside it (empties after invaders strike, for later rounds).";
-    return `${w.name}: ${weaponWhat(w)}. Point at a target to see what it does, click to strike. Tab for another weapon, X to hold fire, right-click to take the move back.`;
+    return `${w.name}: ${weaponWhat(w)}. Point at a target to see what it does, click to strike. Tab for another weapon, X to hold fire, right-click to ${this.moveFrom >= 0 && this.moveFrom !== this.c.pos[this.selected] ? "take the move back" : "put it down"}.`;
   }
 
-  /** Take back the selected rig's move this activation. */
+  /** Take back the selected rig's move, and put it down. */
   private cancelMove(): void {
     if (this.selected < 0) return;
     this.joint?.cancel();
-    if (this.phase === "strike" && this.moveFrom >= 0) {
-      moveUnit(this.c, this.selected, this.moveFrom);
-      this.sync();
+    const u = this.selected;
+    if (this.phase === "strike" && this.moveFrom >= 0 && this.moveFrom !== this.c.pos[u]) {
+      // its cell taken since by a rig moved after it (D-242): the move kept
+      if (this.c.occ[this.moveFrom]! >= 0) this.parked.set(u, this.moveFrom);
+      else {
+        moveUnit(this.c, u, this.moveFrom);
+        this.parked.delete(u);
+        this.sync();
+      }
     }
     this.selected = -1;
     this.phase = "pick";
     this.lift = -1;
     this.preview = null;
     this.confirmStrike = -1;
+  }
+
+  /**
+   * The rig in hand put down (D-242): a move it made this time kept, to strike from when it's chosen again (or the move taken back
+   * then), till another rig acts. In a joint finale the move is taken back, as before: the other squad would act on a board without it.
+   */
+  private park(): void {
+    const u = this.selected;
+    if (u >= 0 && this.phase === "strike" && this.moveFrom >= 0 && this.moveFrom !== this.c.pos[u] && !this.joint) {
+      this.parked.set(u, this.moveFrom);
+      this.moveFrom = -1;
+    }
+    this.cancelMove();
+  }
+
+  /** A click that does nothing for the rig in hand (D-241): it put down, a move it made kept (D-242). */
+  private putDown(): void {
+    const u = this.selected;
+    this.park();
+    const name = FIGHTERS[this.c.roster[u]!].name.toLowerCase();
+    this.say(this.parked.has(u) ? `The ${name} waits where it moved: click it to strike from there, or to take the move back. Or click another rig.` : "Click a rig.");
+    this.paint();
+  }
+
+  /**
+   * The moves kept (D-242) fixed, in the order they were made, as a rig acts or the turn ends: each a move alone in the turn's
+   * record, the rig's strike still to come from where it stands.
+   */
+  private fixMoves(): void {
+    for (const [v] of this.parked) {
+      this.turns[this.turns.length - 1]!.push({ unit: v, dest: this.c.pos[v]!, strike: null, wait: true });
+      this.moved.add(v);
+    }
+    this.parked.clear();
+  }
+
+  /** Rigs whose move is used, their strike still to come (D-242): kept, fixed, or the rig in hand's in its strike. */
+  private stayers(): number[] {
+    return [...new Set([...this.moved, ...this.parked.keys(), ...(this.phase === "strike" && this.selected >= 0 ? [this.selected] : [])])];
   }
 
   /**
@@ -1867,7 +1972,8 @@ export class Fight {
     const a = c.arena;
     const lines: string[] = [];
     const u = c.occ[k]!;
-    if (u >= 0) {
+    // an invader's said in its panel (D-240)
+    if (u >= 0 && teamOf(c, u) === SQUAD) {
       const f = FIGHTERS[c.roster[u]!];
       const squad = teamOf(c, u) === SQUAD;
       lines.push(`<b class="${squad ? "rig" : "invader"}">${f.name}</b> ${pips(c.hp[u]!, this.maxHp(u))}${squad && this.pilots[u] ? ` · ${this.pilots[u]}` : ""}${squad && this.acted.has(u) ? " · done" : ""}`);
@@ -1964,10 +2070,9 @@ export class Fight {
   leave(): void {
     if (this.hover < 0 && !this.preview) return;
     this.hover = -1;
-    if (this.preview) {
-      this.preview = null;
-      this.say(this.strikePrompt());
-    }
+    // a strike's preview gone, its prompt back (an invader's, D-240, said nothing)
+    if (this.preview && this.phase === "strike") this.say(this.strikePrompt());
+    this.preview = null;
     this.paint();
   }
 
@@ -1978,7 +2083,9 @@ export class Fight {
       this.confirmStrike = -1;
       this.paint();
     }
+    // an invader pointed at, not a strike's target: its strike shown (D-240)
     if (this.phase !== "strike") {
+      if (this.lookAtInvader(hk)) return;
       if (this.preview) {
         this.preview = null;
         this.paint();
@@ -1988,6 +2095,7 @@ export class Fight {
     const k = hk;
     const s = k >= 0 ? this.targets(this.selected).get(k) : undefined;
     if (!s || s.to === -1) {
+      if (this.lookAtInvader(k)) return;
       if (this.preview) {
         this.preview = null;
         this.say(this.strikePrompt());
@@ -2001,23 +2109,52 @@ export class Fight {
     const d = cloneCombat(c);
     const log: CombatEvent[] = [];
     strike(d, this.selected, s, log);
+    const text = this.consequences(c, d, log, s, k);
+    this.preview = { state: d, ...this.marksOf(c, d, log, true), text, key };
+    this.say(this.tapped === k ? `${text} Tap it again to strike.` : text);
+    this.paint();
+  }
+
+  /**
+   * A strike's marks over the board from what it did (D-191): its pushes and lifts as arrows and sliding ghosts, words where it hurts
+   * (its damage too, unless the badges say it), the buildings it hurts.
+   */
+  private marksOf(c: Combat, d: Combat, log: readonly CombatEvent[], damage: boolean): { arrows: Arrow[]; tags: { k: number; text: string; cls: string }[]; hurt: number[]; slides: { from: number; to: number }[] } {
     const arrows: Arrow[] = [];
     const tags: { k: number; text: string; cls: string }[] = [];
     const slides: { from: number; to: number }[] = [];
     for (const e of log) {
       if (e.t === "push" || e.t === "hoist") slides.push({ from: e.from, to: e.to });
       if (e.t === "push" || e.t === "hoist") arrows.push({ from: this.ij(e.from), to: this.ij(e.to), kind: "move", style: e.t === "hoist" ? "arc" : "path" });
-      if (e.t === "damage") tags.push({ k: d.pos[e.unit]!, text: `−${e.amount}`, cls: "hurt" });
+      if (e.t === "damage" && damage) tags.push({ k: d.pos[e.unit]!, text: `−${e.amount}`, cls: "hurt" });
       if (e.t === "down") tags.push({ k: e.at, text: e.drowned ? "drowns" : "down", cls: "hurt" });
       if (e.t === "fall") tags.push({ k: d.pos[e.unit]!, text: "falls", cls: "hurt" });
       if (e.t === "structure") tags.push({ k: d.arena.structures[e.id]!.cells[0]!, text: e.people >= 0.5 ? peopleMark(e.people, "−") : `−${e.amount}`, cls: "lost" });
       if (e.t === "evacuate") tags.push({ k: d.arena.structures[e.id]!.cells[0]!, text: "evacuate", cls: "good" });
     }
     const hurt = d.arena.structures.flatMap((_, id) => (d.structHp[id]! < c.structHp[id]! ? [id] : []));
-    const text = this.consequences(c, d, log, s, k);
-    this.preview = { state: d, arrows, tags, hurt, slides, text, key };
-    this.say(this.tapped === k ? `${text} Tap it again to strike.` : text);
+    return { arrows, tags, hurt, slides };
+  }
+
+  /**
+   * An invader pointed at (D-240): its strike played on a copy of the board as it stands, shown as a strike looked at is (the
+   * buildings it hurts, the units it moves, the hit points it takes blinking), the board left as it is. False when the cell holds
+   * no invader aiming.
+   */
+  private lookAtInvader(k: number): boolean {
+    const c = this.c;
+    const u = k >= 0 && this.phase !== "busy" && this.phase !== "over" ? c.occ[k]! : -1;
+    if (u < 0 || teamOf(c, u) !== INVADERS || c.hp[u]! <= 0 || c.aim[u]! < 0 || this.struck.has(u)) return false;
+    // ponytail: its strike alone on the board as it stands, not after those before it in the order (the strike list says those)
+    const key = `invader:${u}:${c.aim[u]}:${c.pos.join()}:${c.hp.join()}:${c.structHp.join()}`;
+    if (this.preview?.key === key) return true;
+    const d = cloneCombat(c);
+    const log: CombatEvent[] = [];
+    strike(d, u, aimOf(c, u), log);
+    const said = this.effectsSaid(c, d, log, u);
+    this.preview = { state: c, after: d, invader: u, ...this.marksOf(c, d, log, false), text: said.length ? `${said.join(" · ")}.` : "It hits nothing.", key };
     this.paint();
+    return true;
   }
 
   /**
@@ -2025,28 +2162,7 @@ export class Fight {
    * lost there; then the round's end if nothing else acts, with the people it loses against those lost without the strike.
    */
   private consequences(c: Combat, d: Combat, log: readonly CombatEvent[], s: Strike, k: number): string {
-    const name = (u: number) => FIGHTERS[c.roster[u]!].name;
-    const said: string[] = [];
-    for (let u = 0; u < c.roster.length; u++) {
-      if (c.hp[u]! <= 0 || u === this.selected) continue;
-      const bits: string[] = [];
-      if (d.hp[u]! <= 0) bits.push(log.some((e) => e.t === "down" && e.unit === u && e.drowned) ? "drowns" : "down");
-      else if (d.hp[u]! < c.hp[u]!) bits.push(`${c.hp[u]}→${d.hp[u]} hp`);
-      if (d.hp[u]! > 0 && d.pos[u] !== c.pos[u]) bits.push(log.some((e) => e.t === "hoist" && e.unit === u) ? "lifted" : "pushed");
-      if (bits.length) said.push(`${name(u)} ${bits.join(", ")}`);
-    }
-    d.arena.structures.forEach((st, id) => {
-      if (d.structHp[id]! >= c.structHp[id]!) return;
-      const people = log.reduce((n, e) => n + (e.t === "structure" && e.id === id ? e.people : 0), 0);
-      const what = st.name.replace(/^building\./, "").replace(/\./g, " ");
-      said.push(`${what} ${d.structHp[id]! <= 0 ? "comes down" : `${c.structHp[id]}→${d.structHp[id]} hp`}${people >= 0.5 ? `, ${Math.round(people)} people lost` : ""}`);
-    });
-    for (const e of log)
-      if (e.t === "evacuate") {
-        const st = c.arena.structures[e.id]!;
-        const what = st.name.replace(/^building\./, "").replace(/\./g, " ");
-        said.push(`${what} evacuates at round's end (after invaders strike)`);
-      }
+    const said = this.effectsSaid(c, d, log, this.selected);
     // the round played out from here, the invaders striking where they now aim
     const after = (from: Combat) => {
       const e = cloneCombat(from);
@@ -2064,6 +2180,33 @@ export class Fight {
     );
     const nothing = this.outOfReach(c, s, k) ?? "It hits nothing.";
     return `${said.length ? `${said.join(" · ")}.` : nothing} If nothing else acts, ${end}${rigs.length ? `, and ${rigs.join(" and ")}` : ""}.`;
+  }
+
+  /** What a strike did, in words: each unit but the striker hurt, downed or moved, each building hurt or brought down and its people lost, each evacuated. */
+  private effectsSaid(c: Combat, d: Combat, log: readonly CombatEvent[], striker: number): string[] {
+    const name = (u: number) => FIGHTERS[c.roster[u]!].name;
+    const said: string[] = [];
+    for (let u = 0; u < c.roster.length; u++) {
+      if (c.hp[u]! <= 0 || u === striker) continue;
+      const bits: string[] = [];
+      if (d.hp[u]! <= 0) bits.push(log.some((e) => e.t === "down" && e.unit === u && e.drowned) ? "drowns" : "down");
+      else if (d.hp[u]! < c.hp[u]!) bits.push(`${c.hp[u]}→${d.hp[u]} hp`);
+      if (d.hp[u]! > 0 && d.pos[u] !== c.pos[u]) bits.push(log.some((e) => e.t === "hoist" && e.unit === u) ? "lifted" : "pushed");
+      if (bits.length) said.push(`${name(u)} ${bits.join(", ")}`);
+    }
+    d.arena.structures.forEach((st, id) => {
+      if (d.structHp[id]! >= c.structHp[id]!) return;
+      const people = log.reduce((n, e) => n + (e.t === "structure" && e.id === id ? e.people : 0), 0);
+      const what = st.name.replace(/^building\./, "").replace(/\./g, " ");
+      said.push(`${what} ${d.structHp[id]! <= 0 ? "comes down" : `${c.structHp[id]}→${d.structHp[id]} hp`}${people >= 0.5 ? `, ${Math.round(people)} ${Math.round(people) === 1 ? "person" : "people"} lost` : ""}`);
+    });
+    for (const e of log)
+      if (e.t === "evacuate") {
+        const st = c.arena.structures[e.id]!;
+        const what = st.name.replace(/^building\./, "").replace(/\./g, " ");
+        said.push(`${what} evacuates at round's end (after invaders strike)`);
+      }
+    return said;
   }
 
   /**
@@ -2184,7 +2327,8 @@ export class Fight {
     if (this.phase === "busy" || this.phase === "over") return;
     const c = this.c;
     const k = this.cellUnder(x, y, object, h);
-    if (k < 0) return;
+    // off the board (D-241): the rig in hand put down
+    if (k < 0) return this.selected >= 0 ? this.putDown() : undefined;
     const u = c.occ[k]!;
     if (u >= 0 && teamOf(c, u) === SQUAD && !this.acted.has(u) && !(this.phase === "move" && u === this.selected) && (this.phase !== "strike" || (this.lift < 0 && !this.targets(this.selected).has(k)))) return this.select(u);
     if (this.phase === "move" && movesOf(c, this.selected).includes(k)) {
@@ -2206,17 +2350,11 @@ export class Fight {
       });
       return;
     }
-    // a cell it can't reach (D-190): said, not passed over in silence
-    if (this.phase === "move") {
-      const f = FIGHTERS[c.roster[this.selected]!];
-      const up = this.blockedNow.get(k);
-      const why = up !== undefined && Number.isFinite(up) ? `${Math.ceil(up)} m up, and the ${f.name.toLowerCase()} climbs ${f.climb} m` : `the ${f.name.toLowerCase()} moves ${f.move} and climbs ${f.climb} m`;
-      this.say(`Out of reach: ${why}. Click a green cell, or right-click to cancel.`);
-      return this.paint();
-    }
+    // a cell that does nothing for the rig in hand (D-241): it put down (why a cell's out of reach is in its tip)
+    if (this.phase === "move") return this.putDown();
     if (this.phase !== "strike") return;
     const s = this.targets(this.selected).get(k);
-    if (!s) return;
+    if (!s) return this.putDown();
     if (s.to === -1) {
       this.lift = s.dir;
       this.confirmStrike = -1;
@@ -2246,6 +2384,7 @@ export class Fight {
     const u = this.selected;
     const log: CombatEvent[] = [];
     // where it struck from: a charge moves it on
+    this.fixMoves();
     const a: Action = { unit: u, dest: this.c.pos[u]!, strike: s };
     this.turns[this.turns.length - 1]!.push(a);
     this.joint?.act(a);
@@ -2293,6 +2432,12 @@ export class Fight {
     }
     if (k === "m") {
       this.map.toggle();
+      return true;
+    }
+    if (k === "l") {
+      this.allLabels = !this.allLabels;
+      this.say(this.allLabels ? "Every unit's and building's hit points and every strike's damage shown (L: only what's pointed at)." : "Hit points and damage shown for what's pointed at (L: all of them).");
+      this.paint();
       return true;
     }
     if (k === "o") {
@@ -2360,6 +2505,8 @@ export class Fight {
       this.razed = this.razed.filter((o) => !this.razedThisTurn.includes(o));
       this.razedThisTurn = [];
       this.acted = new Set();
+      this.parked.clear();
+      this.moved.clear();
       this.selected = -1;
       this.phase = "pick";
       this.preview = null;
@@ -2375,7 +2522,7 @@ export class Fight {
       this.kept();
       this.say("Thinking…");
       this.panels();
-      void this.brain.hint(this.c, this.rounds - this.c.round, [...this.acted]).then((h) => {
+      void this.brain.hint(this.c, this.rounds - this.c.round, [...this.acted], this.stayers()).then((h) => {
         if (!h) return this.say("No turn left to play.");
         const d = cloneCombat(this.c);
         this.hintSteps = [];
@@ -2487,6 +2634,7 @@ export class Fight {
 
   private async endTurn(): Promise<void> {
     if (this.phase === "busy" || this.phase === "over") return;
+    this.fixMoves();
     // kept with this turn in it before the invaders strike, so a reload doesn't take back a turn whose cost was seen (D-208)
     this.kept(true);
     this.phase = "busy";
@@ -2533,6 +2681,7 @@ export class Fight {
     this.turnStart = cloneCombat(this.c);
     this.turns.push([]);
     this.acted = new Set();
+    this.moved.clear();
     this.razedThisTurn = [];
     this.phase = "pick";
     this.checkOutlook();

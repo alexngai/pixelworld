@@ -52,6 +52,8 @@ export interface Action {
   unit: number;
   dest: number;
   strike: Strike | null;
+  /** A move alone, the rig's strike still to come (D-242): its next action that turn strikes, or holds, from where it stands. */
+  wait?: boolean;
 }
 
 export interface Solution {
@@ -73,6 +75,8 @@ export interface SolveOptions {
   keep?: number;
   /** Rigs that have already acted this turn (by unit). */
   acted?: readonly number[];
+  /** Rigs that have moved this turn, their strike still to come (D-242): they strike from where they stand. */
+  moved?: readonly number[];
   /**
    * Try evacuating the towers that would topple (default false): it changes
    * nothing this round, but empty, a tower can be brought down on invaders
@@ -205,6 +209,7 @@ export function solveTurn(start: Combat, opts: SolveOptions = {}): SolveResult {
     for (let i = 0; i < rigs.length; i++) {
       if (acted & (1 << i)) continue;
       for (const a of actionsOf(c, rigs[i]!, mode, opts.evacuate)) {
+        if (a.dest !== c.pos[a.unit] && opts.moved?.includes(a.unit)) continue;
         const n = cloneCombat(c);
         act(n, a.unit, a.dest, a.strike);
         // people lost, or a rig down, is never undone: no perfect turn goes on from it
@@ -256,6 +261,8 @@ export interface FightOptions {
   maxNodes?: number;
   /** Rigs that have already acted this round. */
   acted?: readonly number[];
+  /** Rigs that have moved this round, their strike still to come (D-242). */
+  moved?: readonly number[];
   /** Check every perfect first turn (up to 256) for whether the fight can still be held after it, not only until one can (default false). */
   count?: boolean;
   /**
@@ -304,8 +311,8 @@ export function solveFight(start: Combat, opts: FightOptions): FightResult {
   let unsure = 0;
 
   /** This round's perfect turns, the hardest on the invaders first. */
-  const turns = (c: Combat, roundsLeft: number, acted?: readonly number[]) => {
-    const t = solveTurn(c, { keep: 256, maxNodes: Math.max(1, Math.min(100_000, max - res.nodes)), evacuate: !!opts.evacuate && roundsLeft > 1, ...(acted ? { acted } : {}) });
+  const turns = (c: Combat, roundsLeft: number, first?: Pick<FightOptions, "acted" | "moved">) => {
+    const t = solveTurn(c, { keep: 256, maxNodes: Math.max(1, Math.min(100_000, max - res.nodes)), evacuate: !!opts.evacuate && roundsLeft > 1, ...first });
     res.nodes += t.nodes;
     if (!t.complete || t.perfect.length < t.perfectLeaves) unsure++;
     return t.perfect.sort((p, q) => q.outcome.kills - p.outcome.kills || q.outcome.invaderDamage - p.outcome.invaderDamage || p.outcome.rigDamage - q.outcome.rigDamage);
@@ -337,7 +344,7 @@ export function solveFight(start: Combat, opts: FightOptions): FightResult {
     return null;
   };
 
-  for (const t of turns(start, opts.rounds, opts.acted)) {
+  for (const t of turns(start, opts.rounds, { ...(opts.acted ? { acted: opts.acted } : {}), ...(opts.moved ? { moved: opts.moved } : {}) })) {
     if (res.nodes >= max) {
       unsure++;
       break;
