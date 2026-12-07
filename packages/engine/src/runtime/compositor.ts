@@ -31,14 +31,19 @@ export interface SteamDraw {
  */
 export interface OverlayPassContext {
   readonly gl: GL;
-  /** Composed RGBA8 index + depth texture (top-down canvas rows): R = palette index (0 = sky), GBA = 24-bit depth. */
+  /**
+   * Composed RGBA8 index + depth texture (top-down canvas rows): R = palette index (0 = sky), GBA = 24-bit depth whose last two
+   * bits are the page: 1 the entities' own palette (read from `entityRow`, D-223), 2 a sprite (D-226).
+   */
   readonly frameTex: WebGLTexture;
-  /** Resolved RGBA8 color texture from the palette pass or prior overlay (bottom-up canvas rows). */
+  /** Resolved RGBA8 color texture from the palette pass or prior overlay (bottom-up canvas rows), decals and underlay included. */
   readonly colorTex: WebGLTexture;
-  /** 256×2 RGBA8 palette lookup texture (row 0 = day, row 1 = night). */
+  /** RGBA8 palette lookup texture, 256 wide: the world's rows (the active palette, day or night), then the entities' own. */
   readonly paletteTex: WebGLTexture;
-  /** Active palette row in `paletteTex` (0 = day, 1 = night). */
+  /** The world's palette row in `paletteTex`. */
   readonly lutRow: number;
+  /** The entities' palette row in `paletteTex`, for a pixel whose page includes 1. */
+  readonly entityRow: number;
   /** Target framebuffer to render the updated RGBA8 color image into (`null` = display canvas). */
   readonly outputFb: WebGLFramebuffer | null;
   /** Viewport size in canvas pixels. */
@@ -52,7 +57,7 @@ export interface OverlayPassContext {
   readonly depthRange: readonly [number, number];
   /** Active view projection (`ISO_PROJECTION`, `STEEP_PROJECTION`, or yawed). */
   readonly projection: Projection;
-  /** Whether the night palette is active. */
+  /** Whether the night palette is active (it is swapped into `lutRow`, not a row of its own). */
   readonly night: boolean;
 }
 
@@ -499,6 +504,8 @@ export interface FrameParams {
   dof?: DofFrame | null;
   /** A board's cells painted into the world (D-233); none if absent. */
   decal?: DecalFrame | null;
+  /** Whether the night palette is active, for overlay passes; day if absent. */
+  night?: boolean;
 }
 
 export class Compositor {
@@ -889,6 +896,7 @@ export class Compositor {
           colorTex: t.dofColor[colorSlot]!,
           paletteTex: this.paletteTex!,
           lutRow: this.lut,
+          entityRow: this.world?.rows ?? 1,
           outputFb,
           width: w,
           height: h,
@@ -896,7 +904,7 @@ export class Compositor {
           zoom: k,
           depthRange: frame.depthRange,
           projection,
-          night: this.lut === 1,
+          night: frame.night ?? false,
         });
         // Restore compositor baseline state after external WebGL2 pass
         gl.disable(gl.BLEND);

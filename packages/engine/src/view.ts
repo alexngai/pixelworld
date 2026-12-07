@@ -985,6 +985,7 @@ class View implements WorldView {
           projection: cam.projection,
           dof: this.dofFrame(info),
           decal: this.decalFrame(info),
+          night: info.night,
         };
         const lone = this.loneList.length ? this.loneFor(r) : [];
         this.redrawLast = () => this.compositor.render(frameParams, drawTiles, sprites, fog, bare, grounds, lone, overlays);

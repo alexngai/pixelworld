@@ -149,7 +149,8 @@ describe("Compositor overlay screen passes", () => {
     comp.lut = 1;
 
     const seen: OverlayPassContext[] = [];
-    comp.render(baseFrame, [], [], [], [], [], [], [
+    // night comes from the view (it swaps the night palette into the world's row), not from the row
+    comp.render({ ...baseFrame, night: true }, [], [], [], [], [], [], [
       {
         id: "splat-1",
         draw(ctx) {
@@ -176,6 +177,7 @@ describe("Compositor overlay screen passes", () => {
     expect(seen[0]!.zoom).toBe(2);
     expect(seen[0]!.depthRange).toEqual([-5, 45]);
     expect(seen[0]!.lutRow).toBe(1);
+    expect(seen[0]!.entityRow).toBe(2); // after the world's two rows
     expect(seen[0]!.night).toBe(true);
     // First overlay writes into offscreen ping-pong FBO, second writes directly to display canvas (null)
     expect(seen[0]!.outputFb).not.toBeNull();
@@ -196,7 +198,7 @@ describe("Compositor overlay screen passes", () => {
     const comp = new Compositor(canvas);
     comp.setPalette(new Uint8Array(256 * 4));
 
-    let capturedFb: WebGLFramebuffer | null | undefined;
+    let captured: OverlayPassContext | undefined;
     comp.render(
       {
         ...baseFrame,
@@ -212,15 +214,19 @@ describe("Compositor overlay screen passes", () => {
         {
           id: "splat-before-dof",
           draw(ctx) {
-            capturedFb = ctx.outputFb;
+            captured = ctx;
           },
         },
       ],
     );
 
     // Must write into offscreen FBO so DoF can blur the overlay result before presenting to null
-    expect(capturedFb).not.toBeNull();
+    expect(captured!.outputFb).not.toBeNull();
     expect(state.fb).toBeNull();
+    // one world row: the entities' palette is row 1; no night in the frame is day
+    expect(captured!.lutRow).toBe(0);
+    expect(captured!.entityRow).toBe(1);
+    expect(captured!.night).toBe(false);
 
     comp.dispose();
   });
