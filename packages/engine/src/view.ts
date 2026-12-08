@@ -17,6 +17,7 @@ import {
   worldDepthRange,
   type FogField,
   type FogDraw,
+  type GlowFrame,
   type OverlayDraw,
   type SteamDraw,
   type GpuImage,
@@ -1136,9 +1137,14 @@ class View implements WorldView {
       // the view supplies rotation, projection, renderScale and night so layers never duplicate or omit them
       const fog: (FogDraw | SteamDraw)[] = [];
       const overlays: OverlayDraw[] = [];
+      let glow: GlowFrame | null = null;
       for (const layer of layers) {
         const pass = layer.screenPass?.(shown);
         if (!pass) continue;
+        if (pass.type === "glow") {
+          glow = pass.frame;
+          continue;
+        }
         if (pass.type === "overlay") {
           overlays.push({ id: layer.id, draw: pass.draw });
           continue;
@@ -1197,6 +1203,7 @@ class View implements WorldView {
           dof: this.dofFrame(shown, passTurn),
           decal: this.decalFrame(shown, passTurn.rotation),
           night: info.night,
+          glow,
         };
         if (live) drawTiles.push(this.liveTiles!.draw(live.refs, { projection: live.projection, yaw: live.yaw, ...live.view }));
         const lone = this.loneList.length && !live ? this.loneFor(r) : [];
