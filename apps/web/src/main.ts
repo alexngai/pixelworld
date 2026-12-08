@@ -6,6 +6,7 @@ import {
   fogLayer,
   roverController,
   steamLayer,
+  glowLayer,
   type RoverOptions,
   type TileBake,
   type DepthOfField,
@@ -16,7 +17,8 @@ import { stylePack } from "./styles";
 import { verticalExaggeration, type WorldManifest } from "@pixelworlds/world-format";
 import { inspectOnAltClick, inspector, type Inspection } from "./inspect";
 import { viewerPlugins } from "./plugins";
-import { resolveStartTiles, resolveTileSource, resolveWorldUrl } from "../../site/src/worlds";
+import { splatLayer } from "./splats";
+import { resolveStartTiles, resolveTileSource, resolveWorldUrl, worldIdFromUrl } from "../../site/src/worlds";
 
 /**
  * The reference viewer (`@pixelworlds/viewer`), a client of the engine: the
@@ -106,7 +108,23 @@ const maybeNum = (key: string) => {
 };
 
 /** The key that toggles each layer (the help line and the layer panel name it). */
-const LAYER_KEYS: Record<string, string> = { traffic: "V", fog: "G" };
+const LAYER_KEYS: Record<string, string> = { traffic: "V", fog: "G", splats: "P" };
+
+/** The worlds the selector offers, as the site's Worlds page lists them: each place and its packages. */
+const WORLDS: [place: string, worlds: [id: string, label: string][]][] = [
+  ["San Francisco", [["sf-fly", "Fly"], ["sf", "Drive"], ["sf-walk", "Walk"]]],
+  ["New York", [["nyc", "Drive"], ["nyc-walk", "Walk"]]],
+  ["Kyoto", [["kyoto-fly", "Fly"], ["kyoto", "Drive"], ["kyoto-walk", "Walk"]]],
+  ["Hong Kong", [["hongkong", "Drive"], ["hongkong-walk", "Walk Kowloon"], ["hongkong-island", "Walk the Island"]]],
+  ["Paris", [["paris-walk", "Walk"]]],
+  ["Tokyo", [["tokyo-walk", "Walk"]]],
+  ["US Southwest", [["southwest-fly", "Fly"], ["southwest", "Drive"], ["southwest-walk", "Walk the Strip"]]],
+  ["Yosemite", [["yosemite", "Drive"], ["yosemite-valley", "Walk"]]],
+  ["Zion Canyon", [["zion-walk", "Walk"]]],
+  ["Arches", [["arches-walk", "Walk"]]],
+  ["Glacier", [["glacier-fly", "Fly"], ["glacier-walk", "Walk"]]],
+  ["Yellowstone", [["yellowstone-walk", "Walk"]]],
+];
 
 /** The HUD's depth-of-field line. */
 function dofLabel(d: DepthOfField | null): string {
@@ -153,9 +171,10 @@ async function main() {
   const attribution = document.getElementById("attribution")!;
   const sources = document.getElementById("sources")!;
   const layersEl = document.getElementById("layers")!;
+  const worldsEl = document.getElementById("worlds") as HTMLSelectElement;
   const mapEl = document.getElementById("minimap") as HTMLCanvasElement;
   const showHud = params.get("hud") !== "0";
-  if (!showHud) for (const el of [hud, help, attribution]) el.classList.add("hidden");
+  if (!showHud) for (const el of [hud, help, attribution, worldsEl]) el.classList.add("hidden");
 
   // w and h: a fixed canvas (tests, the bench), one canvas pixel per CSS pixel
   let size: { width: number; height: number } | undefined;
@@ -203,6 +222,10 @@ async function main() {
   const fog = fogLayer({ enabled: params.get("fog") !== "0", time: num("fogTime", 0), paused: params.get("fogPause") === "1", followProjection: params.get("fogFollow") === "1" });
   // Steam (D-138): plumes over the objects the style says steam; steam=0 starts it off
   const steam = steamLayer({ enabled: params.get("steam") !== "0", time: num("steamTime", 0), paused: params.get("steamPause") === "1" });
+  // the night glow (D-244): the style's lit colours bleed onto what's round them; glow=0 starts it off
+  const glow = glowLayer({ enabled: params.get("glow") !== "0" });
+  // Gaussian splats (pixelsplat, docs/pixelsplat.md): drifting clouds and their shadows; splats=0 starts them off
+  const splats = splatLayer({ enabled: params.get("splats") !== "0" });
 
   const rawWorld = params.get("world") ?? "/southwest/";
   const worldUrl = resolveWorldUrl(rawWorld);
@@ -226,7 +249,7 @@ async function main() {
       x: maybeNum("fx"),
       y: maybeNum("fy"),
     },
-    layers: [...(traffic ? [traffic] : []), fog, steam],
+    layers: [...(traffic ? [traffic] : []), fog, steam, glow, splats],
     controller: rover,
     // the city packs the world's style pack names, from the viewer's list (src/plugins.ts);
     // plugins=0 loads none, to see a style's models fail as markers (e2e, D-072)
@@ -337,6 +360,23 @@ async function main() {
     });
   });
 
+  // the world selector (top right): another reloads the viewer there, at its start
+  const here = worldIdFromUrl(rawWorld);
+  if (!WORLDS.some(([, ws]) => ws.some(([id]) => id === here))) worldsEl.append(new Option(manifest.name, "", true, true));
+  for (const [place, worlds] of WORLDS) {
+    const group = document.createElement("optgroup");
+    group.label = place;
+    for (const [id, label] of worlds) group.append(new Option(`${place} · ${label}`, id, id === here, id === here));
+    worldsEl.append(group);
+  }
+  worldsEl.onchange = () => {
+    if (!worldsEl.value) return;
+    const next = new URLSearchParams(location.search);
+    next.set("world", `/${worldsEl.value}/`);
+    for (const key of ["rover", "fx", "fy", "at"]) next.delete(key);
+    location.search = next.toString();
+  };
+
   const levels = manifest.levels ?? [];
   function switchLevel(name?: string) {
     if (levels.length < 2) return;
@@ -414,11 +454,16 @@ async function main() {
   // ---- input: the viewer's keys here, the rest to the rover controller ----
   window.addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase();
+    if (e.target === worldsEl) {
+      if (e.key.length !== 1 || k === " ") return; // the selector's own keys (arrows, Enter, Tab)
+      e.preventDefault(); // a letter is the viewer's, not a jump to another world
+      worldsEl.blur();
+    }
     if (free.on && FREE_KEYS.has(k)) return void free.held.add(k); // the free camera's, not the rover's turns
     if (k === "c") toggleFree();
     else if (k === "t" && view.hasNight) view.palette = view.palette === "night" ? "day" : "night";
     else if (k === "h") {
-      [hud, help, ...(hasLayers ? [layersEl] : [])].forEach((el) => el.classList.toggle("hidden"));
+      [hud, help, worldsEl, ...(hasLayers ? [layersEl] : [])].forEach((el) => el.classList.toggle("hidden"));
       mapEl.classList.toggle("hidden", hud.classList.contains("hidden")); // the map with the rest, even if M hid it
       drawMap();
     } else if (k === "m") {

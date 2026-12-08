@@ -12,6 +12,7 @@ import {
 import type { FogField } from "./fog";
 import { FogPass, type FogFrame } from "./fogPass";
 import { SteamPass, type SteamFrame } from "./steamPass";
+import { GlowPass, type GlowFrame } from "./glowPass";
 
 /** A fog pass to draw over a frame: the layer's id (its field, `setFogField`) and its parameters. */
 export interface FogDraw {
@@ -513,6 +514,8 @@ export interface FrameParams {
   decal?: DecalFrame | null;
   /** Whether the night palette is active, for overlay passes; day if absent. */
   night?: boolean;
+  /** The night glow (D-244), added over the colours before any overlay; none if absent. */
+  glow?: GlowFrame | null;
 }
 
 export class Compositor {
@@ -547,6 +550,7 @@ export class Compositor {
   /** A fog pass per layer that has one (the style's fog, a game's veil: D-125), by its id. */
   private readonly fogPasses = new Map<string, FogPass>();
   private steamPass: SteamPass | null = null;
+  private glowPass: GlowPass | null = null;
   lut = 0;
   /** A board's cells painted into the world (D-233): their colours and their surfaces' heights. */
   private decalTex: WebGLTexture | null = null;
@@ -644,6 +648,8 @@ export class Compositor {
     this.fogPasses.clear();
     this.steamPass?.dispose();
     this.steamPass = null;
+    this.glowPass?.dispose();
+    this.glowPass = null;
     if (this.underTex) gl.deleteTexture(this.underTex);
     for (const tex of [this.decalTex, this.decalHeights]) if (tex) gl.deleteTexture(tex);
     [this.decalTex, this.decalHeights] = [null, null];
@@ -832,6 +838,10 @@ export class Compositor {
       turn = 1 - turn;
     }
 
+    // The night glow's halo, from the indices as the atmosphere left them (D-244): drawn over the colours below.
+    const glow = frame.glow && this.paletteTex ? frame.glow : null;
+    if (glow) (this.glowPass ??= new GlowPass(gl)).prepare(glow, shown, this.paletteTex!, this.lut, w, h, [ox, oy], k);
+
     // Palette + integer upscale to the canvas (to a texture first, with depth of field or custom overlays).
     const dof = frame.dof;
     const needColorFb = Boolean(dof) || overlays.length > 0;
@@ -891,6 +901,7 @@ export class Compositor {
       gl.bindTexture(gl.TEXTURE_2D, null);
       gl.activeTexture(gl.TEXTURE0);
     }
+    if (glow) this.glowPass!.draw(glow, w, h, [ox, oy], k);
 
     // Custom post-palette WebGL2 overlays (e.g. pixelsplat depth-composited lights & volumetrics).
     let colorSlot = 0;

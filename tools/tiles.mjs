@@ -274,7 +274,7 @@ async function main() {
       const [w0, h0] = sizes[0];
       const page = await context.newPage();
       await page.setViewportSize({ width: w0, height: h0 });
-      await page.goto(`${server.url}/?world=/${opt.world}/&traffic=0&fog=0&paused=1&hud=0&startTiles=0&tiles=0`);
+      await page.goto(`${server.url}/?world=/${opt.world}/&traffic=0&fog=0&splats=0&paused=1&hud=0&startTiles=0&tiles=0`);
       await page.waitForFunction(() => Boolean(window.__pixelworld), null, { timeout: 300_000, polling: 250 });
       const prefix = await page.evaluate(() => window.__pixelworld.stats().tileKeyPrefix);
       if (!prefix) throw new Error("viewer did not report tileKeyPrefix");
@@ -294,7 +294,7 @@ async function main() {
       for (const [w, h] of sizes.slice(1)) {
         const p2 = await context.newPage();
         await p2.setViewportSize({ width: w, height: h });
-        await p2.goto(`${server.url}/?world=/${opt.world}/&traffic=0&fog=0&paused=1&hud=0&startTiles=0&tiles=0`);
+        await p2.goto(`${server.url}/?world=/${opt.world}/&traffic=0&fog=0&splats=0&paused=1&hud=0&startTiles=0&tiles=0`);
         await p2.waitForFunction(() => Boolean(window.__pixelworld), null, { timeout: 300_000, polling: 250 });
         stats = await waitSettled(p2);
       }
@@ -346,7 +346,7 @@ async function main() {
       page = await context.newPage();
       await page.setViewportSize({ width: 1280, height: 800 });
       const projParam = proj === "iso" ? "" : `&projection=${proj}`;
-      await page.goto(`${server.url}/?world=/${opt.world}/&traffic=0&fog=0&paused=1&hud=0&startTiles=0&tiles=0&idle=0&ground=0&zoom=2${projParam}`);
+      await page.goto(`${server.url}/?world=/${opt.world}/&traffic=0&fog=0&splats=0&paused=1&hud=0&startTiles=0&tiles=0&idle=0&ground=0&zoom=2${projParam}`);
       await page.waitForFunction(() => Boolean(window.__pixelworld), null, { timeout: 300_000, polling: 250 });
       const info = await page.evaluate(() => ({
         prefix: window.__pixelworld.stats().tileKeyPrefix,
@@ -375,7 +375,7 @@ async function main() {
       if (!page) {
         page = await context.newPage();
         await page.setViewportSize({ width: 1280, height: 800 });
-        await page.goto(`${server.url}/?world=/${opt.world}/&traffic=0&fog=0&paused=1&hud=0&startTiles=0&tiles=0&idle=0&ground=0`);
+        await page.goto(`${server.url}/?world=/${opt.world}/&traffic=0&fog=0&splats=0&paused=1&hud=0&startTiles=0&tiles=0&idle=0&ground=0`);
         await page.waitForFunction(() => Boolean(window.__pixelworld), null, { timeout: 300_000, polling: 250 });
       }
       const info = await page.evaluate(() => ({

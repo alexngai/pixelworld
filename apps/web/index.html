@@ -10,9 +10,10 @@
     <canvas id="view"></canvas>
     <div id="hud" class="hud"></div>
     <div id="help" class="help">
-      WASD / drag pan · arrows drive · Q/E rotate · C free camera (Q/E spin, R/Z tilt) · 1–6 zoom · F follow · N no-clip · T day/night · L level · V traffic · G fog · M map · Y depth of field · I sources · H hide
+      WASD / drag pan · arrows drive · Q/E rotate · C free camera (Q/E spin, R/Z tilt) · 1–6 zoom · F follow · N no-clip · T day/night · L level · V traffic · G fog · P splats · M map · Y depth of field · I sources · H hide
     </div>
     <div class="side">
+      <select id="worlds" class="worlds" title="The world shown: another reloads the viewer there" aria-label="World"></select>
       <canvas id="minimap" class="minimap hidden" title="The world as the view sees it: click to go there (M hides it)"></canvas>
       <div id="layers" class="layers hidden"></div>
     </div>

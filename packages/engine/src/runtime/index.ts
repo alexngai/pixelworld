@@ -9,3 +9,4 @@ export * from "./fog";
 export * from "./fogPass";
 export * from "./steamPass";
 export * from "./modelFailures";
+export * from "./glowPass";

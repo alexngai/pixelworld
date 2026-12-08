@@ -23,6 +23,7 @@ export { cameraController, CameraController, type CameraControllerOptions } from
 export { roverController, RoverController, type RoverOptions, type RoverState } from "./rover";
 export { fogLayer, FogLayer, fogSampler, type FogLayerOptions, type FogSampler } from "./fog";
 export { steamLayer, SteamLayer, steamPlumes, type Plume, type SteamLayerOptions } from "./steam";
+export { glowLayer, GlowLayer, emissiveMask, type GlowLayerOptions } from "./glow";
 export { listenTo } from "./controller";
 export { headingIndex, headingOffset, turnBoxes, viewTurn, DEFAULT_HEADINGS } from "./entities";
 export { AUTO_ZOOM_PX } from "./camera";
