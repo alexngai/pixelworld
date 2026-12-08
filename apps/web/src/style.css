@@ -123,6 +123,15 @@ canvas#view.fixed {
   gap: 8px;
 }
 
+.worlds {
+  background: var(--panel);
+  color: var(--fg);
+  border: 0;
+  border-radius: 4px;
+  padding: 4px 6px;
+  font: inherit;
+}
+
 .minimap {
   background: var(--panel);
   border-radius: 4px;

@@ -95,7 +95,7 @@ for (const s of SHOTS.filter((s) => !only.length || only.includes(s.name))) {
   const q = new URLSearchParams({
     world: `/${s.world}/`, at: s.at, zoom: String(s.zoom * scale), rot: String(s.rot ?? 0),
     w: String(W), h: String(H), hud: "0", marker: "0", cache: "0",
-    traffic: s.traffic ? "1" : "0", fog: s.fog ? "1" : "0",
+    traffic: s.traffic ? "1" : "0", fog: s.fog ? "1" : "0", splats: "0",
   });
   if (s.night) q.set("palette", "night");
   const t = Date.now();

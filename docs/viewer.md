@@ -16,6 +16,7 @@ The reference viewer is `apps/web` (`pnpm dev`, http://localhost:5173), a client
 | L | next scale level in the package's list (flying → driving → walking → flying), at the same place |
 | V | traffic on or off (worlds with routes) |
 | G | fog on or off (styles with fog over this world and level) |
+| P | Gaussian splats on or off (drifting clouds) |
 | M | minimap on or off |
 | Y | depth of field on or off (D-224): the row through the camera's focus in focus, the rest blurred |
 | Shift+click / Shift+drag | depth of field's focus: the row through what is under the pointer, or the ground under the box dragged |
@@ -28,7 +29,7 @@ The minimap (top right, D-146) is the whole world as the view sees it from above
 
 ## 2. URL parameters
 
-Every parameter is optional. The e2e tests open views with `hud=0&cache=0&ground=0&w=640&h=360&traffic=0&fog=0` plus a place, so a scene is fixed and fresh, and each tile is baked once.
+Every parameter is optional. The e2e tests open views with `hud=0&cache=0&ground=0&w=640&h=360&traffic=0&fog=0&splats=0` plus a place, so a scene is fixed and fresh, and each tile is baked once.
 
 **The world and the place**
 
@@ -78,6 +79,18 @@ Every parameter is optional. The e2e tests open views with `hud=0&cache=0&ground
 | `fogTime` | `0` | The fog's clock in seconds of play (its drift is a function of time) |
 | `fogPause=1` | drifting | Don't let it drift |
 | `fogFollow=1` | off | Thinner fog from a steeper camera (`fogLayer`'s `followProjection`, D-195) |
+
+**Night glow** (D-244; styles with colours lit at night)
+
+| Parameter | Default | What it does |
+|---|---|---|
+| `glow=0` | on | Start with the night glow off |
+
+**Gaussian splats** (pixelsplat, [pixelsplat.md](pixelsplat.md); drifting clouds and their shadows)
+
+| Parameter | Default | What it does |
+|---|---|---|
+| `splats=0` | on | Start with the splats off |
 
 **Tools**
 
@@ -131,7 +144,7 @@ __pixelworld.inspect(320, 180)
 - **Colour:** the pixel's palette entry in the palette shown now (day or night): its index, ramp and shade (0 darkest … 5 lightest), and `usedBy`, every place the style pack uses that ramp (`surface:`, `strata:<set>/<band>`, `roads.`, `paths.`, `asset:<group>/<role>`, `atmosphere.fog`). `ramp` is `background` or `silhouette` for those entries.
 - **Ground:** where the view ray through the pixel meets the drawn ground (as `query.pick` finds it), its surface and the surface's ramp in the style, and its road class. `cell` is where the ray meets what is drawn: the object's side or top when there is one, else the ground.
 - **Object:** the placed object drawn at the pixel, with its asset group, the generator the style names for it and who registered that generator (`@pixelworlds/generators` for the built-ins, a plugin's name), the asset roles in the pixel's ramp, and its landmark registry id. Bakes keep no per-pixel object id, so the object is the nearest one the view ray passes through (by footprint and estimated height, `query.objectsAt`) whose asset draws in the pixel's ramp. Decorative scatter, traffic and the rover aren't placed objects; a part drawn above an object's estimated top (a spire) is missed.
-- **Fog and traffic** change pixels over the bake: open the view with `fog=0&traffic=0` to inspect the bake itself.
+- **Fog, traffic, splats and the night glow** change pixels over the bake: open the view with `fog=0&traffic=0&splats=0&glow=0` to inspect the bake itself.
 - **Alt+click** on the canvas logs the same to the console.
 
 ## 4. The model preview: `pnpm models`

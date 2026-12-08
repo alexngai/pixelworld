@@ -6,14 +6,15 @@ import { decodePng } from "../packages/world-format/src/png";
 
 /**
  * Open a fixed-size view and wait until every visible tile is baked and drawn.
- * Ambient traffic (D-060) and fog are off unless the query asks for them, so
- * scenes stay still and goldens made before them still hold.
+ * Ambient traffic (D-060), fog and Gaussian splats are off unless the query
+ * asks for them, so scenes stay still and goldens made before them still hold.
  */
 async function open(page: Page, query: string, width = 640, height = 360) {
   await page.setViewportSize({ width, height });
   const traffic = /(^|&)traffic=/.test(query) ? "" : "&traffic=0";
   const fog = /(^|&)fog=/.test(query) ? "" : "&fog=0";
-  await page.goto(`/?hud=0&cache=0&ground=0&w=${width}&h=${height}&${query}${traffic}${fog}`);
+  const splats = /(^|&)splats=/.test(query) ? "" : "&splats=0";
+  await page.goto(`/?hud=0&cache=0&ground=0&w=${width}&h=${height}&${query}${traffic}${fog}${splats}`);
   await page.waitForFunction(() => window.__pixelworld !== undefined, null, { timeout: 60_000 });
   await page.evaluate(() => window.__pixelworld!.ready());
   // every model generated: none drawn as a missing-model marker (D-072)
@@ -144,7 +145,7 @@ test.describe("US Southwest (M1)", () => {
   });
 
   test("baked tiles persist in IndexedDB across a reload", async ({ page }) => {
-    const url = "/?hud=0&w=640&h=360&zoom=2&rot=1&traffic=0";
+    const url = "/?hud=0&w=640&h=360&zoom=2&rot=1&traffic=0&splats=0";
     await page.setViewportSize({ width: 640, height: 360 });
     await page.goto(url);
     await page.waitForFunction(() => window.__pixelworld !== undefined, null, { timeout: 60_000 });
@@ -172,7 +173,7 @@ test.describe("US Southwest (M1)", () => {
 
   test("the sources screen lists every attribution from the manifest", { tag: "@smoke" }, async ({ page }) => {
     await page.setViewportSize({ width: 960, height: 540 });
-    await page.goto("/?cache=0&ground=0&w=960&h=540&zoom=2&traffic=0");
+    await page.goto("/?cache=0&ground=0&w=960&h=540&zoom=2&traffic=0&splats=0");
     await page.waitForFunction(() => window.__pixelworld !== undefined, null, { timeout: 60_000 });
     await expect(page.locator("#sources")).toBeHidden();
     await page.keyboard.press("i");
@@ -237,6 +238,31 @@ test.describe("Pixel detail experiment (M1.5)", () => {
     }
     expect(darker).toBeGreaterThan(day.data.length / 4 / 2);
     expect(glowing).toBeGreaterThan(50);
+  });
+
+  test("by night the lit colours glow onto what's round them, and by day nothing does (D-244)", async ({ page }) => {
+    const dayAndNight = async (query: string) => {
+      await open(page, query);
+      const day = await pixels(page);
+      await page.keyboard.press("t");
+      await page.waitForFunction(() => (window.__pixelworld!.stats() as { palette: string }).palette === "night");
+      await page.evaluate(() => window.__pixelworld!.pan(0, 0)); // force a redraw
+      await page.evaluate(() => window.__pixelworld!.ready());
+      return { day, night: await pixels(page) };
+    };
+    const lit = await dayAndNight(STRIP);
+    const plain = await dayAndNight(`${STRIP}&glow=0`);
+    expect(lit.day.data).toEqual(plain.day.data);
+    // the halo only adds light
+    let brighter = 0;
+    let darker = 0;
+    for (let i = 0; i < lit.night.data.length; i += 4) {
+      const d = [0, 1, 2].reduce((s, c) => s + lit.night.data[i + c]! - plain.night.data[i + c]!, 0);
+      if (d > 0) brighter++;
+      if (d < 0) darker++;
+    }
+    expect(darker).toBe(0);
+    expect(brighter).toBeGreaterThan(lit.night.data.length / 4 / 20); // the strip's lit windows: ~35 % of the frame
   });
 
   test("depth of field keeps what's in focus sharp and blurs the rest (D-224)", async ({ page }) => {
@@ -531,7 +557,7 @@ test.describe("Ambient traffic (D-060)", () => {
     expect([...(await kinds())].sort()).toEqual(["cablecar"]);
     // the panel shows with the HUD; ticking road vehicles adds the cars
     await page.goto(
-      "/?cache=0&ground=0&w=640&h=360&world=/sf/&marker=0&zoom=2&rot=0&at=-122.4195,37.8000&traffic=1&trafficPause=1&trafficTime=5&trafficLayers=rail",
+      "/?cache=0&ground=0&w=640&h=360&world=/sf/&marker=0&zoom=2&rot=0&at=-122.4195,37.8000&traffic=1&trafficPause=1&trafficTime=5&trafficLayers=rail&splats=0",
     );
     await page.waitForFunction(() => window.__pixelworld !== undefined, null, { timeout: 60_000 });
     await expect(page.locator("#layers")).toBeVisible();
@@ -684,7 +710,7 @@ test.describe("Failures (D-072)", () => {
     for (let i = 0; i < data.length; i += 4) if (marker.has(hex(data, i))) red++;
     expect(red).toBeGreaterThan(500);
     // with the tile cache on, a tile with markers isn't kept: a reload bakes it again and says why
-    await page.goto("/?hud=0&w=320&h=180&traffic=0&fog=0&world=/sf/&marker=0&zoom=3&rot=0&at=-122.40583,37.80237&plugins=0");
+    await page.goto("/?hud=0&w=320&h=180&traffic=0&fog=0&splats=0&world=/sf/&marker=0&zoom=3&rot=0&at=-122.40583,37.80237&plugins=0");
     await page.waitForFunction(() => window.__pixelworld !== undefined, null, { timeout: 60_000 });
     await page.evaluate(() => window.__pixelworld!.ready());
     const cached = (await page.evaluate(() => window.__pixelworld!.stats())) as { tilesBaked: number; cacheWrites: number; cache: string };
