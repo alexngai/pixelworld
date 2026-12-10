@@ -78,6 +78,15 @@ describe("pack-check tool", () => {
     expect(problems).toContain("dist/traffic.d.ts imports a private @pixelworlds package");
   });
 
+  it("allows pixelsplat as an optional peer, and no other peer", () => {
+    const { files, pkg } = goodPackage();
+    const ok = { ...pkg, peerDependencies: { pixelsplat: "^0.1.3" }, peerDependenciesMeta: { pixelsplat: { optional: true } } };
+    expect(checkPackage(withManifest(files, ok))).toEqual([]);
+    const problems = checkPackage(withManifest(files, { ...ok, peerDependencies: { pixelsplat: "^0.1.3", react: "^19" }, peerDependenciesMeta: {} }));
+    expect(problems).toContain("peer dependency pixelsplat isn't optional");
+    expect(problems).toContain("peer dependency react: the build bundles everything but pixelsplat");
+  });
+
   it("requires the worker's literal URL in exactly one file", () => {
     const { files } = goodPackage();
     files.set("dist/engine.js", Buffer.from(`new Worker(new URL("./bake.worker.ts", import.meta.url))`));

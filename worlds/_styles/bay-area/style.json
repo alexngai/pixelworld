@@ -653,6 +653,12 @@
     }
   },
   "atmosphere": {
+    "weather": {
+      "weathers": { "clear": 2, "fair": 3, "marine-layer": 3, "drizzle": 1, "rain": 1 },
+      "custom": {
+        "marine-layer": { "like": "mist", "cover": 0.7, "gloom": 0.15, "haze": 0.4, "wind": { "toward": 90, "speed": 6 }, "wet": 0.3 }
+      }
+    },
     "fog": {
       "ramp": "tower-white",
       "shade": 5,

@@ -13,7 +13,7 @@ const ENTRIES = /const ENTRIES = (\[[^\]]*\])/.exec(readFileSync(new URL("../bui
 
 describe("pixelworld's exports", () => {
   it("has the root and subpath exports, each a source file in the workspace", () => {
-    expect(subpaths).toEqual([".", "./engine", "./boards", "./maps", "./format", "./grid", "./style", "./generators", "./traffic"]);
+    expect(subpaths).toEqual([".", "./engine", "./boards", "./maps", "./format", "./grid", "./style", "./generators", "./traffic", "./splats"]);
     for (const k of subpaths) {
       const name = k === "." ? "index" : k.slice(2);
       expect(pkg.exports[k]).toBe(`./src/${name}.ts`);
@@ -63,5 +63,15 @@ describe("pixelworld's exports", () => {
     expect(typeof traffic.trafficLayer).toBe("function");
     expect(typeof format.parseManifest).toBe("function");
     expect(typeof grid.project).toBe("function");
+  });
+
+  it("asks for pixelsplat only for pixelworld/splats, as an optional peer", async () => {
+    const all = pkg as Manifest & Record<string, Record<string, unknown> | undefined>;
+    expect(all.dependencies).toBeUndefined();
+    expect(Object.keys(all.peerDependencies ?? {})).toEqual(["pixelsplat"]);
+    expect(all.peerDependenciesMeta).toEqual({ pixelsplat: { optional: true } });
+    const splats = await import("../src/splats");
+    expect(typeof splats.splatLayer).toBe("function");
+    expect(splats.splatLayer().id).toBe("splats");
   });
 });

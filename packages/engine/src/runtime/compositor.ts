@@ -12,6 +12,7 @@ import {
 import type { FogField } from "./fog";
 import { FogPass, type FogFrame } from "./fogPass";
 import { SteamPass, type SteamFrame } from "./steamPass";
+import { WeatherPass, type WeatherFrame } from "./weatherPass";
 import { GlowPass, type GlowFrame } from "./glowPass";
 
 /** A fog pass to draw over a frame: the layer's id (its field, `setFogField`) and its parameters. */
@@ -24,6 +25,12 @@ export interface FogDraw {
 export interface SteamDraw {
   id: string;
   steam: SteamFrame;
+}
+
+/** A weather layer's pass (D-245), drawn in the layers' order with the fogs'. */
+export interface WeatherDraw {
+  id: string;
+  weather: WeatherFrame;
 }
 
 /**
@@ -550,6 +557,7 @@ export class Compositor {
   /** A fog pass per layer that has one (the style's fog, a game's veil: D-125), by its id. */
   private readonly fogPasses = new Map<string, FogPass>();
   private steamPass: SteamPass | null = null;
+  private weatherPass: WeatherPass | null = null;
   private glowPass: GlowPass | null = null;
   lut = 0;
   /** A board's cells painted into the world (D-233): their colours and their surfaces' heights. */
@@ -648,6 +656,8 @@ export class Compositor {
     this.fogPasses.clear();
     this.steamPass?.dispose();
     this.steamPass = null;
+    this.weatherPass?.dispose();
+    this.weatherPass = null;
     this.glowPass?.dispose();
     this.glowPass = null;
     if (this.underTex) gl.deleteTexture(this.underTex);
@@ -717,7 +727,7 @@ export class Compositor {
     frame: FrameParams,
     tiles: GpuImage[],
     sprites: SpriteInstance[],
-    fogs: readonly (FogDraw | SteamDraw)[] = [],
+    fogs: readonly (FogDraw | SteamDraw | WeatherDraw)[] = [],
     bare: GpuImage[] = [],
     behind: GpuImage[] = [],
     lone: readonly { image: GpuImage; alpha: number }[] = [],
@@ -833,6 +843,8 @@ export class Compositor {
       gl.viewport(0, 0, w, h);
       const projection = frame.projection ?? ISO_PROJECTION;
       if ("steam" in item) (this.steamPass ??= new SteamPass(gl)).draw({ ...item.steam, projection }, shown, [ox, oy], k, frame.depthRange);
+      else if ("weather" in item)
+        (this.weatherPass ??= new WeatherPass(gl)).draw({ ...item.weather, projection }, shown, [ox, oy], k, frame.depthRange, w, h);
       else fog!.draw({ ...item.frame, projection }, shown, [ox, oy], k, frame.depthRange);
       shown = t.fogColor[turn]!;
       turn = 1 - turn;

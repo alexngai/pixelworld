@@ -405,6 +405,9 @@
     }
   },
   "atmosphere": {
+    "weather": {
+      "weathers": { "clear": 2, "fair": 3, "cloudy": 2, "rain": 1, "storm": 1, "snow": 2, "dust": null }
+    },
     "steam": {
       "ramp": "snow",
       "shade": 5,

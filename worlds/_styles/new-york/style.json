@@ -566,5 +566,10 @@
       "sign-red": ["#3a0d18", "#8a1626", "#d0262f", "#ff4a3d", "#ff8066", "#ffbba0"],
       "marker": ["#2a0f22", "#551628", "#8a1f2c", "#c0302d", "#e6553a", "#ff8a4c"]
     }
+  },
+  "atmosphere": {
+    "weather": {
+      "weathers": { "clear": 2, "fair": 3, "cloudy": 2, "rain": 1, "storm": 1, "snow": 1 }
+    }
   }
 }

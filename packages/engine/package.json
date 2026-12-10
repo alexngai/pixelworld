@@ -7,7 +7,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./boards": "./src/boardsIndex.ts",
-    "./maps": "./src/mapsIndex.ts"
+    "./maps": "./src/mapsIndex.ts",
+    "./splats": "./src/splats.ts"
   },
   "dependencies": {
     "@pixelworlds/bake": "workspace:*",
@@ -15,5 +16,16 @@
     "@pixelworlds/grid": "workspace:*",
     "@pixelworlds/style": "workspace:*",
     "@pixelworlds/world-format": "workspace:*"
+  },
+  "peerDependencies": {
+    "pixelsplat": "^0.1.3"
+  },
+  "peerDependenciesMeta": {
+    "pixelsplat": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "pixelsplat": "^0.1.3"
   }
 }

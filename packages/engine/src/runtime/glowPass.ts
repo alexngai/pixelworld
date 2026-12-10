@@ -4,7 +4,8 @@ import { Uniforms, compileProgram, createTexture, framebuffer, rgba8Texture, typ
  * The night glow (D-244): the colours the style lights by night (its emissive ramps: lit windows, neon, signs) bleed
  * light onto what's round them. The frame's glowing pixels, at half the art resolution (each texel the mean of the
  * 2 × 2 art pixels it covers), are blurred and added over the drawn colours, in four dithered steps per art pixel so
- * the halo stays pixel art. Whatever draws over the colours after (overlays such as pixelsplat's clouds) covers it.
+ * the halo stays pixel art. On wet ground it runs further down (`GlowFrame.streak`), as lights do on a wet street.
+ * Whatever draws over the colours after (overlays such as pixelsplat's clouds) covers it.
  */
 
 const VS = /* glsl */ `#version 300 es
@@ -45,25 +46,28 @@ void main() {
 }
 `;
 
-// one direction of a separable Gaussian, uSigma texels, at most 16 a side
+// one direction of a separable Gaussian, uSigma texels, at most 16 a side; uDown more from the texels before (above,
+// down the screen: the rows run top down), so the light runs further down
 const BLUR_FS = /* glsl */ `#version 300 es
 precision highp float;
 precision highp int;
 uniform sampler2D uSrc;
 uniform vec2 uDir;
 uniform float uSigma;
+uniform float uDown;
 out vec4 o;
 
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   ivec2 hi = textureSize(uSrc, 0) - ivec2(1);
-  float taps = min(ceil(uSigma * 2.5), 16.0);
+  float taps = min(ceil((uSigma + uDown) * 2.5), 16.0);
   vec3 sum = vec3(0.0);
   float wsum = 0.0;
   for (int i = -16; i <= 16; i++) {
     float fi = float(i);
     if (abs(fi) > taps) continue;
-    float w = exp(-0.5 * fi * fi / (uSigma * uSigma));
+    float s = i < 0 ? uSigma + uDown : uSigma;
+    float w = exp(-0.5 * fi * fi / (s * s));
     sum += texelFetch(uSrc, clamp(p + ivec2(uDir * fi), ivec2(0), hi), 0).rgb * w;
     wsum += w;
   }
@@ -110,6 +114,8 @@ export interface GlowFrame {
   strength: number;
   /** How far it spreads, in art px (its Gaussian's deviation). */
   radius: number;
+  /** How much further it runs down the screen, in art px (wet ground; 0 or none: as far as it spreads). */
+  streak?: number;
 }
 
 export class GlowPass {
@@ -209,6 +215,7 @@ export class GlowPass {
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb[dst]!);
       gl.bindTexture(gl.TEXTURE_2D, this.tex[src]!);
       gl.uniform2f(this.bu.loc("uDir"), dir[0], dir[1]);
+      gl.uniform1f(this.bu.loc("uDown"), dir[1] * ((glow.streak ?? 0) / 2));
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
   }

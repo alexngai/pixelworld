@@ -16,7 +16,7 @@ The reference viewer is `apps/web` (`pnpm dev`, http://localhost:5173), a client
 | L | next scale level in the package's list (flying → driving → walking → flying), at the same place |
 | V | traffic on or off (worlds with routes) |
 | G | fog on or off (styles with fog over this world and level) |
-| P | Gaussian splats on or off (drifting clouds) |
+| P | Gaussian splats on or off (the weather's clouds, rain shafts, fog banks, dust walls) |
 | M | minimap on or off |
 | Y | depth of field on or off (D-224): the row through the camera's focus in focus, the rest blurred |
 | Shift+click / Shift+drag | depth of field's focus: the row through what is under the pointer, or the ground under the box dragged |
@@ -80,13 +80,21 @@ Every parameter is optional. The e2e tests open views with `hud=0&cache=0&ground
 | `fogPause=1` | drifting | Don't let it drift |
 | `fogFollow=1` | off | Thinner fog from a steeper camera (`fogLayer`'s `followProjection`, D-195) |
 
-**Night glow** (D-244; styles with colours lit at night)
+**Night glow** (D-244; styles with colours lit at night): further on wet ground, running down the screen (D-245)
 
 | Parameter | Default | What it does |
 |---|---|---|
 | `glow=0` | on | Start with the night glow off |
 
-**Gaussian splats** (pixelsplat, [pixelsplat.md](pixelsplat.md); drifting clouds and their shadows)
+**Weather** (D-245)
+
+| Parameter | Default | What it does |
+|---|---|---|
+| `weather=` | the climate | Hold one weather: `clear`, `fair`, `cloudy`, `overcast`, `mist`, `drizzle`, `rain`, `storm`, `snow`, `dust`, or one of the style's own (`marine-layer` in San Francisco, `typhoon` in Hong Kong); `weather=0` starts it off. Without it, the style's climate: a spell of each of its weathers in turn. The selector under the world's sets it too |
+| `weatherTime` | `0` | The weather's clock in seconds of play (the climate's spells and the lightning are functions of it) |
+| `weatherPause=1` | running | Hold it still |
+
+**Gaussian splats** (pixelsplat, [pixelsplat.md](pixelsplat.md)): the weather's clouds, none while it's off; thinner as you zoom in, with a clearing round the middle, none from 4× (their shadows and rain stay); rain shafts under storm towers, fog banks in mist (`weather=mist`, San Francisco's marine layer), walls of dust in a dust storm (`weather=dust`), the clouds' undersides tinted by the city by night
 
 | Parameter | Default | What it does |
 |---|---|---|

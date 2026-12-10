@@ -550,5 +550,10 @@
         "detail": "purcell"
       }
     }
+  },
+  "atmosphere": {
+    "weather": {
+      "weathers": { "clear": 1, "fair": 2, "cloudy": 2, "overcast": 1, "mist": 1, "snow": 2, "dust": null, "storm": null }
+    }
   }
 }

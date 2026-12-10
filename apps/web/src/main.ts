@@ -7,17 +7,18 @@ import {
   roverController,
   steamLayer,
   glowLayer,
+  weatherLayer,
   type RoverOptions,
   type TileBake,
   type DepthOfField,
 } from "@pixelworlds/engine";
 import { Minimap } from "@pixelworlds/engine/maps";
+import { splatLayer } from "@pixelworlds/engine/splats";
 import { loadRoutes, TRAFFIC_SUBLAYERS, trafficLayer, type DrawnVehicle, type TrafficSublayer } from "@pixelworlds/sim";
 import { stylePack } from "./styles";
 import { verticalExaggeration, type WorldManifest } from "@pixelworlds/world-format";
 import { inspectOnAltClick, inspector, type Inspection } from "./inspect";
 import { viewerPlugins } from "./plugins";
-import { splatLayer } from "./splats";
 import { resolveStartTiles, resolveTileSource, resolveWorldUrl, worldIdFromUrl } from "../../site/src/worlds";
 
 /**
@@ -172,9 +173,10 @@ async function main() {
   const sources = document.getElementById("sources")!;
   const layersEl = document.getElementById("layers")!;
   const worldsEl = document.getElementById("worlds") as HTMLSelectElement;
+  const weatherEl = document.getElementById("weather") as HTMLSelectElement;
   const mapEl = document.getElementById("minimap") as HTMLCanvasElement;
   const showHud = params.get("hud") !== "0";
-  if (!showHud) for (const el of [hud, help, attribution, worldsEl]) el.classList.add("hidden");
+  if (!showHud) for (const el of [hud, help, attribution, worldsEl, weatherEl]) el.classList.add("hidden");
 
   // w and h: a fixed canvas (tests, the bench), one canvas pixel per CSS pixel
   let size: { width: number; height: number } | undefined;
@@ -222,10 +224,20 @@ async function main() {
   const fog = fogLayer({ enabled: params.get("fog") !== "0", time: num("fogTime", 0), paused: params.get("fogPause") === "1", followProjection: params.get("fogFollow") === "1" });
   // Steam (D-138): plumes over the objects the style says steam; steam=0 starts it off
   const steam = steamLayer({ enabled: params.get("steam") !== "0", time: num("steamTime", 0), paused: params.get("steamPause") === "1" });
-  // the night glow (D-244): the style's lit colours bleed onto what's round them; glow=0 starts it off
-  const glow = glowLayer({ enabled: params.get("glow") !== "0" });
-  // Gaussian splats (pixelsplat, docs/pixelsplat.md): drifting clouds and their shadows; splats=0 starts them off
-  const splats = splatLayer({ enabled: params.get("splats") !== "0" });
+  // Weather (D-245): the style's climate, a spell of each of its weathers in turn; weather=<name> holds one (rain, snow,
+  // storm…), weather=0 starts it off; weatherTime=<s> sets its clock, weatherPause=1 holds it
+  const weatherParam = params.get("weather") ?? "climate";
+  const weather = weatherLayer({
+    enabled: weatherParam !== "0",
+    weather: weatherParam === "0" ? "climate" : weatherParam,
+    time: num("weatherTime", 0),
+    paused: params.get("weatherPause") === "1",
+  });
+  // the night glow (D-244): the style's lit colours bleed onto what's round them, further on wet ground; glow=0 starts it off
+  const glow = glowLayer({ enabled: params.get("glow") !== "0", weather });
+  // Gaussian splats (pixelsplat, docs/pixelsplat.md): the weather's clouds, rain shafts, fog banks and dust walls; splats=0
+  // starts them off
+  const splats = splatLayer({ enabled: params.get("splats") !== "0", weather });
 
   const rawWorld = params.get("world") ?? "/southwest/";
   const worldUrl = resolveWorldUrl(rawWorld);
@@ -249,7 +261,7 @@ async function main() {
       x: maybeNum("fx"),
       y: maybeNum("fy"),
     },
-    layers: [...(traffic ? [traffic] : []), fog, steam, glow, splats],
+    layers: [...(traffic ? [traffic] : []), weather, fog, steam, glow, splats],
     controller: rover,
     // the city packs the world's style pack names, from the viewer's list (src/plugins.ts);
     // plugins=0 loads none, to see a style's models fail as markers (e2e, D-072)
@@ -377,6 +389,20 @@ async function main() {
     location.search = next.toString();
   };
 
+  // the weather selector, under the world's: the climate, a weather to hold, or none; kept in the URL
+  const chosen = weather.enabled ? weather.weather : "0";
+  for (const [w, label] of [["climate", "climate"], ...weather.weathers.map((w) => [w, w]), ["0", "off"]] as const)
+    weatherEl.append(new Option(`Weather · ${label}`, w, w === chosen, w === chosen));
+  weatherEl.onchange = () => {
+    const w = weatherEl.value;
+    view.layers.enable(weather.id, w !== "0");
+    if (w !== "0") weather.set({ weather: w, over: 6 });
+    const next = new URL(location.href);
+    if (w === "climate") next.searchParams.delete("weather");
+    else next.searchParams.set("weather", w);
+    history.replaceState(null, "", next);
+  };
+
   const levels = manifest.levels ?? [];
   function switchLevel(name?: string) {
     if (levels.length < 2) return;
@@ -454,16 +480,16 @@ async function main() {
   // ---- input: the viewer's keys here, the rest to the rover controller ----
   window.addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase();
-    if (e.target === worldsEl) {
+    if (e.target === worldsEl || e.target === weatherEl) {
       if (e.key.length !== 1 || k === " ") return; // the selector's own keys (arrows, Enter, Tab)
       e.preventDefault(); // a letter is the viewer's, not a jump to another world
-      worldsEl.blur();
+      (e.target as HTMLSelectElement).blur();
     }
     if (free.on && FREE_KEYS.has(k)) return void free.held.add(k); // the free camera's, not the rover's turns
     if (k === "c") toggleFree();
     else if (k === "t" && view.hasNight) view.palette = view.palette === "night" ? "day" : "night";
     else if (k === "h") {
-      [hud, help, worldsEl, ...(hasLayers ? [layersEl] : [])].forEach((el) => el.classList.toggle("hidden"));
+      [hud, help, worldsEl, weatherEl, ...(hasLayers ? [layersEl] : [])].forEach((el) => el.classList.toggle("hidden"));
       mapEl.classList.toggle("hidden", hud.classList.contains("hidden")); // the map with the rest, even if M hid it
       drawMap();
     } else if (k === "m") {

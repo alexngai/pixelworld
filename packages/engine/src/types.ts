@@ -1,7 +1,8 @@
 import type { BakedImage } from "@pixelworlds/bake";
 import type { Box, ObjectInstance, PluginDescriptor } from "@pixelworlds/generators";
 import type { Projection, ProjectionPreset, Rotation } from "@pixelworlds/grid";
-import type { FogField, FogFrame, GlowFrame, GpuImage, OverlayPassContext, SpriteInstance, SteamFrame } from "./runtime";
+import type { FogField, FogFrame, GlowFrame, GpuImage, OverlayPassContext, SpriteInstance, SteamFrame, WeatherFrame } from "./runtime";
+import type { WeatherGrade } from "./weather";
 import type { Palette, StylePack } from "@pixelworlds/style";
 import type { DroppableLayer, WorldFetch, WorldManifest } from "@pixelworlds/world-format";
 
@@ -997,13 +998,20 @@ export type FogPassFrame = Omit<FogFrame, "rotation" | "projection" | "renderSca
 /** Per-pass parameters for a steam pass; the view supplies `projection` and `night`. */
 export type SteamPassFrame = Omit<SteamFrame, "projection" | "night">;
 
+/** Per-pass parameters for a weather pass; the view supplies `projection` and `rotation`. */
+export type WeatherPassFrame = Omit<WeatherFrame, "projection" | "rotation">;
+
 /** Callback invoked by the compositor for a custom post-palette WebGL2 overlay pass. */
 export type OverlayPassDraw = (ctx: OverlayPassContext) => void;
 
-/** A pass over the drawn frame: fog/veil (D-063, D-125), steam (D-138), the night glow (D-244), or a custom post-palette WebGL2 overlay. */
+/**
+ * A pass over the drawn frame: fog/veil (D-063, D-125), steam (D-138), the night glow (D-244), weather (D-245: what
+ * falls and lies, if anything, and the grade the view lights its palette with), or a custom post-palette WebGL2 overlay.
+ */
 export type ScreenPass =
   | { type: "fog"; field: FogField; frame: FogPassFrame }
   | { type: "steam"; frame: SteamPassFrame }
+  | { type: "weather"; frame: WeatherPassFrame | null; grade: WeatherGrade | null }
   | { type: "glow"; frame: GlowFrame }
   | { type: "overlay"; draw: OverlayPassDraw };
 

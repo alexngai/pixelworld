@@ -8,5 +8,6 @@ export * from "./heroPaint";
 export * from "./fog";
 export * from "./fogPass";
 export * from "./steamPass";
+export * from "./weatherPass";
 export * from "./modelFailures";
 export * from "./glowPass";

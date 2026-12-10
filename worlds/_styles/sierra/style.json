@@ -345,5 +345,10 @@
       "neon-cyan": ["#06303a", "#0e7a8a", "#1fc4d6", "#4fe6f0", "#93f4f8", "#d0fcfd"],
       "marker": ["#2a0f22", "#551628", "#8a1f2c", "#c0302d", "#e6553a", "#ff8a4c"]
     }
+  },
+  "atmosphere": {
+    "weather": {
+      "weathers": { "clear": 3, "fair": 3, "cloudy": 2, "rain": 1, "storm": 1, "snow": 1 }
+    }
   }
 }
