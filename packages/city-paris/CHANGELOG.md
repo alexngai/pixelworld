@@ -1,5 +1,20 @@
 # @pixelworlds/city-paris
 
+## 0.1.4
+
+### Patch Changes
+
+- Updated dependencies [b3491ba]
+- Updated dependencies [1cdbf6e]
+- Updated dependencies [c072527]
+- Updated dependencies [78d1611]
+- Updated dependencies [9fd6597]
+- Updated dependencies [51208fa]
+- Updated dependencies [d4b39f5]
+- Updated dependencies [d81ac8e]
+- Updated dependencies [a8dddab]
+  - pixelworld@0.5.0
+
 ## 0.1.3
 
 ### Patch Changes

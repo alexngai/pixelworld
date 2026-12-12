@@ -1,5 +1,0 @@
----
-"pixelworld": minor
----
-
-Live view (D-243). Engine: `view.turn(±1, { duration? })` turns the view a quarter turn smoothly, drawn live on the way (350 ms, eased; chained turns carry on; 0 turns at once), and lands on the new rotation's baked tiles; `view.live = { yaw, pitch? } | null` draws the world live at any yaw and, in the 2:1 view, any pitch, until set back to null (the baked view stays until the tiles in view are meshed, and the live frame until the baked tiles are back). `cameraController` and `roverController` take `turn` (ms, default 0) to make Q/E turn smoothly. While live, `FrameInfo.rotation` is the nearest quarter turn (sprites keep their baked headings), `FrameInfo.projection` stays the view's and `FrameInfo.project` places things in the live view; fog, steam, depth of field and the cell decal follow it. Tiles are meshed by the bake workers for their own cells, rectangles packed a record each, and drawn with the bake's own passes; the live renderer is a chunk of its own, loaded on first use. `LiveCamera` is exported.
