@@ -157,6 +157,62 @@ export interface StylePack {
 export interface AtmosphereStyle {
   fog?: FogStyle;
   steam?: SteamStyle;
+  /** The world's climate (D-245): its weathers and how often each comes, a spell at a time. */
+  weather?: WeatherStyle;
+}
+
+/** A weather's conditions (D-245): each 0–1 but the tint, the wind and the lightning. */
+export interface WeatherConditions {
+  /** How much of the sky the clouds cover, and how tall they build (storm towers). */
+  cover: number;
+  towers: number;
+  /** How much the light dims, and how far colours wash toward the haze's `tint`. */
+  gloom: number;
+  haze: number;
+  tint: string;
+  /** Rain and snow falling, dust blowing. */
+  rain: number;
+  snow: number;
+  dust: number;
+  /** Compass bearing the wind blows toward (degrees, 90 = east) and its speed (m/s). */
+  wind: { toward: number; speed: number };
+  /** Strikes a minute. */
+  lightning: number;
+  /** How wet the ground gets (damp patches on what's flat), and how much snow comes to lie: both come and go slowly. */
+  wet: number;
+  snowCover: number;
+}
+
+/** The weathers every pack may name (D-245); a pack's `custom` ones start from one of them. */
+export const WEATHERS = {
+  clear: { cover: 0.08, towers: 0.1, gloom: 0, haze: 0, tint: "#c8ccd4", rain: 0, snow: 0, dust: 0, wind: { toward: 60, speed: 3 }, lightning: 0, wet: 0, snowCover: 0 },
+  fair: { cover: 0.3, towers: 0.35, gloom: 0, haze: 0, tint: "#c8ccd4", rain: 0, snow: 0, dust: 0, wind: { toward: 60, speed: 4 }, lightning: 0, wet: 0, snowCover: 0 },
+  cloudy: { cover: 0.5, towers: 0.25, gloom: 0.15, haze: 0.05, tint: "#c0c4cc", rain: 0, snow: 0, dust: 0, wind: { toward: 70, speed: 5 }, lightning: 0, wet: 0, snowCover: 0 },
+  overcast: { cover: 0.85, towers: 0.05, gloom: 0.3, haze: 0.15, tint: "#b4b8c0", rain: 0, snow: 0, dust: 0, wind: { toward: 80, speed: 5 }, lightning: 0, wet: 0, snowCover: 0 },
+  mist: { cover: 0.4, towers: 0, gloom: 0.1, haze: 0.45, tint: "#c4c8cc", rain: 0, snow: 0, dust: 0, wind: { toward: 80, speed: 1 }, lightning: 0, wet: 0.2, snowCover: 0 },
+  drizzle: { cover: 0.8, towers: 0.05, gloom: 0.3, haze: 0.2, tint: "#a8aeb8", rain: 0.25, snow: 0, dust: 0, wind: { toward: 90, speed: 4 }, lightning: 0, wet: 0.5, snowCover: 0 },
+  rain: { cover: 0.85, towers: 0.2, gloom: 0.4, haze: 0.2, tint: "#9ca4b0", rain: 0.7, snow: 0, dust: 0, wind: { toward: 100, speed: 7 }, lightning: 0, wet: 1, snowCover: 0 },
+  storm: { cover: 0.6, towers: 1, gloom: 0.55, haze: 0.15, tint: "#8c94a4", rain: 1, snow: 0, dust: 0, wind: { toward: 110, speed: 12 }, lightning: 6, wet: 1, snowCover: 0 },
+  snow: { cover: 0.8, towers: 0.05, gloom: 0.2, haze: 0.25, tint: "#d4dae4", rain: 0, snow: 0.7, dust: 0, wind: { toward: 100, speed: 3 }, lightning: 0, wet: 0, snowCover: 1 },
+  dust: { cover: 0.1, towers: 0.1, gloom: 0.15, haze: 0.45, tint: "#c4a078", rain: 0, snow: 0, dust: 0.8, wind: { toward: 80, speed: 14 }, lightning: 0, wet: 0, snowCover: 0 },
+} as const satisfies Record<string, WeatherConditions>;
+
+/** A weather every pack has (`WEATHERS`). */
+export type WeatherName = keyof typeof WEATHERS;
+
+/**
+ * A world's climate (D-245): a spell of one weather at a time, each picked by
+ * its weight, changing over to the next over `changeSeconds`.
+ */
+export interface WeatherStyle {
+  /** A spell's length (seconds of play); default 240. */
+  spellSeconds?: number;
+  /** How long one weather takes to turn to the next; default 30. Lying snow and wet ground take three times as long. */
+  changeSeconds?: number;
+  /** The weathers it has, by name (`WEATHERS` or `custom`), each with how often it comes, a weight. */
+  weathers: Record<string, number>;
+  /** Weathers of its own: one of `WEATHERS` (`like`, default fair) with what differs. */
+  custom?: Record<string, Partial<WeatherConditions> & { like?: WeatherName }>;
 }
 
 /**
@@ -403,6 +459,17 @@ function referenceIssues(style: StylePack): StyleIssue[] {
     steam.veil.forEach((k, i) => {
       if (i > 0 && !(k > steam.veil[i - 1]!)) add(["atmosphere", "steam", "veil", i], `veil levels increase, so want > ${steam.veil[i - 1]}, not ${k}`);
     });
+  }
+  const weather = style.atmosphere?.weather;
+  if (weather) {
+    const names = [...Object.keys(WEATHERS), ...Object.keys(weather.custom ?? {})];
+    for (const name of Object.keys(weather.weathers))
+      if (!names.includes(name)) add(["atmosphere", "weather", "weathers", name], `no weather named ${JSON.stringify(name)}${suggest(name, names)}`);
+    for (const [name, w] of Object.entries(weather.custom ?? {})) {
+      if (w.like !== undefined && !has(WEATHERS, w.like))
+        add(["atmosphere", "weather", "custom", name, "like"], `no weather named ${JSON.stringify(w.like)}${suggest(w.like, Object.keys(WEATHERS))}`);
+      if (has(WEATHERS, name)) add(["atmosphere", "weather", "custom", name], `${JSON.stringify(name)} is a weather every pack has: name yours another way`);
+    }
   }
   return issues;
 }

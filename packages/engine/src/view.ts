@@ -20,6 +20,7 @@ import {
   type GlowFrame,
   type OverlayDraw,
   type SteamDraw,
+  type WeatherDraw,
   type GpuImage,
   type PreparedTile,
   type SpriteInstance,
@@ -29,7 +30,8 @@ import {
   type DecalFrame,
   decalTransform,
 } from "./runtime";
-import { buildPalette, type Palette } from "@pixelworlds/style";
+import { SHADES, buildPalette, paletteIndex, type Palette } from "@pixelworlds/style";
+import { gradePalette, type WeatherGrade } from "./weather";
 import { ViewCameraImpl } from "./camera";
 import { GameClock } from "./clock";
 import { Controllers } from "./controller";
@@ -250,6 +252,8 @@ class View implements WorldView {
   private dof: DepthOfField | null = null;
   private decal: CellDecal | null = null;
   private nightRgba: Uint8Array | null = null;
+  private grade: WeatherGrade | null = null;
+  private glowingIndices: Set<number> | null = null;
   private fixedSize: { width: number; height: number } | null;
   private ratio = 1;
   private resizeObserver: ResizeObserver | null = null;
@@ -784,7 +788,26 @@ class View implements WorldView {
 
   private applyPalette(): void {
     if (this.night) this.nightRgba ??= buildPalette(this.w.style, "night").rgba;
-    this.compositor.setPalette(this.night ? this.nightRgba! : this.w.palette.rgba);
+    const rgba = this.night ? this.nightRgba! : this.w.palette.rgba;
+    this.compositor.setPalette(this.grade ? gradePalette(rgba, this.grade, this.night ? this.glowing() : undefined) : rgba);
+  }
+
+  /** The palette indices of the ramps that glow by night: weather leaves them be. */
+  private glowing(): Set<number> {
+    if (this.glowingIndices) return this.glowingIndices;
+    const out = new Set<number>();
+    for (const name of Object.keys(this.w.style.night?.emissive ?? {})) {
+      const id = this.w.palette.rampIds.get(name);
+      if (id !== undefined) for (let s = 0; s < SHADES; s++) out.add(paletteIndex(id, s));
+    }
+    return (this.glowingIndices = out);
+  }
+
+  /** Light the palette with the weather's grade (D-245), or as it is. */
+  private setGrade(grade: WeatherGrade | null): void {
+    if (JSON.stringify(grade) === JSON.stringify(this.grade)) return;
+    this.grade = grade;
+    this.applyPalette();
   }
 
   invalidate(): void {
@@ -1135,7 +1158,8 @@ class View implements WorldView {
       const t0 = performance.now();
       // every layer's pass in the layers' order (the style's fog, a game's veil: D-125);
       // the view supplies rotation, projection, renderScale and night so layers never duplicate or omit them
-      const fog: (FogDraw | SteamDraw)[] = [];
+      const fog: (FogDraw | SteamDraw | WeatherDraw)[] = [];
+      let grade: WeatherGrade | null = null;
       const overlays: OverlayDraw[] = [];
       let glow: GlowFrame | null = null;
       for (const layer of layers) {
@@ -1153,6 +1177,11 @@ class View implements WorldView {
           fog.push({ id: layer.id, steam: { ...pass.frame, projection: passTurn.projection, night: info.night } });
           continue;
         }
+        if (pass.type === "weather") {
+          grade = pass.grade;
+          if (pass.frame) fog.push({ id: layer.id, weather: { ...pass.frame, projection: passTurn.projection, rotation: passTurn.rotation } });
+          continue;
+        }
         if (pass.field !== this.fogFields.get(layer.id)) {
           this.compositor.setFogField(pass.field, layer.id);
           this.fogFields.set(layer.id, pass.field);
@@ -1162,6 +1191,7 @@ class View implements WorldView {
           frame: { ...pass.frame, rotation: passTurn.rotation, projection: passTurn.projection, renderScale: info.renderScale, night: info.night },
         });
       }
+      this.setGrade(grade);
       // a layer taken out of the view: its pass goes with it
       for (const id of [...this.fogFields.keys()])
         if (!this.layerList.get(id)) {

@@ -454,6 +454,10 @@
             "steam": {
               "$ref": "#/definitions/steam",
               "description": "Steam rising from placed objects: hot pools, geysers (D-138)."
+            },
+            "weather": {
+              "$ref": "#/definitions/weather",
+              "description": "The world's climate (D-245): its weathers and how often each comes, a spell at a time."
             }
           },
           "additionalProperties": false,
@@ -1337,6 +1341,17 @@
                       "type": "null"
                     }
                   ]
+                },
+                "weather": {
+                  "anyOf": [
+                    {
+                      "description": "The world's climate (D-245): its weathers and how often each comes, a spell at a time.",
+                      "$ref": "#/definitions/weatherVariant"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "additionalProperties": false,
@@ -1688,6 +1703,135 @@
       ],
       "additionalProperties": false,
       "description": "Steam rising from placed objects, dithered over the frame as fog is (D-138)."
+    },
+    "weather": {
+      "type": "object",
+      "properties": {
+        "spellSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "A spell's length, in seconds of play (default 240)."
+        },
+        "changeSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How long one weather takes to turn to the next (default 30); lying snow and wet ground take three times as long."
+        },
+        "weathers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "A weight: how often it comes beside the others."
+          },
+          "minProperties": 1,
+          "description": "The weathers it has, by name (clear, fair, cloudy, overcast, mist, drizzle, rain, storm, snow, dust, or one of `custom`) → how often each comes, a weight."
+        },
+        "custom": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "like": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The weather it starts from (default fair)."
+              },
+              "cover": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "How much of the sky the clouds cover, 0–1."
+              },
+              "towers": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "How tall the clouds build, 0–1 (1: storm towers)."
+              },
+              "gloom": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "How much the light dims, 0–1."
+              },
+              "haze": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "How far colours wash toward the tint, 0–1."
+              },
+              "tint": {
+                "$ref": "#/definitions/colour",
+                "description": "The haze's colour."
+              },
+              "rain": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "Rain falling, 0–1."
+              },
+              "snow": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "Snow falling, 0–1."
+              },
+              "dust": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "Dust blowing, 0–1."
+              },
+              "wind": {
+                "type": "object",
+                "properties": {
+                  "toward": {
+                    "type": "number",
+                    "description": "Compass bearing the wind blows toward, in degrees (90 = east)."
+                  },
+                  "speed": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Wind speed in metres per second."
+                  }
+                },
+                "required": [
+                  "toward",
+                  "speed"
+                ],
+                "additionalProperties": false,
+                "description": "The wind what falls drifts with."
+              },
+              "lightning": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Lightning strikes a minute."
+              },
+              "wet": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "How wet the ground gets, 0–1: damp patches on what's flat."
+              },
+              "snowCover": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "How much snow comes to lie, 0–1, on what faces up."
+              }
+            },
+            "additionalProperties": false,
+            "description": "A weather of its own."
+          },
+          "description": "Weathers of its own, by name: one of every pack's (`like`) with what differs."
+        }
+      },
+      "required": [
+        "weathers"
+      ],
+      "additionalProperties": false,
+      "description": "The world's climate (D-245): a spell of one weather at a time, each picked by its weight."
     },
     "surfaceVariant": {
       "type": "object",
@@ -2172,6 +2316,274 @@
       },
       "additionalProperties": false,
       "description": "Steam rising from placed objects, dithered over the frame as fog is (D-138)."
+    },
+    "weatherVariant": {
+      "type": "object",
+      "properties": {
+        "spellSeconds": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "A spell's length, in seconds of play (default 240)."
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "changeSeconds": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "description": "How long one weather takes to turn to the next (default 30); lying snow and wet ground take three times as long."
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "weathers": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "A weight: how often it comes beside the others."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "description": "The weathers it has, by name (clear, fair, cloudy, overcast, mist, drizzle, rain, storm, snow, dust, or one of `custom`) → how often each comes, a weight."
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "custom": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "like": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The weather it starts from (default fair)."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "cover": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "How much of the sky the clouds cover, 0–1."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "towers": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "How tall the clouds build, 0–1 (1: storm towers)."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "gloom": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "How much the light dims, 0–1."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "haze": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "How far colours wash toward the tint, 0–1."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "tint": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/colour",
+                            "description": "The haze's colour."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "rain": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "Rain falling, 0–1."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "snow": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "Snow falling, 0–1."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "dust": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "Dust blowing, 0–1."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "wind": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "toward": {
+                                "anyOf": [
+                                  {
+                                    "type": "number",
+                                    "description": "Compass bearing the wind blows toward, in degrees (90 = east)."
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "speed": {
+                                "anyOf": [
+                                  {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "description": "Wind speed in metres per second."
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "additionalProperties": false,
+                            "description": "The wind what falls drifts with."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "lightning": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0,
+                            "description": "Lightning strikes a minute."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "wet": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "How wet the ground gets, 0–1: damp patches on what's flat."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "snowCover": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "How much snow comes to lie, 0–1, on what faces up."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "A weather of its own."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "description": "Weathers of its own, by name: one of every pack's (`like`) with what differs."
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "description": "The world's climate (D-245): a spell of one weather at a time, each picked by its weight."
     }
   }
 }

@@ -308,7 +308,7 @@ async function main() {
   let failed = 0;
   try {
     const page = await browser.newPage({ viewport: { width: 640, height: 480 } });
-    await page.goto(`${server.url}/?world=/${opt.world}/&hud=0&cache=0&paint=0&scatter=0&splats=0`);
+    await page.goto(`${server.url}/?world=/${opt.world}/&hud=0&cache=0&paint=0&scatter=0&splats=0&weather=0`);
     await page.waitForFunction(() => !!window.__pixelworld, null, { timeout: 120_000 });
     await page.evaluate(() => window.__pixelworld.ready());
     const palette = await page.evaluate(() => window.__pixelworld.palette());

@@ -667,5 +667,10 @@
       "marker": ["#2a0f22", "#551628", "#8a1f2c", "#c0302d", "#e6553a", "#ff8a4c"],
       "chochin": ["#4a100a", "#8a2010", "#c8401c", "#ec6a2c", "#ff9a4a", "#ffc890"]
     }
+  },
+  "atmosphere": {
+    "weather": {
+      "weathers": { "fair": 3, "cloudy": 2, "mist": 1, "drizzle": 2, "rain": 1, "snow": 1 }
+    }
   }
 }

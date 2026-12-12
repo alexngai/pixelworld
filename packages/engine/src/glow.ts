@@ -1,12 +1,18 @@
 import { SHADES, paletteIndex } from "@pixelworlds/style";
 import type { GlowFrame } from "./runtime";
 import type { FrameInfo, Layer, LayerContext, ScreenPass, WorldInfo } from "./types";
+import type { WeatherLayer } from "./weather";
 
 /**
  * The night glow (D-244), an atmosphere layer: by night the colours the style
  * lights (its `night.emissive` ramps: lit windows, neon, signs) bleed light
- * onto what's round them, drawn by the compositor's glow pass.
+ * onto what's round them, drawn by the compositor's glow pass. Given the
+ * weather, the wetter the ground, the further and brighter the light spreads,
+ * running down the screen as it does on a wet street (D-245).
  */
+
+/** How much further the halo runs down on ground as wet as it gets, as a multiple of its radius. */
+const WET_STREAK = 3;
 
 export interface GlowLayerOptions {
   /** Start switched on (default true). */
@@ -15,6 +21,8 @@ export interface GlowLayerOptions {
   strength?: number;
   /** How far it spreads, in art px (default 3). */
   radius?: number;
+  /** The weather whose wet ground spreads it further (none: as dry). */
+  weather?: WeatherLayer | null;
 }
 
 /** The world's palette indices that glow by night: every shade of the style's emissive ramps but the outline; null if none. */
@@ -56,7 +64,15 @@ export class GlowLayer implements Layer {
   }
 
   screenPass(frame: FrameInfo): Extract<ScreenPass, { type: "glow" }> | null {
-    return this.on && frame.night && this.frame ? { type: "glow", frame: this.frame } : null;
+    const glow = this.frame;
+    if (!this.on || !frame.night || !glow) return null;
+    const weather = this.opts.weather;
+    const wet = weather?.enabled ? weather.state.wet : 0;
+    // ponytail: the streak runs down walls as well as streets; mask it to what's flat if lit facades show it
+    return {
+      type: "glow",
+      frame: wet < 0.01 ? glow : { ...glow, radius: glow.radius * (1 + 0.5 * wet), strength: glow.strength * (1 + 0.2 * wet), streak: WET_STREAK * glow.radius * wet },
+    };
   }
 
   serialize(): { enabled: boolean } {

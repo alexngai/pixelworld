@@ -344,6 +344,23 @@ The city is read by its fabric first (D-055): row houses on 25-foot lots, the st
 
   Walking levels get none.
 
+### Weather (D-245)
+
+- **Look:** weather is in the palette too. Gloom and haze grade it as night does (less saturated, dimmer, toward the haze's `tint`; half as strong by night, glowing ramps untouched). Rain is streaks a shade lighter than what they cross, snow is flakes of the snow ramp's lightest shade, dust is dashes of the palette colour nearest the dust's tint, each in three layers moving with the wind. Lying snow is the `snow` ramp (else the pack's whitest), a shade lighter than what it lies on, in patches on whatever faces up; wet ground is damp patches a shade darker on what's flat. Water takes no snow, and an outline is kept. Lightning is a bolt in the whitest colour and a flash that lights the palette.
+- **The weathers every pack has** (`WEATHERS`): `clear`, `fair`, `cloudy`, `overcast`, `mist`, `drizzle`, `rain`, `storm` (towers, lightning), `snow`, `dust`. A pack's `custom` weathers start from one (`like`) and change what differs.
+- **A climate** (`atmosphere.weather`): the weathers a world has and how often each comes (weights); one holds for `spellSeconds` (240), turning to the next over `changeSeconds` (30). A pack that extends another inherits its climate; `null` takes a weather out (`"dust": null`).
+
+  | Pack | Climate |
+  |---|---|
+  | `desert-southwest` (and arches, zion) | mostly clear; monsoon storms and dust |
+  | `yellowstone`, `sierra`, `new-york` | fair and cloudy; rain, storms and snow |
+  | `glacier` | cool and grey: snow, mist, overcast |
+  | `bay-area` | the `marine-layer` (a mist rolling in off the ocean), drizzle |
+  | `hongkong` | humid: rain, storms, mist, and a `typhoon` |
+  | `kyoto` | drizzle and mist, a winter snow |
+  | `tokyo` | fair, rain, a storm |
+  | `paris` | grey: cloudy, overcast, drizzle |
+
 ## 17. Traffic vehicles (D-064)
 
 ![Vehicle models: car body types, buses, cable cars, streetcars, light rail, a freight train and a passenger train, ferries at driving and walking sizes](images/vehicle-models.png)

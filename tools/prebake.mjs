@@ -95,7 +95,7 @@ export function decodePackKeys(file) {
 /** The game (or the viewer) at the world's start; resolves with the view's stats once everything it asked for is baked. */
 async function view(page, url, opt) {
   // with --check, the pack in place and no IndexedDB: everything the view needs should come from it
-  const query = `world=/${opt.world}/&traffic=0&fog=0&splats=0&paused=1&hud=0${opt.check ? "&cache=0" : "&startTiles=0"}`;
+  const query = `world=/${opt.world}/&traffic=0&fog=0&splats=0&weather=0&paused=1&hud=0${opt.check ? "&cache=0" : "&startTiles=0"}`;
   await page.goto(`${url}/?${query}`);
   await page.waitForFunction(() => window.__game !== undefined || window.__pixelworld !== undefined, null, { timeout: 1_200_000, polling: 500 });
   // ready() covers the view; also wait for what it asked for around it (look-ahead, the car's reveal) and the cache writes

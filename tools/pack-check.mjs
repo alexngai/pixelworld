@@ -20,7 +20,9 @@ import { gunzipSync } from "node:zlib";
 const REPO = fileURLToPath(new URL("..", import.meta.url));
 
 /** The subpath exports, each with ESM and declarations. */
-export const SUBPATHS = ["engine", "boards", "maps", "format", "grid", "style", "generators", "traffic"];
+export const SUBPATHS = ["engine", "boards", "maps", "format", "grid", "style", "generators", "traffic", "splats"];
+/** Optional peer dependencies, each for one entry point only: pixelsplat for pixelworld/splats. */
+export const OPTIONAL_PEERS = ["pixelsplat"];
 export const WORKER_LITERAL = 'new Worker(new URL("./bake.worker.js", import.meta.url), { type: "module" })';
 
 /**
@@ -28,9 +30,9 @@ export const WORKER_LITERAL = 'new Worker(new URL("./bake.worker.js", import.met
  * here the library is unminified and the worker minified but for whitespace, see build.mjs).
  */
 export const BUDGETS = {
-  tarball: 980 * 1024, // gzipped .tgz, with source maps (769.3 KB with the national parks, D-136–D-141; 803.4 KB with D-147–D-158's edits, boards and top-down bakes; 836.0 KB with D-195–D-196's projections; 859.4 KB with D-205's yaw and turned boards; 870.5 KB with D-207's baking ahead; ~885 KB with remote pre-baked tile source; 900.0 KB with D-224's depth of field; 917.9 KB with D-221, D-223, D-226–D-227 and D-233's sprite pictures, poses, round boxes, underlay, drawn tops and cells painted into the world; 964.6 KB with D-243's live view and per-face meshes; 972.1 KB with D-244's night glow)
-  unpacked: 3545 * 1024, // everything, as installed (2870.5 KB with D-147/D-148's terrain edits and boards; 2970 KB with D-155–D-164's top-down bakes, cutaways, lone buildings and top-down sprites; 3114.5 KB with D-205's yaw and turned boards; ~3200 KB with remote pre-baked tile source; 3323.2 KB with D-224's depth of field and D-221, D-223, D-226–D-227 and D-233's sprite pictures, poses, round boxes, underlay, drawn tops and cells painted into the world; 3499.6 KB with D-243's live view and per-face meshes; 3532.9 KB with D-244's night glow)
-  js: 945 * 1024, // dist/*.js without maps: the library chunks and the worker (702.8 KB with D-124/D-125's edits, cells and veil; 754.6 KB with D-147/D-148's terrain edits and boards; 773.1 KB with D-154–D-159's reveals, top-down bakes and cut-down buildings; 801.0 KB with D-195–D-196's projections; 818.4 KB with D-205's yaw and turned boards; ~828 KB with remote pre-baked tile source; 851.1 KB with D-216–D-220's roof colours, roof shapes and ridges, park furniture and stairs; 875.5 KB with D-224's depth of field and D-221, D-223, D-226–D-227 and D-233's sprite pictures, poses, round boxes, underlay, drawn tops and cells painted into the world; 926.6 KB with D-243's live view and per-face meshes; 936.8 KB with D-244's night glow)
+  tarball: 1040 * 1024, // gzipped .tgz, with source maps (769.3 KB with the national parks, D-136–D-141; 803.4 KB with D-147–D-158's edits, boards and top-down bakes; 836.0 KB with D-195–D-196's projections; 859.4 KB with D-205's yaw and turned boards; 870.5 KB with D-207's baking ahead; ~885 KB with remote pre-baked tile source; 900.0 KB with D-224's depth of field; 917.9 KB with D-221, D-223, D-226–D-227 and D-233's sprite pictures, poses, round boxes, underlay, drawn tops and cells painted into the world; 964.6 KB with D-243's live view and per-face meshes; 972.1 KB with D-244's night glow; 1010.5 KB with D-245's weather; 1022.0 KB with pixelworld/splats; 1029.0 KB with its rain shafts, fog banks and dust walls)
+  unpacked: 3755 * 1024, // everything, as installed (2870.5 KB with D-147/D-148's terrain edits and boards; 2970 KB with D-155–D-164's top-down bakes, cutaways, lone buildings and top-down sprites; 3114.5 KB with D-205's yaw and turned boards; ~3200 KB with remote pre-baked tile source; 3323.2 KB with D-224's depth of field and D-221, D-223, D-226–D-227 and D-233's sprite pictures, poses, round boxes, underlay, drawn tops and cells painted into the world; 3499.6 KB with D-243's live view and per-face meshes; 3532.9 KB with D-244's night glow; 3684.8 KB with D-245's weather; 3715.9 KB with pixelworld/splats; 3742.3 KB with its rain shafts, fog banks and dust walls)
+  js: 1000 * 1024, // dist/*.js without maps: the library chunks and the worker (702.8 KB with D-124/D-125's edits, cells and veil; 754.6 KB with D-147/D-148's terrain edits and boards; 773.1 KB with D-154–D-159's reveals, top-down bakes and cut-down buildings; 801.0 KB with D-195–D-196's projections; 818.4 KB with D-205's yaw and turned boards; ~828 KB with remote pre-baked tile source; 851.1 KB with D-216–D-220's roof colours, roof shapes and ridges, park furniture and stairs; 875.5 KB with D-224's depth of field and D-221, D-223, D-226–D-227 and D-233's sprite pictures, poses, round boxes, underlay, drawn tops and cells painted into the world; 926.6 KB with D-243's live view and per-face meshes; 936.8 KB with D-244's night glow; 974.1 KB with D-245's weather; 983.6 KB with pixelworld/splats; 990.6 KB with its rain shafts, fog banks and dust walls)
   worker: 245 * 1024, // dist/bake.worker.js (Vite and webpack minify it to ~145 KB; 211.3 KB with D-195–D-196's projections; 223.3 KB with D-216–D-220's roof colours, roof shapes and ridges, park furniture and stairs; 225.7 KB with D-223's round boxes; 240.3 KB with D-243's live view and per-face meshes)
 };
 
@@ -79,8 +81,12 @@ export function checkPackage(files, { licences = null } = {}) {
   if (pkg.type !== "module") problems.push("type is not module");
   for (const field of ["description", "repository", "keywords", "files", "sideEffects"])
     if (pkg[field] === undefined) problems.push(`no "${field}" in package.json`);
-  for (const field of ["dependencies", "peerDependencies", "optionalDependencies"])
+  for (const field of ["dependencies", "optionalDependencies"])
     if (pkg[field] && Object.keys(pkg[field]).length) problems.push(`"${field}" isn't empty: the build bundles everything`);
+  for (const peer of Object.keys(pkg.peerDependencies ?? {})) {
+    if (!OPTIONAL_PEERS.includes(peer)) problems.push(`peer dependency ${peer}: the build bundles everything but ${OPTIONAL_PEERS.join(", ")}`);
+    else if (pkg.peerDependenciesMeta?.[peer]?.optional !== true) problems.push(`peer dependency ${peer} isn't optional`);
+  }
   if (JSON.stringify(pkg).includes("workspace:")) problems.push("package.json still has workspace: ranges");
   if (pkg.publishConfig?.exports) problems.push("publishConfig.exports wasn't applied (pack with pnpm)");
 

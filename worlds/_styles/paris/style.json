@@ -607,5 +607,10 @@
       "lit-cool": ["#1c2a3a", "#4a6a8a", "#8fb3d0", "#c0dcef", "#e0f0fa", "#f6fbff"],
       "marker": ["#2a0f22", "#551628", "#8a1f2c", "#c0302d", "#e6553a", "#ff8a4c"]
     }
+  },
+  "atmosphere": {
+    "weather": {
+      "weathers": { "fair": 2, "cloudy": 3, "overcast": 2, "drizzle": 2, "rain": 1 }
+    }
   }
 }

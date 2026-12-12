@@ -30,7 +30,7 @@ const ROOT = here("../../");
 const DIST = here("./dist/");
 
 /** The entry points: `pixelworld` (index) and `pixelworld/<name>` built from src/<name>.ts. */
-const ENTRIES = ["index", "engine", "boards", "maps", "format", "grid", "style", "generators", "traffic"];
+const ENTRIES = ["index", "engine", "boards", "maps", "format", "grid", "style", "generators", "traffic", "splats"];
 const entry = Object.fromEntries(ENTRIES.map((e) => [e, here(`src/${e}.ts`)]));
 const WORKER_ENTRY = here("../engine/src/runtime/bake.worker.ts");
 const WORKER_SRC = /new URL\(\s*(["'])\.\/bake\.worker\.ts\1\s*,\s*import\.meta\.url\s*\)/g;
@@ -62,7 +62,8 @@ const common = {
   sourcemap: true,
   outDir: DIST,
   clean: false,
-  // the private workspace packages are bundled in: the published package has no dependencies
+  // the private workspace packages are bundled in: the published package has no dependencies but pixelsplat, an
+  // optional peer for pixelworld/splats alone (tsup leaves peers external)
   noExternal: [/^@pixelworlds\//],
   tsconfig: here("tsconfig.build.json"),
   define: { [TOKEN]: JSON.stringify(BAKE_CODE) },

@@ -4,7 +4,8 @@
  *
  * Subpath imports remain available for advanced and tree-shaken use:
  * `pixelworld/engine`, `pixelworld/traffic`, `pixelworld/format`,
- * `pixelworld/grid`, `pixelworld/style`, `pixelworld/generators`.
+ * `pixelworld/grid`, `pixelworld/style`, `pixelworld/generators`, and
+ * `pixelworld/splats` (the weather's clouds, with pixelsplat, an optional peer).
  *
  * @module pixelworld
  */

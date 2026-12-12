@@ -24,6 +24,25 @@ export { roverController, RoverController, type RoverOptions, type RoverState } 
 export { fogLayer, FogLayer, fogSampler, type FogLayerOptions, type FogSampler } from "./fog";
 export { steamLayer, SteamLayer, steamPlumes, type Plume, type SteamLayerOptions } from "./steam";
 export { glowLayer, GlowLayer, emissiveMask, type GlowLayerOptions } from "./glow";
+export {
+  weatherLayer,
+  WeatherLayer,
+  weatherConditions,
+  weatherGrade,
+  gradeColour,
+  gradePalette,
+  climateAt,
+  flashAt,
+  cloudField,
+  cloudSky,
+  cloudWind,
+  DEFAULT_CLIMATE,
+  type CloudSky,
+  type Strike,
+  type WeatherGrade,
+  type WeatherLayerOptions,
+  type WeatherState,
+} from "./weather";
 export { listenTo } from "./controller";
 export { headingIndex, headingOffset, turnBoxes, viewTurn, DEFAULT_HEADINGS } from "./entities";
 export { AUTO_ZOOM_PX } from "./camera";

@@ -8,6 +8,7 @@
     "paths": {
       "@pixelworlds/engine/boards": ["../engine/src/boardsIndex.ts"],
       "@pixelworlds/engine/maps": ["../engine/src/mapsIndex.ts"],
+      "@pixelworlds/engine/splats": ["../engine/src/splats.ts"],
       "@pixelworlds/*": ["../*/src/index.ts"]
     }
   },

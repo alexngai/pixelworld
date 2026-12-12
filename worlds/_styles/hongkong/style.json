@@ -677,6 +677,12 @@
     }
   },
   "atmosphere": {
+    "weather": {
+      "weathers": { "fair": 2, "cloudy": 3, "mist": 1, "rain": 2, "storm": 1, "typhoon": 1 },
+      "custom": {
+        "typhoon": { "like": "storm", "cover": 0.9, "towers": 0.6, "gloom": 0.6, "rain": 1, "wind": { "toward": 300, "speed": 28 }, "lightning": 3 }
+      }
+    },
     "fog": {
       "ramp": "mosaic-white",
       "shade": 5,

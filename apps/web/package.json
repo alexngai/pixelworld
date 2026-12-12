@@ -23,6 +23,6 @@
     "@pixelworlds/city-nyc": "workspace:*",
     "@pixelworlds/city-paris": "workspace:*",
     "@pixelworlds/city-tokyo": "workspace:*",
-    "pixelsplat": "^0.1.2"
+    "pixelsplat": "^0.1.3"
   }
 }
