@@ -1,5 +1,0 @@
----
-"pixelworld": minor
----
-
-Recorded street furniture and measured roofs (D-215 to D-220). Generators: furniture generators for props a city records, each drawn with its front on −y and turned by the instance's quarter turn: `bench`, `picnicTable`, `drinkingFountain`, `playStructure`, `busShelter`, `lampPost`, `post` (a bin under its lid, a bollard), `parkSign` and `basketballHoop`, and `stairs`, a flight that climbs from the ground at one end of its line to the ground at the other. A roof's colour seen from above (instance key `rc`) picks the roof ramp, of the asset's `roof` roles and `roofColors`, whose lit shade is nearest it in OKLab (`roofRamp`; `ObjectBuildOptions.rampColors`, which the engine passes). A measured gable's ridge direction (instance key `rd`, 0–3 in 45° steps) reaches generators as `hints.ridge`, and the built-in `building` runs a gable's ridge that way. Style: an asset's `roofColors` is validated against the pack's ramps, and `oklab` is exported from the style module.

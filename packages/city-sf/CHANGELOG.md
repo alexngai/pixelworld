@@ -1,5 +1,24 @@
 # @pixelworlds/city-sf
 
+## 0.2.0
+
+### Minor Changes
+
+- d4b39f5: Row houses follow a roof measured from lidar (D-219, D-220): a gable the whole depth back over a pitched roof (a hip slopes to the back too), none over a flat one, and a side gable where the ridge was measured along the street. A house with no measured roof is drawn as before, and the seed's other draws are kept.
+
+### Patch Changes
+
+- Updated dependencies [b3491ba]
+- Updated dependencies [1cdbf6e]
+- Updated dependencies [c072527]
+- Updated dependencies [78d1611]
+- Updated dependencies [9fd6597]
+- Updated dependencies [51208fa]
+- Updated dependencies [d4b39f5]
+- Updated dependencies [d81ac8e]
+- Updated dependencies [a8dddab]
+  - pixelworld@0.5.0
+
 ## 0.1.3
 
 ### Patch Changes
